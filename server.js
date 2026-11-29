@@ -18,7 +18,7 @@ const UDP_DISCOVERY_PORT = 41234;
 const ROOT_DIR = __dirname;
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const DB_FILE = path.join(DATA_DIR, 'suite_runtime_db.json');
-const DEFAULT_GOOGLE_CLIENT_ID = process.env.JASPE_GOOGLE_CLIENT_ID || '';
+const DEFAULT_GOOGLE_CLIENT_ID = process.env.JASPE_GOOGLE_CLIENT_ID || '362686070448-6uhnulub0tn70dnb773bg511t3j0amd5.apps.googleusercontent.com';
 const pendingOAuthResults = new Map(); // state -> { user, createdAt }
 
 if (!fs.existsSync(DATA_DIR)) {
