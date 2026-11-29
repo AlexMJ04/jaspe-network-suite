@@ -575,9 +575,12 @@ function handleWsMessage(sock, msg) {
         teacherUser: m.username || 'docente',
         teacherName: m.fullName || m.username || 'Docente',
         cursor: msg.cursor || null,
+        clickPulse: Boolean(msg.clickPulse),
+        camera: msg.camera || null,
         viewMode: msg.viewMode || null,
-        openDevice: msg.openDevice || null,
-        openPanel: msg.openPanel || null,
+        dockCategory: msg.dockCategory || null,
+        openDeviceWindows: Array.isArray(msg.openDeviceWindows) ? msg.openDeviceWindows : [],
+        openModals: Array.isArray(msg.openModals) ? msg.openModals : [],
         timestamp: Date.now()
       };
       if (m.isLanMode && (m.isMasterStation || m.role === 'docente')) {

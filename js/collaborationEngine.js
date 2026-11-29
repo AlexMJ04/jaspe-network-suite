@@ -581,53 +581,84 @@
       this.showToast('Transmisión de clase en vivo finalizada. Los estudiantes recuperaron sus lienzos.', 'info');
     }
 
-    _captureTeacherUiSnapshot(cursorCoords = null) {
+    _captureTeacherUiSnapshot(cursorCoords = null, clickPulse = false) {
       const is3D = Boolean(document.getElementById('btn-dimension-3d')?.classList.contains('active'));
       const isPhysical = Boolean(document.getElementById('btn-view-physical')?.classList.contains('active'));
+      const wifiRfOn = Boolean(window.app?.canvasRenderer?.wifiEngine?.enabled);
 
-      // Detect any open Cisco Device Dialog (Router/Switch/PC/Server/IoT)
-      let openDevice = null;
-      const openWin = Array.from(document.querySelectorAll('.cisco-device-window, .device-dialog-window')).find(el => {
-        const st = window.getComputedStyle(el);
-        return st.display !== 'none' && st.visibility !== 'hidden';
-      });
-      if (openWin) {
-        const titleEl = openWin.querySelector('.cisco-win-title, .device-win-title, h3, .title');
-        const activeTabEl = openWin.querySelector('.cisco-tab-btn.active, .tab-btn.active');
-        const cliOut = openWin.querySelector('.cli-output, pre.terminal-output, .ios-terminal-output');
-        const cliIn = openWin.querySelector('.cli-input, input.ios-cli-input');
-        openDevice = {
-          title: titleEl ? titleEl.innerText.trim() : 'Dispositivo en Configuración',
-          tab: activeTabEl ? activeTabEl.innerText.trim() : 'Configuración',
-          cliTail: cliOut ? cliOut.innerText.slice(-900) : '',
-          cliDraft: cliIn ? (cliIn.value || '') : ''
+      // Canvas camera (zoom + pan relative to center so it adapts cleanly across resolutions)
+      let camera = null;
+      const cr = window.app?.canvasRenderer;
+      if (cr && cr.canvas) {
+        camera = {
+          zoom: Number(cr.zoom || 1),
+          relPanX: Math.round((cr.panX || 0) - (cr.canvas.width || 800) / 2),
+          relPanY: Math.round((cr.panY || 0) - (cr.canvas.height || 600) / 2)
         };
       }
 
-      // Detect any open program modal/panel (Wireshark, Subnets, Labs, Nmap, Budget, etc.)
-      let openPanel = null;
-      const modalChecks = [
-        { id: 'wireshark-floating-window', name: '🦈 Analizador Wireshark en Vivo' },
-        { id: 'modal-guided-labs', name: '🎒 Prácticas Guiadas Cisco' },
-        { id: 'modal-subnet-calc', name: '🧮 Calculadora de Subredes VLSM' },
-        { id: 'modal-nmap-scanner', name: '🛡️ Escáner de Puertos Nmap' },
-        { id: 'modal-flow-graph', name: '📈 Diagrama de Flujo Wireshark' },
-        { id: 'modal-budget-bom', name: '💲 Presupuesto y Materiales (BOM)' },
-        { id: 'modal-blueprint-calibrate', name: '📐 Plano de Planta Arquitectónico' }
+      // Active bottom dock category
+      const activeDockBtn = document.querySelector('#pt-device-dock .dock-cat-btn.active, #pt-device-dock .category-tab.active, #pt-device-dock [data-category].active');
+      const dockCategory = activeDockBtn ? (activeDockBtn.dataset.category || activeDockBtn.dataset.cat || activeDockBtn.id || activeDockBtn.innerText.trim()) : null;
+
+      // Capture ALL real open Cisco Device Windows (Physical / Config / CLI / Desktop / Services / IoT)
+      const openDeviceWindows = [];
+      const mgr = window.app?.ciscoDeviceDialogManager;
+      if (mgr && mgr.windows && mgr.windows instanceof Map) {
+        mgr.windows.forEach((winInst, nodeId) => {
+          const ov = winInst?.overlay;
+          if (!ov || ov.classList.contains('hidden') || window.getComputedStyle(ov).display === 'none') return;
+          const box = ov.querySelector('.cisco-modal-window, .modal-content, .device-modal-box') || ov.firstElementChild;
+          const rect = box ? box.getBoundingClientRect() : null;
+          const cliOut = winInst.get ? winInst.get('dialog-cli-output') : null;
+          const cliIn = winInst.get ? winInst.get('dialog-cli-input') : null;
+          openDeviceWindows.push({
+            nodeId,
+            activeTab: winInst.activeTab || 'physical',
+            activeCfgSubview: winInst.activeCfgSubview || 'settings',
+            zIndex: Number(ov.style.zIndex || 1000),
+            rect: rect ? {
+              nx: Number((rect.left / Math.max(1, window.innerWidth)).toFixed(4)),
+              ny: Number((rect.top / Math.max(1, window.innerHeight)).toFixed(4)),
+              nw: Number((rect.width / Math.max(1, window.innerWidth)).toFixed(4)),
+              nh: Number((rect.height / Math.max(1, window.innerHeight)).toFixed(4))
+            } : null,
+            cliHtml: cliOut ? cliOut.innerHTML.slice(-4500) : '',
+            cliInput: cliIn ? (cliIn.value || '') : ''
+          });
+        });
+      }
+
+      // Capture ALL real open Program Modals & Floating Tool Windows
+      const modalIds = [
+        'modal-asistente-ia', 'modal-mcp-console', 'modal-guided-labs', 'modal-nmap-scanner',
+        'modal-subnet-calc', 'modal-flow-graph', 'modal-cisco-provisioning', 'modal-osi-inspector',
+        'modal-conduit-manager', 'modal-export', 'modal-port-select', 'modal-help-guide',
+        'modal-help-shortcuts', 'modal-pref', 'wireshark-floating-window', 'subnet-view'
       ];
-      for (const m of modalChecks) {
-        const el = document.getElementById(m.id);
-        if (el && window.getComputedStyle(el).display !== 'none') {
-          openPanel = { id: m.id, name: m.name };
-          break;
+      const openModals = [];
+      for (const id of modalIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const st = window.getComputedStyle(el);
+        if (!el.classList.contains('hidden') && st.display !== 'none' && st.visibility !== 'hidden') {
+          const item = { id };
+          if (id === 'modal-nmap-scanner') {
+            item.nmapTarget = document.getElementById('nmap-target-input')?.value || '';
+            item.nmapTermHtml = (document.getElementById('nmap-view-terminal')?.innerHTML || '').slice(-3500);
+          }
+          openModals.push(item);
         }
       }
 
       return {
         cursor: cursorCoords || this._lastTeacherCursor || null,
-        viewMode: { dim: is3D ? '3d' : '2d', view: isPhysical ? 'physical' : 'logical' },
-        openDevice,
-        openPanel
+        clickPulse,
+        camera,
+        viewMode: { dim: is3D ? '3d' : '2d', view: isPhysical ? 'physical' : 'logical', wifiRf: wifiRfOn },
+        dockCategory,
+        openDeviceWindows,
+        openModals
       };
     }
 
@@ -641,21 +672,34 @@
           nx: Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))),
           ny: Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)))
         };
-        if (now - lastCursorSent < 70) return;
+        if (now - lastCursorSent < 50) return;
         lastCursorSent = now;
-        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(this._lastTeacherCursor) });
+        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(this._lastTeacherCursor, false) });
+      };
+      this._teacherClickHandler = (e) => {
+        if (!this.isBroadcastingClass) return;
+        this._lastTeacherCursor = {
+          nx: Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))),
+          ny: Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)))
+        };
+        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(this._lastTeacherCursor, true) });
       };
       document.addEventListener('mousemove', this._teacherMouseHandler, { passive: true });
+      document.addEventListener('mousedown', this._teacherClickHandler, { passive: true });
       this._teacherUiTimer = setInterval(() => {
         if (!this.isBroadcastingClass) return;
-        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot() });
-      }, 300);
+        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(null, false) });
+      }, 220);
     }
 
     _stopTeacherUiStreaming() {
       if (this._teacherMouseHandler) {
         document.removeEventListener('mousemove', this._teacherMouseHandler);
         this._teacherMouseHandler = null;
+      }
+      if (this._teacherClickHandler) {
+        document.removeEventListener('mousedown', this._teacherClickHandler);
+        this._teacherClickHandler = null;
       }
       if (this._teacherUiTimer) {
         clearInterval(this._teacherUiTimer);
@@ -667,27 +711,52 @@
       if (!this.isReceivingTeacherBroadcast) return;
       if (document.body.classList.contains('in-hub')) return;
 
-      // 1. Live Teacher Cursor
+      // 1. Clean standard OS arrow cursor (no ugly shape, no name badge)
       if (msg.cursor && typeof msg.cursor.nx === 'number' && typeof msg.cursor.ny === 'number') {
         let cur = document.getElementById('teacher-remote-cursor');
         if (!cur) {
           cur = document.createElement('div');
           cur.id = 'teacher-remote-cursor';
-          cur.style.cssText = 'position:fixed;pointer-events:none;z-index:99997;transition:left 65ms linear,top 65ms linear;display:flex;align-items:flex-start;gap:4px';
+          cur.style.cssText = 'position:fixed;pointer-events:none;z-index:99997;transition:left 45ms linear,top 45ms linear;width:22px;height:22px';
           cur.innerHTML = `
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8" style="filter:drop-shadow(0 2px 4px rgba(0,0,0,0.8))">
-              <polygon points="3 2 20 12 12 14 9 21 3 2"></polygon>
+            <svg width="22" height="22" viewBox="0 0 24 24" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.75))">
+              <path d="M4 2 L4 19 L8.6 14.6 L11.8 21 L14.1 19.9 L10.9 13.5 L17.2 13.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
             </svg>
-            <span style="background:#0284c7;color:#fff;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.6)">${this._esc(msg.teacherName || 'Docente')}</span>
           `;
           document.body.appendChild(cur);
         }
-        cur.style.display = 'flex';
-        cur.style.left = Math.round(msg.cursor.nx * window.innerWidth) + 'px';
-        cur.style.top = Math.round(msg.cursor.ny * window.innerHeight) + 'px';
+        const px = Math.round(msg.cursor.nx * window.innerWidth);
+        const py = Math.round(msg.cursor.ny * window.innerHeight);
+        cur.style.display = 'block';
+        cur.style.left = px + 'px';
+        cur.style.top = py + 'px';
+
+        if (msg.clickPulse) {
+          const ring = document.createElement('div');
+          ring.style.cssText = `position:fixed;left:${px - 10}px;top:${py - 10}px;width:20px;height:20px;border-radius:50%;border:2px solid #38bdf8;pointer-events:none;z-index:99996;transform:scale(0.5);opacity:0.95;transition:transform 260ms ease-out,opacity 260ms ease-out`;
+          document.body.appendChild(ring);
+          requestAnimationFrame(() => { ring.style.transform = 'scale(1.8)'; ring.style.opacity = '0'; });
+          setTimeout(() => ring.remove(), 280);
+        }
       }
 
-      // 2. Sync 2D/3D and Lógica/Racks view
+      // 2. Mirror Canvas Camera (Pan + Zoom)
+      if (msg.camera && window.app?.canvasRenderer?.canvas) {
+        const cr = window.app.canvasRenderer;
+        const targetZoom = Number(msg.camera.zoom || 1);
+        const targetPanX = Math.round((cr.canvas.width || 800) / 2 + (msg.camera.relPanX || 0));
+        const targetPanY = Math.round((cr.canvas.height || 600) / 2 + (msg.camera.relPanY || 0));
+        if (Math.abs(cr.zoom - targetZoom) > 0.005 || Math.abs(cr.panX - targetPanX) > 2 || Math.abs(cr.panY - targetPanY) > 2) {
+          cr.zoom = targetZoom;
+          cr.panX = targetPanX;
+          cr.panY = targetPanY;
+          const hud = document.getElementById('canvas-zoom-hud');
+          if (hud) hud.innerText = `${Math.round(cr.zoom * 100)}%`;
+          cr.render();
+        }
+      }
+
+      // 3. Mirror 2D/3D, Lógica/Racks 19", and Wi-Fi RF overlay
       if (msg.viewMode) {
         if (msg.viewMode.dim === '3d' && !document.getElementById('btn-dimension-3d')?.classList.contains('active')) {
           document.getElementById('btn-dimension-3d')?.click();
@@ -699,36 +768,122 @@
         } else if (msg.viewMode.view === 'logical' && !document.getElementById('btn-view-logical')?.classList.contains('active')) {
           document.getElementById('btn-view-logical')?.click();
         }
+        if (typeof msg.viewMode.wifiRf === 'boolean' && window.app?.canvasRenderer?.wifiEngine) {
+          if (window.app.canvasRenderer.wifiEngine.enabled !== msg.viewMode.wifiRf) {
+            window.app.canvasRenderer.wifiEngine.enabled = msg.viewMode.wifiRf;
+            window.app.canvasRenderer.render();
+          }
+        }
       }
 
-      // 3. Mirror open Device Config / CLI or Program Panel (Read-Only spectator overlay)
-      let overlay = document.getElementById('student-mirror-overlay');
-      if (msg.openDevice || msg.openPanel) {
-        if (!overlay) {
-          overlay = document.createElement('div');
-          overlay.id = 'student-mirror-overlay';
-          overlay.style.cssText = 'position:fixed;bottom:24px;right:24px;width:430px;max-width:92vw;background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;border-radius:10px;padding:12px 14px;z-index:99996;color:#f8fafc;box-shadow:0 12px 36px rgba(0,0,0,0.8);pointer-events:none';
-          document.body.appendChild(overlay);
+      // 4. Mirror Bottom Dock Category
+      if (msg.dockCategory && msg.dockCategory !== this._lastMirroredDockCat) {
+        this._lastMirroredDockCat = msg.dockCategory;
+        const dockBtn = document.querySelector(`#pt-device-dock [data-category="${CSS.escape(msg.dockCategory)}"], #pt-device-dock [data-cat="${CSS.escape(msg.dockCategory)}"]`);
+        if (dockBtn && !dockBtn.classList.contains('active')) {
+          dockBtn.click();
         }
-        if (msg.openDevice) {
-          overlay.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <span style="font-size:11.5px;font-weight:700;color:#38bdf8">🖥️ ${this._esc(msg.openDevice.title)}</span>
-              <span style="font-size:10px;background:#1e293b;color:#7dd3fc;padding:2px 7px;border-radius:8px">${this._esc(msg.openDevice.tab)}</span>
-            </div>
-            ${msg.openDevice.cliTail ? `
-              <pre style="margin:0;background:#020617;border:1px solid #1e293b;border-radius:6px;padding:8px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#4ade80;max-height:190px;overflow:hidden;white-space:pre-wrap">${this._esc(msg.openDevice.cliTail)}${msg.openDevice.cliDraft ? '\n> ' + this._esc(msg.openDevice.cliDraft) + '▌' : ''}</pre>
-            ` : `<div style="font-size:11px;color:#94a3b8">El docente está inspeccionando/configurando la pestaña <strong>${this._esc(msg.openDevice.tab)}</strong> en vivo.</div>`}
-          `;
-        } else if (msg.openPanel) {
-          overlay.innerHTML = `
-            <div style="font-size:12px;font-weight:700;color:#38bdf8">🪟 Herramienta abierta por el Docente</div>
-            <div style="font-size:12.5px;color:#ffffff;margin-top:4px">${this._esc(msg.openPanel.name)}</div>
-          `;
-        }
-      } else if (overlay) {
-        overlay.remove();
       }
+
+      // 5. Mirror ALL Real Cisco Device Windows (exact window, position, tab, subview, live CLI!)
+      const mgr = window.app?.ciscoDeviceDialogManager;
+      const incomingWins = Array.isArray(msg.openDeviceWindows) ? msg.openDeviceWindows : [];
+      if (mgr && window.app?.engine) {
+        const incomingIds = new Set(incomingWins.map(w => w.nodeId));
+        if (!this._mirroredDeviceWindowIds) this._mirroredDeviceWindowIds = new Set();
+
+        // Close any previously mirrored device window that the teacher closed
+        this._mirroredDeviceWindowIds.forEach(oldId => {
+          if (!incomingIds.has(oldId)) {
+            mgr.closeWindow?.(oldId);
+            this._mirroredDeviceWindowIds.delete(oldId);
+          }
+        });
+
+        // Open / update every device window currently open on the teacher's screen
+        incomingWins.forEach(w => {
+          const stuNode = window.app.engine.nodes.get(w.nodeId);
+          if (!stuNode) return;
+          const stuWin = mgr.openDialog(stuNode, w.activeTab);
+          if (!stuWin || !stuWin.overlay) return;
+          this._mirroredDeviceWindowIds.add(w.nodeId);
+
+          if (stuWin.activeTab !== w.activeTab && typeof stuWin.switchTab === 'function') {
+            stuWin.switchTab(w.activeTab);
+          }
+          if (w.activeTab === 'config' && w.activeCfgSubview && stuWin.activeCfgSubview !== w.activeCfgSubview && typeof stuWin.activateCfgSubview === 'function') {
+            stuWin.activateCfgSubview(w.activeCfgSubview);
+          }
+
+          // Match teacher's exact window coordinates on screen
+          const box = stuWin.overlay.querySelector('.cisco-modal-window, .modal-content, .device-modal-box') || stuWin.overlay.firstElementChild;
+          if (box && w.rect) {
+            box.style.position = 'fixed';
+            box.style.margin = '0';
+            box.style.left = Math.round(w.rect.nx * window.innerWidth) + 'px';
+            box.style.top = Math.round(w.rect.ny * window.innerHeight) + 'px';
+          }
+
+          // Mirror live CLI output & typed draft
+          const cliOut = stuWin.get ? stuWin.get('dialog-cli-output') : null;
+          if (cliOut && w.cliHtml && cliOut.innerHTML !== w.cliHtml) {
+            cliOut.innerHTML = w.cliHtml;
+            cliOut.scrollTop = cliOut.scrollHeight;
+          }
+          const cliIn = stuWin.get ? stuWin.get('dialog-cli-input') : null;
+          if (cliIn && typeof w.cliInput === 'string' && cliIn.value !== w.cliInput) {
+            cliIn.value = w.cliInput;
+          }
+        });
+      }
+
+      // 6. Mirror ALL Real Program Modals & Tools (Wireshark, Labs, Subnets, Nmap, Flow Graph, etc.)
+      const incomingModals = Array.isArray(msg.openModals) ? msg.openModals : [];
+      const incomingModalIds = new Set(incomingModals.map(m => m.id));
+      if (!this._mirroredModalIds) this._mirroredModalIds = new Set();
+
+      this._mirroredModalIds.forEach(oldMid => {
+        if (!incomingModalIds.has(oldMid)) {
+          const el = document.getElementById(oldMid);
+          if (el) {
+            el.classList.add('hidden');
+            el.style.display = 'none';
+          }
+          this._mirroredModalIds.delete(oldMid);
+        }
+      });
+
+      incomingModals.forEach(m => {
+        const el = document.getElementById(m.id);
+        if (!el) return;
+        const wasHidden = el.classList.contains('hidden') || window.getComputedStyle(el).display === 'none';
+        if (wasHidden) {
+          // Trigger real opener if it initializes content, otherwise show modal directly
+          const openers = {
+            'modal-guided-labs': 'ws-tab-labs',
+            'modal-subnet-calc': 'ws-tab-subnet',
+            'modal-asistente-ia': 'ws-tab-ai',
+            'modal-mcp-console': 'ws-tab-mcp',
+            'modal-nmap-scanner': 'tb-nmap-scanner',
+            'modal-flow-graph': 'tb-flow-graph',
+            'wireshark-floating-window': 'ws-tab-wireshark'
+          };
+          const btnId = openers[m.id];
+          if (btnId && document.getElementById(btnId)) {
+            document.getElementById(btnId).click();
+          } else {
+            el.classList.remove('hidden');
+            el.style.display = 'flex';
+          }
+        }
+        if (m.id === 'modal-nmap-scanner') {
+          const inp = document.getElementById('nmap-target-input');
+          if (inp && typeof m.nmapTarget === 'string') inp.value = m.nmapTarget;
+          const term = document.getElementById('nmap-view-terminal');
+          if (term && m.nmapTermHtml) term.innerHTML = m.nmapTermHtml;
+        }
+        this._mirroredModalIds.add(m.id);
+      });
     }
 
     updateTeacherBroadcastButtonState() {
@@ -823,6 +978,18 @@
     _releaseMandatoryTeacherBroadcast() {
       this.isReceivingTeacherBroadcast = false;
       this._activeTeacherName = null;
+      this._lastMirroredDockCat = null;
+      if (this._mirroredDeviceWindowIds && window.app?.ciscoDeviceDialogManager) {
+        this._mirroredDeviceWindowIds.forEach(id => window.app.ciscoDeviceDialogManager.closeWindow?.(id));
+        this._mirroredDeviceWindowIds.clear();
+      }
+      if (this._mirroredModalIds) {
+        this._mirroredModalIds.forEach(id => {
+          const el = document.getElementById(id);
+          if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+        });
+        this._mirroredModalIds.clear();
+      }
       document.getElementById('student-teacher-broadcast-banner')?.remove();
       document.getElementById('student-broadcast-lock-shield')?.remove();
       document.getElementById('teacher-remote-cursor')?.remove();
