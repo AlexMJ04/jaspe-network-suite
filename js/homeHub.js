@@ -94,6 +94,8 @@
       if (banner) banner.style.display = 'none';
       const cursor = document.getElementById('teacher-remote-cursor');
       if (cursor) cursor.style.display = 'none';
+      const webrtcVid = document.getElementById('student-webrtc-video-overlay');
+      if (webrtcVid) webrtcVid.style.display = 'none';
       this.render();
     }
 
@@ -106,6 +108,8 @@
         if (shield) shield.style.display = 'block';
         const banner = document.getElementById('student-teacher-broadcast-banner');
         if (banner) banner.style.display = 'flex';
+        const webrtcVid = document.getElementById('student-webrtc-video-overlay');
+        if (webrtcVid) webrtcVid.style.display = 'flex';
       }
       if (window.app && window.app.canvasRenderer) {
         setTimeout(() => {

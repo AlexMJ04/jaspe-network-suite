@@ -653,9 +653,83 @@ function handleWsMessage(sock, msg) {
       break;
     }
 
+    case 'WEBRTC_SCREEN_ANNOUNCE': {
+      const announcePayload = {
+        type: 'WEBRTC_SCREEN_AVAILABLE',
+        teacherSocketId: m.socketId,
+        teacherUser: m.username || 'docente',
+        teacherName: m.fullName || m.username || 'Docente'
+      };
+      if (m.isLanMode && (m.isMasterStation || m.role === 'docente')) {
+        lanBroadcastState.hasVideoStream = true;
+        lanBroadcastState.teacherSocketId = m.socketId;
+        wsBroadcast(announcePayload, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
+      } else if (!m.isLanMode && m.role === 'docente') {
+        const teacherKey = (m.username || '').toLowerCase();
+        const targetClasses = db.classrooms.filter(c => (c.teacher || '').toLowerCase() === teacherKey);
+        const allowedStudents = new Set();
+        targetClasses.forEach(c => {
+          const st = classBroadcastStates.get(c.id);
+          if (st) { st.hasVideoStream = true; st.teacherSocketId = m.socketId; }
+          (c.students || []).forEach(stu => allowedStudents.add((stu.username || '').toLowerCase()));
+        });
+        wsBroadcast(announcePayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has((s.meta.username || '').toLowerCase()));
+      }
+      break;
+    }
+
+    case 'WEBRTC_SCREEN_STOP': {
+      if (m.isLanMode) {
+        lanBroadcastState.hasVideoStream = false;
+        wsBroadcast({ type: 'WEBRTC_SCREEN_STOPPED' }, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
+      } else {
+        const teacherKey = (m.username || '').toLowerCase();
+        const targetClasses = db.classrooms.filter(c => (c.teacher || '').toLowerCase() === teacherKey);
+        const allowedStudents = new Set();
+        targetClasses.forEach(c => {
+          const st = classBroadcastStates.get(c.id);
+          if (st) st.hasVideoStream = false;
+          (c.students || []).forEach(stu => allowedStudents.add((stu.username || '').toLowerCase()));
+        });
+        wsBroadcast({ type: 'WEBRTC_SCREEN_STOPPED' }, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has((s.meta.username || '').toLowerCase()));
+      }
+      break;
+    }
+
+    case 'WEBRTC_STUDENT_READY': {
+      const targetTeacherSock = Array.from(wsClients).find(s => s.meta && (
+        (msg.teacherSocketId && s.meta.socketId === msg.teacherSocketId) ||
+        (m.isLanMode && s.meta.isLanMode && s.meta.isMasterStation) ||
+        (!m.isLanMode && msg.teacherUser && (s.meta.username || '').toLowerCase() === String(msg.teacherUser).toLowerCase())
+      ));
+      if (targetTeacherSock) {
+        wsSend(targetTeacherSock, {
+          type: 'WEBRTC_STUDENT_READY',
+          studentSocketId: m.socketId,
+          studentUser: m.username || m.stationId
+        });
+      }
+      break;
+    }
+
+    case 'WEBRTC_OFFER':
+    case 'WEBRTC_ANSWER':
+    case 'WEBRTC_ICE': {
+      const targetSock = Array.from(wsClients).find(s => s.meta && s.meta.socketId === msg.targetSocketId);
+      if (targetSock) {
+        wsSend(targetSock, {
+          type: msg.type,
+          fromSocketId: m.socketId,
+          sdp: msg.sdp || null,
+          candidate: msg.candidate || null
+        });
+      }
+      break;
+    }
+
     case 'TEACHER_BROADCAST_STOP': {
       if (m.isLanMode) {
-        lanBroadcastState = { active: false, teacherUser: null, teacherName: null, topology: null, timestamp: Date.now() };
+        lanBroadcastState = { active: false, teacherUser: null, teacherName: null, topology: null, hasVideoStream: false, timestamp: Date.now() };
         wsBroadcast({
           type: 'TEACHER_BROADCAST_STOPPED'
         }, (s) => s !== sock && s.meta && s.meta.isLanMode);
@@ -1571,6 +1645,7 @@ server.on('upgrade', (req, socket) => {
   socket.setNoDelay(true);
   socket.meta = {
     ip: getClientIp(req),
+    socketId: 'ws-' + crypto.randomUUID().slice(0, 10),
     connectedAt: Date.now(),
     stationId: null,
     username: null,

@@ -501,6 +501,49 @@
           if (this.isBroadcastingClass) {
             this.pushLocalTopologyChange(true);
             this._pushTeacherUiDiffIfChanged(true);
+            if (this._teacherVideoStream) {
+              this.sendRaw({ type: 'WEBRTC_SCREEN_ANNOUNCE' });
+            }
+          }
+          break;
+        }
+
+        case 'WEBRTC_SCREEN_AVAILABLE': {
+          if (this.isReceivingTeacherBroadcast) {
+            this._studentRequestTeacherVideo(msg.teacherSocketId, msg.teacherUser);
+          }
+          break;
+        }
+
+        case 'WEBRTC_SCREEN_STOPPED': {
+          this._stopStudentVideoReceiver();
+          break;
+        }
+
+        case 'WEBRTC_STUDENT_READY': {
+          if (this.isBroadcastingClass && this._teacherVideoStream && msg.studentSocketId) {
+            this._teacherCreatePeerForStudent(msg.studentSocketId);
+          }
+          break;
+        }
+
+        case 'WEBRTC_OFFER': {
+          if (this.isReceivingTeacherBroadcast && msg.sdp && msg.fromSocketId) {
+            this._studentHandleWebRtcOffer(msg.fromSocketId, msg.sdp);
+          }
+          break;
+        }
+
+        case 'WEBRTC_ANSWER': {
+          if (this.isBroadcastingClass && msg.sdp && msg.fromSocketId) {
+            this._teacherHandleWebRtcAnswer(msg.fromSocketId, msg.sdp);
+          }
+          break;
+        }
+
+        case 'WEBRTC_ICE': {
+          if (msg.candidate && msg.fromSocketId) {
+            this._handleWebRtcIce(msg.fromSocketId, msg.candidate);
           }
           break;
         }
@@ -610,14 +653,17 @@
         topology: topo
       });
       this._startTeacherUiStreaming();
+      this._renderTeacherVideoControlBar();
 
-      this.showToast('📡 Transmitiendo tu lienzo en vivo de forma obligatoria a las pantallas de los estudiantes.', 'success');
+      this.showToast('📡 Transmitiendo tu pantalla en vivo a los estudiantes (puedes activar Video HD tipo Discord arriba).', 'success');
     }
 
     stopTeacherBroadcast() {
       if (!this.isBroadcastingClass) return;
       this.isBroadcastingClass = false;
       this._stopTeacherUiStreaming();
+      this.stopTeacherHdVideoStream(true);
+      document.getElementById('teacher-broadcast-video-bar')?.remove();
       this.updateTeacherBroadcastButtonState();
       this.sendRaw({ type: 'TEACHER_BROADCAST_STOP' });
       this.showToast('Transmisión de clase en vivo finalizada. Los estudiantes recuperaron sus lienzos.', 'info');
@@ -755,12 +801,25 @@
           if (!ov || ov.classList.contains('hidden') || window.getComputedStyle(ov).display === 'none') return;
           const box = ov.querySelector('.cisco-modal-window, .modal-content, .device-modal-box') || ov.firstElementChild;
           const rect = box ? box.getBoundingClientRect() : null;
-          const cliOut = winInst.get ? winInst.get('dialog-cli-output') : null;
-          const cliIn = winInst.get ? winInst.get('dialog-cli-input') : null;
+          // Exact CLI elements in index.html: dialog-cli-screen, dialog-cli-prompt, dialog-cli-input
+          const cliScreen = winInst.get ? winInst.get('dialog-cli-screen') : ov.querySelector('.cli-output');
+          const cliPrompt = winInst.get ? winInst.get('dialog-cli-prompt') : ov.querySelector('.cli-prompt');
+          const cliIn = winInst.get ? winInst.get('dialog-cli-input') : ov.querySelector('input[data-field="dialog-cli-input"]');
+
+          // Desktop tab app container (CMD, IP Config, Browser, Email, etc.)
+          const deskAppEl = winInst.get ? winInst.get('desktop-app-window-container') : null;
+          const deskAppOpen = Boolean(deskAppEl && !deskAppEl.classList.contains('hidden') && window.getComputedStyle(deskAppEl).display !== 'none');
+
+          // Active Config interface or subview table HTML
+          const activeCfgNav = ov.querySelector('.cfg-nav-item.active');
+          const activeCfgInterface = activeCfgNav?.dataset?.iface || activeCfgNav?.dataset?.port || null;
+          const activeCfgPane = ov.querySelector('.cfg-subview:not(.hidden)');
+
           openDeviceWindows.push({
             nodeId,
             activeTab: winInst.activeTab || 'physical',
             activeCfgSubview: winInst.activeCfgSubview || 'settings',
+            activeCfgInterface,
             zIndex: Number(ov.style.zIndex || 1000),
             rect: rect ? {
               nx: Number((rect.left / Math.max(1, window.innerWidth)).toFixed(4)),
@@ -770,19 +829,31 @@
             } : null,
             scrolls: this._collectScrolls(box || ov),
             fields: this._collectFields(box || ov),
-            cliHtml: cliOut ? cliOut.innerHTML.slice(-4500) : '',
-            cliInput: cliIn ? (cliIn.value || '') : ''
+            cliHtml: cliScreen ? cliScreen.innerHTML.slice(-7000) : '',
+            cliPrompt: cliPrompt ? (cliPrompt.innerText || '') : '',
+            cliInput: cliIn ? (cliIn.value || '') : '',
+            deskAppOpen,
+            deskAppHtml: (deskAppOpen && deskAppEl) ? deskAppEl.innerHTML.slice(-7000) : '',
+            cfgPaneHtml: (winInst.activeTab === 'config' && activeCfgPane && ['static', 'rip', 'vlan', 'interface'].includes(winInst.activeCfgSubview))
+              ? activeCfgPane.innerHTML.slice(-6000) : ''
           });
         });
       }
 
-      // Capture ALL real open Program Modals & Floating Tool Windows + exact drag rect + scrolls + fields
+      // Capture ALL real open Program Modals & Floating Tool Windows + exact drag rect + scrolls + fields + dynamic body HTML
       const modalIds = [
         'modal-asistente-ia', 'modal-mcp-console', 'modal-guided-labs', 'modal-nmap-scanner',
         'modal-subnet-calc', 'modal-flow-graph', 'modal-cisco-provisioning', 'modal-osi-inspector',
         'modal-conduit-manager', 'modal-export', 'modal-port-select', 'modal-help-guide',
         'modal-help-shortcuts', 'modal-pref', 'wireshark-floating-window', 'subnet-view'
       ];
+      const dynamicBodyMap = {
+        'modal-asistente-ia': 'ai-chat-history',
+        'modal-subnet-calc': 'subnet-modal-body',
+        'subnet-view': 'subnet-content-area',
+        'modal-flow-graph': 'flow-graph-svg-container',
+        'modal-nmap-scanner': 'nmap-view-terminal'
+      };
       const openModals = [];
       for (const id of modalIds) {
         const el = document.getElementById(id);
@@ -802,9 +873,16 @@
             scrolls: this._collectScrolls(box),
             fields: this._collectFields(box)
           };
+          const dynId = dynamicBodyMap[id];
+          if (dynId) {
+            const dynEl = document.getElementById(dynId);
+            if (dynEl) item.dynHtml = { targetId: dynId, html: dynEl.innerHTML.slice(-7000) };
+          } else if (id === 'wireshark-floating-window' || id === 'modal-guided-labs') {
+            const bodyEl = box.querySelector('.modal-body, .wireshark-body, table tbody');
+            if (bodyEl) item.bodyHtml = bodyEl.innerHTML.slice(-7000);
+          }
           if (id === 'modal-nmap-scanner') {
             item.nmapTarget = document.getElementById('nmap-target-input')?.value || '';
-            item.nmapTermHtml = (document.getElementById('nmap-view-terminal')?.innerHTML || '').slice(-3500);
           }
           openModals.push(item);
         }
@@ -891,10 +969,18 @@
         }, 70);
       };
 
+      this._teacherKeyHandler = (e) => {
+        if (!this.isBroadcastingClass) return;
+        if (e.key === 'Enter') {
+          setTimeout(() => this._pushTeacherUiDiffIfChanged(false), 55);
+        }
+      };
+
       document.addEventListener('mousemove', this._teacherMouseHandler, { passive: true });
       document.addEventListener('mousedown', this._teacherClickHandler, { passive: true });
       document.addEventListener('scroll', this._teacherScrollHandler, { capture: true, passive: true });
       document.addEventListener('input', this._teacherScrollHandler, { capture: true, passive: true });
+      document.addEventListener('keydown', this._teacherKeyHandler, { capture: true, passive: true });
 
       this._teacherUiTimer = setInterval(() => {
         this._pushTeacherUiDiffIfChanged(false);
@@ -917,6 +1003,10 @@
         document.removeEventListener('scroll', this._teacherScrollHandler, { capture: true });
         document.removeEventListener('input', this._teacherScrollHandler, { capture: true });
         this._teacherScrollHandler = null;
+      }
+      if (this._teacherKeyHandler) {
+        document.removeEventListener('keydown', this._teacherKeyHandler, { capture: true });
+        this._teacherKeyHandler = null;
       }
       if (this._teacherUiTimer) {
         clearInterval(this._teacherUiTimer);
@@ -1074,15 +1164,45 @@
           this._applyScrolls(box || stuWin.overlay, w.scrolls);
           this._applyFields(box || stuWin.overlay, w.fields);
 
-          // Mirror live CLI output & typed draft
-          const cliOut = stuWin.get ? stuWin.get('dialog-cli-output') : null;
-          if (cliOut && w.cliHtml && cliOut.innerHTML !== w.cliHtml) {
-            cliOut.innerHTML = w.cliHtml;
-            cliOut.scrollTop = cliOut.scrollHeight;
+          // Mirror live CLI screen (exact ID: dialog-cli-screen), prompt (dialog-cli-prompt), and draft input
+          const cliScreen = stuWin.get ? stuWin.get('dialog-cli-screen') : stuWin.overlay.querySelector('.cli-output');
+          if (cliScreen && w.cliHtml && cliScreen.innerHTML !== w.cliHtml) {
+            cliScreen.innerHTML = w.cliHtml;
+            cliScreen.scrollTop = cliScreen.scrollHeight;
           }
-          const cliIn = stuWin.get ? stuWin.get('dialog-cli-input') : null;
+          const cliPrompt = stuWin.get ? stuWin.get('dialog-cli-prompt') : stuWin.overlay.querySelector('.cli-prompt');
+          if (cliPrompt && w.cliPrompt && cliPrompt.innerText !== w.cliPrompt) {
+            cliPrompt.innerText = w.cliPrompt;
+          }
+          const cliIn = stuWin.get ? stuWin.get('dialog-cli-input') : stuWin.overlay.querySelector('input[data-field="dialog-cli-input"]');
           if (cliIn && typeof w.cliInput === 'string' && cliIn.value !== w.cliInput) {
             cliIn.value = w.cliInput;
+          }
+
+          // Mirror Desktop apps (CMD, IP Config, Web Browser, Email, etc.)
+          const deskIcons = stuWin.get ? stuWin.get('desktop-icons-container') : null;
+          const deskAppEl = stuWin.get ? stuWin.get('desktop-app-window-container') : null;
+          if (deskAppEl && w.activeTab === 'desktop') {
+            if (w.deskAppOpen) {
+              deskAppEl.classList.remove('hidden');
+              deskAppEl.style.display = 'block';
+              if (deskIcons) deskIcons.classList.add('hidden');
+              if (w.deskAppHtml && deskAppEl.innerHTML !== w.deskAppHtml) {
+                deskAppEl.innerHTML = w.deskAppHtml;
+              }
+            } else {
+              deskAppEl.classList.add('hidden');
+              if (deskIcons) deskIcons.classList.remove('hidden');
+            }
+          }
+
+          // Mirror Config subview tables / interface view
+          if (w.activeTab === 'config' && w.cfgPaneHtml) {
+            const activeCfgPane = stuWin.overlay.querySelector('.cfg-subview:not(.hidden)');
+            if (activeCfgPane && activeCfgPane.innerHTML !== w.cfgPaneHtml) {
+              activeCfgPane.innerHTML = w.cfgPaneHtml;
+              this._applyFields(activeCfgPane, w.fields);
+            }
           }
         });
       }
@@ -1137,11 +1257,20 @@
         this._applyScrolls(box, m.scrolls);
         this._applyFields(box, m.fields);
 
+        if (m.dynHtml && m.dynHtml.targetId) {
+          const dynEl = document.getElementById(m.dynHtml.targetId);
+          if (dynEl && dynEl.innerHTML !== m.dynHtml.html) {
+            dynEl.innerHTML = m.dynHtml.html;
+          }
+        } else if (m.bodyHtml) {
+          const bodyEl = box.querySelector('.modal-body, .wireshark-body, table tbody');
+          if (bodyEl && bodyEl.innerHTML !== m.bodyHtml) {
+            bodyEl.innerHTML = m.bodyHtml;
+          }
+        }
         if (m.id === 'modal-nmap-scanner') {
           const inp = document.getElementById('nmap-target-input');
           if (inp && typeof m.nmapTarget === 'string') inp.value = m.nmapTarget;
-          const term = document.getElementById('nmap-view-terminal');
-          if (term && m.nmapTermHtml) term.innerHTML = m.nmapTermHtml;
         }
         this._mirroredModalIds.add(m.id);
       });
@@ -1225,24 +1354,207 @@
       if (!banner) {
         banner = document.createElement('div');
         banner.id = 'student-teacher-broadcast-banner';
-        banner.style.cssText = 'position:fixed;top:38px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;color:#f8fafc;padding:7px 20px;border-radius:24px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;z-index:2147483647;box-shadow:0 8px 28px rgba(0,0,0,0.75);pointer-events:auto';
+        banner.style.cssText = 'position:fixed;top:4px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.94);border:1px solid #38bdf8;color:#f8fafc;padding:4px 14px;border-radius:16px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:8px;z-index:2147483647;box-shadow:0 4px 16px rgba(0,0,0,0.7);pointer-events:auto;white-space:nowrap';
         document.body.appendChild(banner);
       }
       banner.style.display = document.body.classList.contains('in-hub') ? 'none' : 'flex';
       banner.innerHTML = `
-        <span style="width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444;display:inline-block"></span>
-        <span style="color:#38bdf8">CLASE EXPLICATIVA EN VIVO:</span>
-        <span>Viendo pantalla de <strong>${this._esc(msg.teacherName || 'Docente')}</strong> (Solo Observación)</span>
-        <button id="btn-broadcast-goto-hub" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:12px;padding:3px 10px;font-size:11px;cursor:pointer">🏠 Hub Principal</button>
+        <span style="width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block"></span>
+        <span style="color:#38bdf8">EN VIVO:</span>
+        <span>${this._esc(msg.teacherName || 'Docente')}</span>
+        <button id="btn-broadcast-goto-hub" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:10px;padding:2px 8px;font-size:10.5px;cursor:pointer">🏠 Hub</button>
       `;
       const goHub = banner.querySelector('#btn-broadcast-goto-hub');
       if (goHub) goHub.onclick = () => window.homeHub?.show?.();
+
+      // If teacher already has HD WebRTC video running, request stream immediately
+      if (msg.hasVideoStream) {
+        this._studentRequestTeacherVideo(msg.teacherSocketId || null, msg.teacherUser || null);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       4B. DISCORD / VEYON-STYLE LIVE HD VIDEO STREAMING (WebRTC getDisplayMedia)
+       ------------------------------------------------------------------------ */
+    _getRtcConfig() {
+      return {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      };
+    }
+
+    _renderTeacherVideoControlBar() {
+      let bar = document.getElementById('teacher-broadcast-video-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'teacher-broadcast-video-bar';
+        bar.style.cssText = 'position:fixed;top:4px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.95);border:1px solid #38bdf8;border-radius:18px;padding:4px 12px;display:flex;align-items:center;gap:8px;z-index:2147483647;box-shadow:0 4px 18px rgba(0,0,0,0.7);font-size:11px;color:#f8fafc';
+        document.body.appendChild(bar);
+      }
+      const isVideoOn = Boolean(this._teacherVideoStream);
+      bar.innerHTML = `
+        <span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block"></span>
+        <span>Transmitiendo a Alumnos</span>
+        <button id="btn-toggle-hd-video-stream" style="background:${isVideoOn ? '#dc2626' : '#0284c7'};color:#fff;border:none;border-radius:12px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer">
+          ${isVideoOn ? '⏹️ Detener Video HD' : '🎥 Activar Video HD (Tipo Discord)'}
+        </button>
+      `;
+      bar.querySelector('#btn-toggle-hd-video-stream').onclick = () => {
+        if (this._teacherVideoStream) {
+          this.stopTeacherHdVideoStream(false);
+        } else {
+          this.startTeacherHdVideoStream();
+        }
+      };
+    }
+
+    async startTeacherHdVideoStream() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        this.showToast('Tu navegador no soporta captura de pantalla WebRTC; se mantiene el espejo automático.', 'warning');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 30 } },
+          audio: false
+        });
+        this._teacherVideoStream = stream;
+        this._teacherPeers = new Map();
+        const track = stream.getVideoTracks()[0];
+        if (track) {
+          track.onended = () => this.stopTeacherHdVideoStream(false);
+        }
+        this._renderTeacherVideoControlBar();
+        this.sendRaw({ type: 'WEBRTC_SCREEN_ANNOUNCE' });
+        this.showToast('🎥 Video HD en vivo activado: los alumnos están viendo tu pantalla en tiempo real tipo Discord.', 'success');
+      } catch (e) {
+        this.showToast('Captura de video cancelada. Se continúa con el espejo interactivo automático.', 'info');
+      }
+    }
+
+    stopTeacherHdVideoStream(silent = false) {
+      if (this._teacherPeers) {
+        this._teacherPeers.forEach(pc => { try { pc.close(); } catch (e) { } });
+        this._teacherPeers.clear();
+      }
+      if (this._teacherVideoStream) {
+        this._teacherVideoStream.getTracks().forEach(t => { try { t.stop(); } catch (e) { } });
+        this._teacherVideoStream = null;
+        this.sendRaw({ type: 'WEBRTC_SCREEN_STOP' });
+        if (!silent) {
+          this.showToast('Video HD detenido. Los alumnos vuelven al espejo automático del simulador.', 'info');
+        }
+      }
+      if (this.isBroadcastingClass) {
+        this._renderTeacherVideoControlBar();
+      }
+    }
+
+    async _teacherCreatePeerForStudent(studentSocketId) {
+      if (!this._teacherVideoStream || !studentSocketId) return;
+      if (!this._teacherPeers) this._teacherPeers = new Map();
+      const oldPc = this._teacherPeers.get(studentSocketId);
+      if (oldPc) { try { oldPc.close(); } catch (e) { } }
+
+      const pc = new RTCPeerConnection(this._getRtcConfig());
+      this._teacherPeers.set(studentSocketId, pc);
+      this._teacherVideoStream.getTracks().forEach(track => pc.addTrack(track, this._teacherVideoStream));
+
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          this.sendRaw({ type: 'WEBRTC_ICE', targetSocketId: studentSocketId, candidate: ev.candidate });
+        }
+      };
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          this._teacherPeers?.delete(studentSocketId);
+        }
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      this.sendRaw({ type: 'WEBRTC_OFFER', targetSocketId: studentSocketId, sdp: pc.localDescription });
+    }
+
+    async _teacherHandleWebRtcAnswer(studentSocketId, sdp) {
+      const pc = this._teacherPeers?.get(studentSocketId);
+      if (!pc) return;
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+      } catch (e) { }
+    }
+
+    _studentRequestTeacherVideo(teacherSocketId, teacherUser) {
+      this.sendRaw({
+        type: 'WEBRTC_STUDENT_READY',
+        teacherSocketId: teacherSocketId || null,
+        teacherUser: teacherUser || null
+      });
+    }
+
+    async _studentHandleWebRtcOffer(teacherSocketId, sdp) {
+      this._stopStudentVideoReceiver();
+      const pc = new RTCPeerConnection(this._getRtcConfig());
+      this._studentVideoPc = pc;
+      this._studentVideoTeacherSockId = teacherSocketId;
+
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) {
+          this.sendRaw({ type: 'WEBRTC_ICE', targetSocketId: teacherSocketId, candidate: ev.candidate });
+        }
+      };
+      pc.ontrack = (ev) => {
+        const stream = ev.streams && ev.streams[0];
+        if (!stream) return;
+        let wrap = document.getElementById('student-webrtc-video-overlay');
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.id = 'student-webrtc-video-overlay';
+          wrap.style.cssText = 'position:fixed;inset:0;background:#020617;z-index:2147483641;display:flex;align-items:center;justify-content:center;pointer-events:none';
+          wrap.innerHTML = `<video id="student-webrtc-video-el" autoplay playsinline muted style="width:100%;height:100%;object-fit:contain;background:#020617"></video>`;
+          document.body.appendChild(wrap);
+        }
+        wrap.style.display = document.body.classList.contains('in-hub') ? 'none' : 'flex';
+        const vid = wrap.querySelector('#student-webrtc-video-el');
+        if (vid) {
+          vid.srcObject = stream;
+          vid.play().catch(() => {});
+        }
+      };
+
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        this.sendRaw({ type: 'WEBRTC_ANSWER', targetSocketId: teacherSocketId, sdp: pc.localDescription });
+      } catch (e) { }
+    }
+
+    async _handleWebRtcIce(fromSocketId, candidate) {
+      try {
+        if (this.isBroadcastingClass && this._teacherPeers?.has(fromSocketId)) {
+          await this._teacherPeers.get(fromSocketId).addIceCandidate(new RTCIceCandidate(candidate));
+        } else if (this._studentVideoPc) {
+          await this._studentVideoPc.addIceCandidate(new RTCIceCandidate(candidate));
+        }
+      } catch (e) { }
+    }
+
+    _stopStudentVideoReceiver() {
+      if (this._studentVideoPc) {
+        try { this._studentVideoPc.close(); } catch (e) { }
+        this._studentVideoPc = null;
+      }
+      document.getElementById('student-webrtc-video-overlay')?.remove();
     }
 
     _releaseMandatoryTeacherBroadcast() {
       this.isReceivingTeacherBroadcast = false;
       this._activeTeacherName = null;
       this._lastMirroredDockCat = null;
+      this._stopStudentVideoReceiver();
       if (this._mirroredDeviceWindowIds && window.app?.ciscoDeviceDialogManager) {
         this._mirroredDeviceWindowIds.forEach(id => {
           const w = window.app.ciscoDeviceDialogManager.windows?.get(id);
