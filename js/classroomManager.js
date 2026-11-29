@@ -1155,6 +1155,8 @@
       const close = () => { modal.style.display = 'none'; };
       modal.querySelector('#btn-close-std-cls').onclick = close;
       modal.querySelector('#btn-close-std-cls-ft').onclick = close;
+      const btnRefresh = modal.querySelector('#btn-refresh-std-cls');
+      if (btnRefresh) btnRefresh.onclick = () => this.showStudentClassroomModal();
       modal.querySelectorAll('[data-action="practice-task-canvas"]').forEach(btn => {
         btn.onclick = () => {
           close();
@@ -1218,36 +1220,98 @@
 
       const classesHtml = enrolledClasses.length > 0 ? enrolledClasses.map(c => {
         const myGroup = (c.groups || []).find(g => (g.members || []).includes(user.username));
-        const myRec = (c.students || []).find(s => s.username === user.username) || {};
+        const allStudents = Array.isArray(c.students) ? c.students : [];
+        const allGroups = Array.isArray(c.groups) ? c.groups : [];
+        const myRec = allStudents.find(s => s.username === user.username) || {};
         const tasks = Array.isArray(c.tasks) ? c.tasks : [];
-        const tasksHtml = tasks.length > 0 ? `
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid #262626">
-            <div style="font-size:10.5px;font-weight:700;color:#fbbf24;margin-bottom:4px">📋 Tareas / Prácticas asignadas (${tasks.length}):</div>
-            ${tasks.map(t => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#111827;border:1px solid #1e293b;border-radius:4px;padding:6px 8px;margin-bottom:4px">
+
+        const teacherStatusBadge = c.teacherBroadcasting
+          ? `<span style="font-size:10.5px;background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid #ef4444;padding:2px 8px;border-radius:10px;font-weight:700">📡 Transmitiendo Clase en Vivo</span>`
+          : (c.teacherOnline
+            ? `<span style="font-size:10.5px;background:rgba(34,197,94,0.14);color:#4ade80;border:1px solid rgba(34,197,94,0.4);padding:2px 8px;border-radius:10px">🟢 Docente en línea</span>`
+            : `<span style="font-size:10.5px;background:#1f2937;color:#94a3b8;border:1px solid #334155;padding:2px 8px;border-radius:10px">⚪ Docente desconectado</span>`);
+
+        const classmatesHtml = allStudents.length > 0 ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid #262626">
+            <div style="font-size:11px;font-weight:700;color:#7ab8f5;margin-bottom:6px">👥 Compañeros del Aula (${allStudents.length})</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:150px;overflow-y:auto">
+              ${allStudents.map(st => {
+                const stGrp = allGroups.find(g => (g.members || []).includes(st.username));
+                const isMe = st.username === user.username;
+                const isOnline = st.status === 'online';
+                return `
+                  <div style="background:${isMe ? '#172536' : '#12151c'};border:1px solid ${isMe ? '#2563eb' : '#262b36'};border-radius:5px;padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <div style="min-width:0">
+                      <div style="font-size:11.5px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                        <span style="color:${isOnline ? '#4ade80' : '#64748b'}">●</span> ${this._esc(st.name || st.username)} ${isMe ? '<span style="color:#60a5fa;font-size:10px">(Tú)</span>' : ''}
+                      </div>
+                      <div style="font-size:10px;color:#94a3b8">@${this._esc(st.username)}${stGrp ? ` • <span style="color:#38bdf8">${this._esc(stGrp.name)}</span>` : ' • Individual'}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        const groupsSummaryHtml = allGroups.length > 0 ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid #262626">
+            <div style="font-size:11px;font-weight:700;color:#38bdf8;margin-bottom:6px">🧩 Equipos / Grupos del Aula (${allGroups.length})</div>
+            <div style="display:flex;flex-direction:column;gap:5px">
+              ${allGroups.map(g => {
+                const isMine = (g.members || []).includes(user.username);
+                return `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:${isMine ? '#132436' : '#11141a'};border:1px solid ${isMine ? '#0284c7' : '#262b36'};border-radius:5px;padding:6px 10px">
+                    <div>
+                      <div style="font-size:11.5px;font-weight:700;color:${isMine ? '#7dd3fc' : '#e2e8f0'}">${this._esc(g.name)} ${isMine ? '(Tu Equipo)' : ''}</div>
+                      <div style="font-size:10px;color:#94a3b8">Integrantes: ${(g.members || []).map(m => '@' + this._esc(m)).join(', ')}</div>
+                    </div>
+                    ${isMine ? `<button class="hub-btn-open-proj" data-action="enter-online-group" data-class-id="${this._esc(c.id)}" data-group-id="${this._esc(g.id)}" style="background:#0284c7;font-size:10.5px;padding:4px 10px;white-space:nowrap">Trabajar con mi Grupo</button>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        const tasksHtml = `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid #262626">
+            <div style="font-size:11px;font-weight:700;color:#fbbf24;margin-bottom:6px">📋 Tareas y Prácticas del Aula (${tasks.length})</div>
+            ${tasks.length > 0 ? tasks.map(t => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#111827;border:1px solid #1e293b;border-radius:5px;padding:7px 10px;margin-bottom:5px">
                 <div>
                   <div style="font-size:11.5px;font-weight:700;color:#f8fafc">${this._esc(t.title)}</div>
-                  <div style="font-size:10.5px;color:#94a3b8">${this._esc(t.instructions)}</div>
+                  <div style="font-size:10.5px;color:#94a3b8;margin-top:2px">${this._esc(t.instructions)}</div>
                 </div>
-                <button class="hub-btn-open-proj" data-action="practice-task-canvas" style="background:#16a34a;font-size:10.5px;padding:4px 8px;white-space:nowrap">Ir al Lienzo</button>
+                <button class="hub-btn-open-proj" data-action="practice-task-canvas" style="background:#16a34a;font-size:10.5px;padding:4px 10px;white-space:nowrap">Ir al Lienzo</button>
               </div>
-            `).join('')}
+            `).join('') : `<div style="font-size:11px;color:#64748b">El docente aún no ha publicado tareas en esta aula.</div>`}
           </div>
-        ` : `<div style="font-size:10.5px;color:#64748b;margin-top:6px">Sin tareas publicadas todavía por el docente.</div>`;
+        `;
+
         return `
-          <div class="hub-project-item" style="flex-direction:column;align-items:stretch;padding:12px 14px;background:#181818;border:1px solid #333;margin-bottom:10px">
+          <div class="hub-project-item" style="flex-direction:column;align-items:stretch;padding:14px 16px;background:#181818;border:1px solid #333;border-radius:8px;margin-bottom:12px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
               <div>
-                <div style="font-size:13px;font-weight:700;color:#ffffff">${this._esc(c.name)} <span style="font-family:monospace;font-size:11px;color:#7ab8f5">(${this._esc(c.code)})</span></div>
-                <div style="font-size:11px;color:#9ca3af;margin-top:2px">Docente: ${this._esc(c.teacherName || c.teacher)} • Calificación: <strong style="color:${myRec.grade !== null && myRec.grade !== undefined ? '#4ade80' : '#94a3b8'}">${myRec.grade !== null && myRec.grade !== undefined ? myRec.grade + '/20' : 'Pendiente'}</strong></div>
-                ${myRec.feedback ? `<div style="font-size:11px;color:#cbd5e1;margin-top:2px">💬 Comentario docente: <em>${this._esc(myRec.feedback)}</em></div>` : ''}
-                ${myGroup ? `<div style="font-size:11px;color:#38bdf8;margin-top:4px">👥 Equipo asignado: <strong>${this._esc(myGroup.name)}</strong> (${myGroup.members.map(m => '@' + this._esc(m)).join(', ')})</div>` : `<div style="font-size:11px;color:#64748b;margin-top:3px">Modalidad actual: Trabajo Individual</div>`}
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span style="font-size:14px;font-weight:800;color:#ffffff">${this._esc(c.name)}</span>
+                  <span style="font-family:monospace;font-size:11px;color:#7ab8f5;background:#111827;padding:2px 6px;border-radius:4px;border:1px solid #1e3a5f">${this._esc(c.code)}</span>
+                  ${teacherStatusBadge}
+                </div>
+                <div style="font-size:11.5px;color:#cbd5e1;margin-top:5px">
+                  Docente: <strong>${this._esc(c.teacherName || c.teacher)}</strong> (@${this._esc(c.teacher)}) • Tu calificación: <strong style="color:${myRec.grade !== null && myRec.grade !== undefined ? '#4ade80' : '#94a3b8'}">${myRec.grade !== null && myRec.grade !== undefined ? myRec.grade + '/20' : 'Pendiente'}</strong>
+                </div>
+                ${myRec.feedback ? `<div style="font-size:11px;color:#bae6fd;margin-top:3px">💬 Comentario del docente: <em>${this._esc(myRec.feedback)}</em></div>` : ''}
+                ${!myGroup ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px">Modalidad actual: Trabajo Individual</div>` : ''}
               </div>
-              <div style="display:flex;gap:6px">
-                ${myGroup ? `<button class="hub-btn-open-proj" data-action="enter-online-group" data-class-id="${this._esc(c.id)}" data-group-id="${this._esc(myGroup.id)}" style="background:#0284c7;font-size:11px">Trabajar con mi Grupo</button>` : ''}
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${c.teacherBroadcasting ? `<button class="hub-btn-open-proj" data-action="practice-task-canvas" style="background:#dc2626;font-size:11px;padding:5px 10px">📺 Entrar a Clase</button>` : ''}
+                ${myGroup ? `<button class="hub-btn-open-proj" data-action="enter-online-group" data-class-id="${this._esc(c.id)}" data-group-id="${this._esc(myGroup.id)}" style="background:#0284c7;font-size:11px;padding:5px 10px">Trabajar con mi Grupo</button>` : ''}
                 <button class="hub-section-action-btn" data-action="leave-online-class" data-class-id="${this._esc(c.id)}" style="border-color:#ef4444;color:#f87171;font-size:11px">Salir</button>
               </div>
             </div>
+            ${classmatesHtml}
+            ${groupsSummaryHtml}
             ${tasksHtml}
           </div>
         `;
@@ -1258,12 +1322,15 @@
       `;
 
       modal.innerHTML = `
-        <div class="suite-modal-window" style="max-width:580px">
+        <div class="suite-modal-window" style="max-width:740px">
           <div class="suite-modal-header">
-            <h3 class="suite-modal-title">Mis Aulas Virtuales y Equipos de Trabajo</h3>
-            <button class="suite-modal-close" id="btn-close-std-cls">×</button>
+            <h3 class="suite-modal-title">Mis Aulas Virtuales, Compañeros y Equipos</h3>
+            <div style="display:flex;align-items:center;gap:8px">
+              <button class="hub-section-action-btn" id="btn-refresh-std-cls" style="font-size:11px;padding:3px 10px">↻ Actualizar</button>
+              <button class="suite-modal-close" id="btn-close-std-cls">×</button>
+            </div>
           </div>
-          <div class="suite-modal-body" style="gap:14px">
+          <div class="suite-modal-body" style="gap:14px;max-height:76vh;overflow-y:auto">
             <div class="auth-form-group">
               <label class="auth-label">Unirse a un Aula Virtual mediante Código del Docente</label>
               <div style="display:flex;gap:8px">
@@ -1287,6 +1354,8 @@
       const close = () => { modal.style.display = 'none'; };
       modal.querySelector('#btn-close-std-cls').onclick = close;
       modal.querySelector('#btn-close-std-cls-ft').onclick = close;
+      const btnRefresh = modal.querySelector('#btn-refresh-std-cls');
+      if (btnRefresh) btnRefresh.onclick = () => this.showStudentClassroomModal();
       modal.querySelectorAll('[data-action="practice-task-canvas"]').forEach(btn => {
         btn.onclick = () => {
           close();

@@ -281,7 +281,9 @@ function handleWsMessage(sock, msg) {
       });
 
       // If LAN student joins while teacher broadcast is active, push immediately
+      let studentHasActiveBroadcast = false;
       if (m.isLanMode && !m.isMasterStation && lanBroadcastState.active) {
+        studentHasActiveBroadcast = true;
         wsSend(sock, {
           type: 'TEACHER_BROADCAST_ACTIVE',
           ...lanBroadcastState
@@ -294,10 +296,15 @@ function handleWsMessage(sock, msg) {
           if (cls.students.some(s => s.username === m.username)) {
             const bState = classBroadcastStates.get(cls.id);
             if (bState && bState.active) {
+              studentHasActiveBroadcast = true;
               wsSend(sock, { type: 'TEACHER_BROADCAST_ACTIVE', ...bState });
             }
           }
         }
+      }
+
+      if (!studentHasActiveBroadcast && m.role !== 'docente' && !m.isMasterStation) {
+        wsSend(sock, { type: 'TEACHER_BROADCAST_STATUS', active: false });
       }
 
       if (m.isLanMode) broadcastLanStationsUpdate();
@@ -565,6 +572,25 @@ function handleWsMessage(sock, msg) {
           type: 'TEACHER_BROADCAST_ACTIVE',
           ...payload
         }, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
+      }
+      break;
+    }
+
+    case 'TEACHER_CURSOR_AND_DRAG': {
+      const fastPayload = {
+        type: 'TEACHER_CURSOR_AND_DRAG_LIVE',
+        cursor: msg.cursor || null,
+        clickPulse: Boolean(msg.clickPulse),
+        draggedWin: msg.draggedWin || null,
+        timestamp: Date.now()
+      };
+      if (m.isLanMode && (m.isMasterStation || m.role === 'docente')) {
+        wsBroadcast(fastPayload, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
+      } else if (!m.isLanMode && m.role === 'docente') {
+        const targetClasses = db.classrooms.filter(c => c.teacher === m.username && (!msg.classId || c.id === msg.classId));
+        const allowedStudents = new Set();
+        targetClasses.forEach(c => (c.students || []).forEach(st => allowedStudents.add(st.username)));
+        wsBroadcast(fastPayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
       }
       break;
     }
@@ -1055,6 +1081,8 @@ async function handleApiRequest(req, res, parsedUrl) {
 
       const enriched = list.map(c => ({
         ...c,
+        teacherOnline: onlineSet.has((c.teacher || '').toLowerCase()),
+        teacherBroadcasting: Boolean(classBroadcastStates.get(c.id)?.active),
         students: (c.students || []).map(s => {
           const topoStr = liveStationTopologies.get(s.username);
           let nodesCount = 0;
@@ -1591,7 +1619,35 @@ server.on('upgrade', (req, socket) => {
     if (wsClients.has(socket)) {
       const wasLan = socket.meta && socket.meta.isLanMode;
       const prevRoom = socket.meta && socket.meta.activeCollabRoom;
+      const discUser = socket.meta && socket.meta.username;
+      const discIsTeacher = socket.meta && (socket.meta.role === 'docente' || socket.meta.isMasterStation);
       wsClients.delete(socket);
+      if (discIsTeacher) {
+        setTimeout(() => {
+          const stillConnected = Array.from(wsClients).some(s => s.meta && (
+            (wasLan && s.meta.isLanMode && s.meta.isMasterStation) ||
+            (!wasLan && discUser && s.meta.username === discUser)
+          ));
+          if (!stillConnected) {
+            if (wasLan && lanBroadcastState.active) {
+              lanBroadcastState = { active: false, teacherUser: null, teacherName: null, topology: null, timestamp: Date.now() };
+              wsBroadcast({ type: 'TEACHER_BROADCAST_STOPPED' }, (s) => s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
+            } else if (!wasLan && discUser) {
+              const targetClasses = db.classrooms.filter(c => c.teacher === discUser);
+              const allowedStudents = new Set();
+              let hadAny = false;
+              targetClasses.forEach(c => {
+                if (classBroadcastStates.get(c.id)?.active) hadAny = true;
+                classBroadcastStates.delete(c.id);
+                (c.students || []).forEach(st => allowedStudents.add(st.username));
+              });
+              if (hadAny) {
+                wsBroadcast({ type: 'TEACHER_BROADCAST_STOPPED' }, (s) => s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
+              }
+            }
+          }
+        }, 4000);
+      }
       if (wasLan) broadcastLanStationsUpdate();
       if (prevRoom && db.collabRooms[prevRoom]) {
         const peers = [];

@@ -157,6 +157,17 @@
             } catch (e) { }
           }
 
+          // Auto-resume active Teacher Live Broadcast after any reconnect
+          if (this.isBroadcastingClass) {
+            try {
+              ws.send(JSON.stringify({
+                type: 'TEACHER_BROADCAST_START',
+                topology: this.serializeCurrentTopology()
+              }));
+              this._lastTeacherUiHash = '';
+            } catch (e) { }
+          }
+
           // Auto-resubscribe teacher supervision target after any reconnect
           if (window.classroomManager?.isObservingStudent && window.classroomManager?.observedTargetKey) {
             try {
@@ -469,6 +480,18 @@
           break;
         }
 
+        case 'TEACHER_BROADCAST_STATUS': {
+          if (msg.active === false && this.isReceivingTeacherBroadcast) {
+            this._releaseMandatoryTeacherBroadcast();
+          }
+          break;
+        }
+
+        case 'TEACHER_CURSOR_AND_DRAG_LIVE': {
+          this._applyTeacherCursorAndDragLive(msg);
+          break;
+        }
+
         case 'TEACHER_UI_STATE_LIVE': {
           this._applyTeacherUiStateLive(msg);
           break;
@@ -592,6 +615,109 @@
       this.showToast('Transmisión de clase en vivo finalizada. Los estudiantes recuperaron sus lienzos.', 'info');
     }
 
+    _collectScrolls(rootEl) {
+      if (!rootEl) return [];
+      const out = [];
+      const all = [rootEl, ...rootEl.querySelectorAll('div, pre, section, main, textarea, ul')];
+      for (let i = 0; i < all.length && out.length < 18; i++) {
+        const el = all[i];
+        if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) {
+          if (el.scrollTop > 0 || el.scrollLeft > 0) {
+            out.push([i, Math.round(el.scrollTop), Math.round(el.scrollLeft)]);
+          }
+        }
+      }
+      return out;
+    }
+
+    _applyScrolls(rootEl, scrolls) {
+      if (!rootEl || !Array.isArray(scrolls) || scrolls.length === 0) return;
+      const all = [rootEl, ...rootEl.querySelectorAll('div, pre, section, main, textarea, ul')];
+      for (const item of scrolls) {
+        const [idx, top, left] = item;
+        const el = all[idx];
+        if (el) {
+          if (Math.abs(el.scrollTop - top) > 2) el.scrollTop = top;
+          if (Math.abs(el.scrollLeft - left) > 2) el.scrollLeft = left;
+        }
+      }
+    }
+
+    _collectFields(rootEl) {
+      if (!rootEl) return [];
+      const out = [];
+      const inputs = rootEl.querySelectorAll('input:not([type="file"]):not([type="password"]), select, textarea');
+      for (let i = 0; i < inputs.length && out.length < 40; i++) {
+        const el = inputs[i];
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        const key = el.dataset.field || el.id || String(i);
+        if (el.type === 'checkbox' || el.type === 'radio') {
+          out.push([key, el.checked ? '1' : '0', 'chk']);
+        } else if (el.value !== '') {
+          out.push([key, String(el.value).slice(0, 120), 'val']);
+        }
+      }
+      return out;
+    }
+
+    _applyFields(rootEl, fields) {
+      if (!rootEl || !Array.isArray(fields) || fields.length === 0) return;
+      const inputs = rootEl.querySelectorAll('input:not([type="file"]):not([type="password"]), select, textarea');
+      const byKey = new Map();
+      inputs.forEach((el, i) => {
+        if (el.dataset.field) byKey.set(el.dataset.field, el);
+        if (el.id) byKey.set(el.id, el);
+        byKey.set(String(i), el);
+      });
+      for (const [key, val, kind] of fields) {
+        const el = byKey.get(key);
+        if (!el) continue;
+        if (kind === 'chk') {
+          const b = val === '1';
+          if (el.checked !== b) el.checked = b;
+        } else if (el.value !== val) {
+          el.value = val;
+        }
+      }
+    }
+
+    _detectDraggedWindow(e) {
+      const target = e?.target;
+      if (!target || !target.closest) return null;
+      // Check Cisco Device Window first
+      const devOv = target.closest('[id^="modal-device-"]');
+      if (devOv && devOv.dataset.nodeId) {
+        const box = devOv.querySelector('.cisco-modal-window, .modal-content, .device-modal-box') || devOv.firstElementChild;
+        if (box) {
+          const rect = box.getBoundingClientRect();
+          return {
+            kind: 'device',
+            id: devOv.dataset.nodeId,
+            nx: Number((rect.left / Math.max(1, window.innerWidth)).toFixed(4)),
+            ny: Number((rect.top / Math.max(1, window.innerHeight)).toFixed(4)),
+            nw: Number((rect.width / Math.max(1, window.innerWidth)).toFixed(4)),
+            nh: Number((rect.height / Math.max(1, window.innerHeight)).toFixed(4))
+          };
+        }
+      }
+      // Check any open program modal / floating window
+      const progEl = target.closest('.modal-overlay, #wireshark-floating-window, .floating-window');
+      if (progEl && progEl.id && !progEl.classList.contains('hidden')) {
+        const box = progEl.querySelector('.modal-content, .modal-box, .suite-modal-window, .floating-window-content') || progEl;
+        const rect = box.getBoundingClientRect();
+        return {
+          kind: 'modal',
+          id: progEl.id,
+          nx: Number((rect.left / Math.max(1, window.innerWidth)).toFixed(4)),
+          ny: Number((rect.top / Math.max(1, window.innerHeight)).toFixed(4)),
+          nw: Number((rect.width / Math.max(1, window.innerWidth)).toFixed(4)),
+          nh: Number((rect.height / Math.max(1, window.innerHeight)).toFixed(4))
+        };
+      }
+      return null;
+    }
+
     _captureTeacherUiSnapshot(cursorCoords = null, clickPulse = false) {
       const is3D = Boolean(document.getElementById('btn-dimension-3d')?.classList.contains('active'));
       const isPhysical = Boolean(document.getElementById('btn-view-physical')?.classList.contains('active'));
@@ -602,7 +728,7 @@
       const cr = window.app?.canvasRenderer;
       if (cr && cr.canvas) {
         camera = {
-          zoom: Number(cr.zoom || 1),
+          zoom: Number((cr.zoom || 1).toFixed(3)),
           relPanX: Math.round((cr.panX || 0) - (cr.canvas.width || 800) / 2),
           relPanY: Math.round((cr.panY || 0) - (cr.canvas.height || 600) / 2)
         };
@@ -612,7 +738,7 @@
       const activeDockBtn = document.querySelector('#pt-device-dock .dock-cat-btn.active, #pt-device-dock .category-tab.active, #pt-device-dock [data-category].active');
       const dockCategory = activeDockBtn ? (activeDockBtn.dataset.category || activeDockBtn.dataset.cat || activeDockBtn.id || activeDockBtn.innerText.trim()) : null;
 
-      // Capture ALL real open Cisco Device Windows (Physical / Config / CLI / Desktop / Services / IoT)
+      // Capture ALL real open Cisco Device Windows (Physical / Config / CLI / Desktop / Services / IoT) + scrolls + inputs
       const openDeviceWindows = [];
       const mgr = window.app?.ciscoDeviceDialogManager;
       if (mgr && mgr.windows && mgr.windows instanceof Map) {
@@ -634,13 +760,15 @@
               nw: Number((rect.width / Math.max(1, window.innerWidth)).toFixed(4)),
               nh: Number((rect.height / Math.max(1, window.innerHeight)).toFixed(4))
             } : null,
+            scrolls: this._collectScrolls(box || ov),
+            fields: this._collectFields(box || ov),
             cliHtml: cliOut ? cliOut.innerHTML.slice(-4500) : '',
             cliInput: cliIn ? (cliIn.value || '') : ''
           });
         });
       }
 
-      // Capture ALL real open Program Modals & Floating Tool Windows
+      // Capture ALL real open Program Modals & Floating Tool Windows + exact drag rect + scrolls + fields
       const modalIds = [
         'modal-asistente-ia', 'modal-mcp-console', 'modal-guided-labs', 'modal-nmap-scanner',
         'modal-subnet-calc', 'modal-flow-graph', 'modal-cisco-provisioning', 'modal-osi-inspector',
@@ -653,7 +781,19 @@
         if (!el) continue;
         const st = window.getComputedStyle(el);
         if (!el.classList.contains('hidden') && st.display !== 'none' && st.visibility !== 'hidden') {
-          const item = { id };
+          const box = el.querySelector('.modal-content, .modal-box, .suite-modal-window, .floating-window-content') || el;
+          const rect = box.getBoundingClientRect();
+          const item = {
+            id,
+            rect: {
+              nx: Number((rect.left / Math.max(1, window.innerWidth)).toFixed(4)),
+              ny: Number((rect.top / Math.max(1, window.innerHeight)).toFixed(4)),
+              nw: Number((rect.width / Math.max(1, window.innerWidth)).toFixed(4)),
+              nh: Number((rect.height / Math.max(1, window.innerHeight)).toFixed(4))
+            },
+            scrolls: this._collectScrolls(box),
+            fields: this._collectFields(box)
+          };
           if (id === 'modal-nmap-scanner') {
             item.nmapTarget = document.getElementById('nmap-target-input')?.value || '';
             item.nmapTermHtml = (document.getElementById('nmap-view-terminal')?.innerHTML || '').slice(-3500);
@@ -673,34 +813,87 @@
       };
     }
 
+    _pushTeacherUiDiffIfChanged(force = false) {
+      if (!this.isBroadcastingClass) return;
+      const snap = this._captureTeacherUiSnapshot(null, false);
+      const hash = JSON.stringify({
+        c: snap.camera,
+        v: snap.viewMode,
+        d: snap.dockCategory,
+        w: snap.openDeviceWindows,
+        m: snap.openModals
+      });
+      const now = Date.now();
+      if (!force && hash === this._lastTeacherUiHash && (now - (this._lastFullUiSentAt || 0)) < 2500) {
+        return;
+      }
+      this._lastTeacherUiHash = hash;
+      this._lastFullUiSentAt = now;
+      this.sendRaw({ type: 'TEACHER_UI_STATE', ...snap });
+    }
+
     _startTeacherUiStreaming() {
       this._stopTeacherUiStreaming();
-      let lastCursorSent = 0;
+      this._lastTeacherUiHash = '';
+      this._lastFullUiSentAt = 0;
+      let lastFastSent = 0;
+
+      // Ultra-lightweight stream for cursor + real-time window dragging (~22fps, ~120 bytes)
       this._teacherMouseHandler = (e) => {
         if (!this.isBroadcastingClass) return;
         const now = Date.now();
         this._lastTeacherCursor = {
-          nx: Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))),
-          ny: Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)))
+          nx: Number(Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))).toFixed(4)),
+          ny: Number(Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight))).toFixed(4))
         };
-        if (now - lastCursorSent < 50) return;
-        lastCursorSent = now;
-        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(this._lastTeacherCursor, false) });
+        if (now - lastFastSent < 45) return;
+        lastFastSent = now;
+        const draggedWin = (e.buttons === 1) ? this._detectDraggedWindow(e) : null;
+        this.sendRaw({
+          type: 'TEACHER_CURSOR_AND_DRAG',
+          cursor: this._lastTeacherCursor,
+          clickPulse: false,
+          draggedWin
+        });
       };
+
       this._teacherClickHandler = (e) => {
         if (!this.isBroadcastingClass) return;
         this._lastTeacherCursor = {
-          nx: Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))),
-          ny: Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)))
+          nx: Number(Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))).toFixed(4)),
+          ny: Number(Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight))).toFixed(4))
         };
-        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(this._lastTeacherCursor, true) });
+        this.sendRaw({
+          type: 'TEACHER_CURSOR_AND_DRAG',
+          cursor: this._lastTeacherCursor,
+          clickPulse: true,
+          draggedWin: this._detectDraggedWindow(e)
+        });
+        setTimeout(() => this._pushTeacherUiDiffIfChanged(false), 60);
       };
+
+      // Instant mirror on scroll or typing inside any window
+      let scrollDebounce = null;
+      this._teacherScrollHandler = () => {
+        if (!this.isBroadcastingClass) return;
+        if (scrollDebounce) return;
+        scrollDebounce = setTimeout(() => {
+          scrollDebounce = null;
+          this._pushTeacherUiDiffIfChanged(false);
+        }, 70);
+      };
+
       document.addEventListener('mousemove', this._teacherMouseHandler, { passive: true });
       document.addEventListener('mousedown', this._teacherClickHandler, { passive: true });
+      document.addEventListener('scroll', this._teacherScrollHandler, { capture: true, passive: true });
+      document.addEventListener('input', this._teacherScrollHandler, { capture: true, passive: true });
+
       this._teacherUiTimer = setInterval(() => {
-        if (!this.isBroadcastingClass) return;
-        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(null, false) });
+        this._pushTeacherUiDiffIfChanged(false);
       }, 220);
+
+      // Push initial state immediately
+      this._pushTeacherUiDiffIfChanged(true);
     }
 
     _stopTeacherUiStreaming() {
@@ -712,9 +905,68 @@
         document.removeEventListener('mousedown', this._teacherClickHandler);
         this._teacherClickHandler = null;
       }
+      if (this._teacherScrollHandler) {
+        document.removeEventListener('scroll', this._teacherScrollHandler, { capture: true });
+        document.removeEventListener('input', this._teacherScrollHandler, { capture: true });
+        this._teacherScrollHandler = null;
+      }
       if (this._teacherUiTimer) {
         clearInterval(this._teacherUiTimer);
         this._teacherUiTimer = null;
+      }
+    }
+
+    _renderTeacherRemoteCursor(cursor, clickPulse) {
+      if (!cursor || typeof cursor.nx !== 'number' || typeof cursor.ny !== 'number') return;
+      let cur = document.getElementById('teacher-remote-cursor');
+      if (!cur) {
+        cur = document.createElement('div');
+        cur.id = 'teacher-remote-cursor';
+        cur.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483645;transition:left 40ms linear,top 40ms linear;width:22px;height:22px';
+        cur.innerHTML = `
+          <svg width="22" height="22" viewBox="0 0 24 24" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.75))">
+            <path d="M4 2 L4 19 L8.6 14.6 L11.8 21 L14.1 19.9 L10.9 13.5 L17.2 13.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        `;
+        document.body.appendChild(cur);
+      }
+      const px = Math.round(cursor.nx * window.innerWidth);
+      const py = Math.round(cursor.ny * window.innerHeight);
+      cur.style.display = 'block';
+      cur.style.left = px + 'px';
+      cur.style.top = py + 'px';
+
+      if (clickPulse) {
+        const ring = document.createElement('div');
+        ring.style.cssText = `position:fixed;left:${px - 10}px;top:${py - 10}px;width:20px;height:20px;border-radius:50%;border:2px solid #38bdf8;pointer-events:none;z-index:2147483644;transform:scale(0.5);opacity:0.95;transition:transform 260ms ease-out,opacity 260ms ease-out`;
+        document.body.appendChild(ring);
+        requestAnimationFrame(() => { ring.style.transform = 'scale(1.8)'; ring.style.opacity = '0'; });
+        setTimeout(() => ring.remove(), 280);
+      }
+    }
+
+    _applyTeacherCursorAndDragLive(msg) {
+      if (!this.isReceivingTeacherBroadcast) return;
+      if (document.body.classList.contains('in-hub')) return;
+      this._renderTeacherRemoteCursor(msg.cursor, msg.clickPulse);
+
+      // Glide dragged window (device OR program modal) smoothly in real time
+      const d = msg.draggedWin;
+      if (d && d.id && typeof d.nx === 'number' && typeof d.ny === 'number') {
+        let box = null;
+        if (d.kind === 'device') {
+          const ov = document.getElementById('modal-device-' + d.id);
+          box = ov ? (ov.querySelector('.cisco-modal-window, .modal-content, .device-modal-box') || ov.firstElementChild) : null;
+        } else if (d.kind === 'modal') {
+          const el = document.getElementById(d.id);
+          box = el ? (el.querySelector('.modal-content, .modal-box, .suite-modal-window, .floating-window-content') || el) : null;
+        }
+        if (box) {
+          box.style.position = 'fixed';
+          box.style.margin = '0';
+          box.style.left = Math.round(d.nx * window.innerWidth) + 'px';
+          box.style.top = Math.round(d.ny * window.innerHeight) + 'px';
+        }
       }
     }
 
@@ -722,34 +974,8 @@
       if (!this.isReceivingTeacherBroadcast) return;
       if (document.body.classList.contains('in-hub')) return;
 
-      // 1. Clean standard OS arrow cursor (no ugly shape, no name badge)
-      if (msg.cursor && typeof msg.cursor.nx === 'number' && typeof msg.cursor.ny === 'number') {
-        let cur = document.getElementById('teacher-remote-cursor');
-        if (!cur) {
-          cur = document.createElement('div');
-          cur.id = 'teacher-remote-cursor';
-          cur.style.cssText = 'position:fixed;pointer-events:none;z-index:99997;transition:left 45ms linear,top 45ms linear;width:22px;height:22px';
-          cur.innerHTML = `
-            <svg width="22" height="22" viewBox="0 0 24 24" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.75))">
-              <path d="M4 2 L4 19 L8.6 14.6 L11.8 21 L14.1 19.9 L10.9 13.5 L17.2 13.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
-            </svg>
-          `;
-          document.body.appendChild(cur);
-        }
-        const px = Math.round(msg.cursor.nx * window.innerWidth);
-        const py = Math.round(msg.cursor.ny * window.innerHeight);
-        cur.style.display = 'block';
-        cur.style.left = px + 'px';
-        cur.style.top = py + 'px';
-
-        if (msg.clickPulse) {
-          const ring = document.createElement('div');
-          ring.style.cssText = `position:fixed;left:${px - 10}px;top:${py - 10}px;width:20px;height:20px;border-radius:50%;border:2px solid #38bdf8;pointer-events:none;z-index:99996;transform:scale(0.5);opacity:0.95;transition:transform 260ms ease-out,opacity 260ms ease-out`;
-          document.body.appendChild(ring);
-          requestAnimationFrame(() => { ring.style.transform = 'scale(1.8)'; ring.style.opacity = '0'; });
-          setTimeout(() => ring.remove(), 280);
-        }
-      }
+      // 1. Cursor
+      this._renderTeacherRemoteCursor(msg.cursor, msg.clickPulse);
 
       // 2. Mirror Canvas Camera (Pan + Zoom)
       if (msg.camera && window.app?.canvasRenderer?.canvas) {
@@ -796,14 +1022,13 @@
         }
       }
 
-      // 5. Mirror ALL Real Cisco Device Windows (exact window, position, tab, subview, live CLI!)
+      // 5. Mirror ALL Real Cisco Device Windows (exact window, drag position, tab, subview, scrolls, fields, live CLI!)
       const mgr = window.app?.ciscoDeviceDialogManager;
       const incomingWins = Array.isArray(msg.openDeviceWindows) ? msg.openDeviceWindows : [];
       if (mgr && window.app?.engine) {
         const incomingIds = new Set(incomingWins.map(w => w.nodeId));
         if (!this._mirroredDeviceWindowIds) this._mirroredDeviceWindowIds = new Set();
 
-        // Close any previously mirrored device window that the teacher closed
         this._mirroredDeviceWindowIds.forEach(oldId => {
           if (!incomingIds.has(oldId)) {
             mgr.closeWindow?.(oldId);
@@ -811,13 +1036,16 @@
           }
         });
 
-        // Open / update every device window currently open on the teacher's screen
         incomingWins.forEach(w => {
           const stuNode = window.app.engine.nodes.get(w.nodeId);
           if (!stuNode) return;
           const stuWin = mgr.openDialog(stuNode, w.activeTab);
           if (!stuWin || !stuWin.overlay) return;
           this._mirroredDeviceWindowIds.add(w.nodeId);
+
+          // Lock interaction on mirrored device window (student can NEVER click or close it)
+          stuWin.overlay.style.pointerEvents = 'none';
+          stuWin.overlay.style.zIndex = String(Math.min(999999, Number(w.zIndex || 10000)));
 
           if (stuWin.activeTab !== w.activeTab && typeof stuWin.switchTab === 'function') {
             stuWin.switchTab(w.activeTab);
@@ -826,7 +1054,6 @@
             stuWin.activateCfgSubview(w.activeCfgSubview);
           }
 
-          // Match teacher's exact window coordinates on screen
           const box = stuWin.overlay.querySelector('.cisco-modal-window, .modal-content, .device-modal-box') || stuWin.overlay.firstElementChild;
           if (box && w.rect) {
             box.style.position = 'fixed';
@@ -834,6 +1061,10 @@
             box.style.left = Math.round(w.rect.nx * window.innerWidth) + 'px';
             box.style.top = Math.round(w.rect.ny * window.innerHeight) + 'px';
           }
+
+          // Mirror live scrolling & form inputs inside the device window
+          this._applyScrolls(box || stuWin.overlay, w.scrolls);
+          this._applyFields(box || stuWin.overlay, w.fields);
 
           // Mirror live CLI output & typed draft
           const cliOut = stuWin.get ? stuWin.get('dialog-cli-output') : null;
@@ -848,7 +1079,7 @@
         });
       }
 
-      // 6. Mirror ALL Real Program Modals & Tools (Wireshark, Labs, Subnets, Nmap, Flow Graph, etc.)
+      // 6. Mirror ALL Real Program Modals & Floating Tools (drag position, scroll, fields, content!)
       const incomingModals = Array.isArray(msg.openModals) ? msg.openModals : [];
       const incomingModalIds = new Set(incomingModals.map(m => m.id));
       if (!this._mirroredModalIds) this._mirroredModalIds = new Set();
@@ -859,6 +1090,7 @@
           if (el) {
             el.classList.add('hidden');
             el.style.display = 'none';
+            el.style.pointerEvents = '';
           }
           this._mirroredModalIds.delete(oldMid);
         }
@@ -869,7 +1101,6 @@
         if (!el) return;
         const wasHidden = el.classList.contains('hidden') || window.getComputedStyle(el).display === 'none';
         if (wasHidden) {
-          // Trigger real opener if it initializes content, otherwise show modal directly
           const openers = {
             'modal-guided-labs': 'ws-tab-labs',
             'modal-subnet-calc': 'ws-tab-subnet',
@@ -887,6 +1118,17 @@
             el.style.display = 'flex';
           }
         }
+        el.style.pointerEvents = 'none';
+        const box = el.querySelector('.modal-content, .modal-box, .suite-modal-window, .floating-window-content') || el;
+        if (box && m.rect) {
+          box.style.position = 'fixed';
+          box.style.margin = '0';
+          box.style.left = Math.round(m.rect.nx * window.innerWidth) + 'px';
+          box.style.top = Math.round(m.rect.ny * window.innerHeight) + 'px';
+        }
+        this._applyScrolls(box, m.scrolls);
+        this._applyFields(box, m.fields);
+
         if (m.id === 'modal-nmap-scanner') {
           const inp = document.getElementById('nmap-target-input');
           if (inp && typeof m.nmapTarget === 'string') inp.value = m.nmapTarget;
@@ -947,13 +1189,16 @@
         window.app.canvasRenderer.cancelCableMode?.();
       }
 
-      // Full-screen interactive lockout shield (student cannot click simulator buttons/dialogs; only Hub Principal)
+      // Full-screen unbreakable lockout shield ABOVE all 999999 Cisco dialogs & modals (only Hub Principal clickable)
       let shield = document.getElementById('student-broadcast-lock-shield');
       if (!shield) {
         shield = document.createElement('div');
         shield.id = 'student-broadcast-lock-shield';
-        shield.style.cssText = 'position:fixed;inset:0;z-index:99990;background:transparent;cursor:not-allowed;pointer-events:auto';
-        shield.title = 'Modo Espectador: viendo clase en vivo del docente (usa Hub Principal para salir)';
+        shield.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:transparent;cursor:default;pointer-events:auto';
+        shield.title = 'Modo Espectador Veyon: viendo pantalla del docente en vivo (usa Hub Principal para salir)';
+        ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel', 'touchstart'].forEach(evName => {
+          shield.addEventListener(evName, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+        });
         document.body.appendChild(shield);
       }
       shield.style.display = document.body.classList.contains('in-hub') ? 'none' : 'block';
@@ -961,7 +1206,7 @@
       const hubBtn = document.getElementById('btn-nav-home-hub');
       if (hubBtn) {
         hubBtn.style.position = 'relative';
-        hubBtn.style.zIndex = '99998';
+        hubBtn.style.zIndex = '2147483646';
       }
 
       if (msg.topology) {
@@ -972,7 +1217,7 @@
       if (!banner) {
         banner = document.createElement('div');
         banner.id = 'student-teacher-broadcast-banner';
-        banner.style.cssText = 'position:fixed;top:38px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;color:#f8fafc;padding:7px 20px;border-radius:24px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;z-index:99999;box-shadow:0 8px 28px rgba(0,0,0,0.75);pointer-events:auto';
+        banner.style.cssText = 'position:fixed;top:38px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;color:#f8fafc;padding:7px 20px;border-radius:24px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;z-index:2147483647;box-shadow:0 8px 28px rgba(0,0,0,0.75);pointer-events:auto';
         document.body.appendChild(banner);
       }
       banner.style.display = document.body.classList.contains('in-hub') ? 'none' : 'flex';
@@ -991,13 +1236,21 @@
       this._activeTeacherName = null;
       this._lastMirroredDockCat = null;
       if (this._mirroredDeviceWindowIds && window.app?.ciscoDeviceDialogManager) {
-        this._mirroredDeviceWindowIds.forEach(id => window.app.ciscoDeviceDialogManager.closeWindow?.(id));
+        this._mirroredDeviceWindowIds.forEach(id => {
+          const w = window.app.ciscoDeviceDialogManager.windows?.get(id);
+          if (w && w.overlay) w.overlay.style.pointerEvents = '';
+          window.app.ciscoDeviceDialogManager.closeWindow?.(id);
+        });
         this._mirroredDeviceWindowIds.clear();
       }
       if (this._mirroredModalIds) {
         this._mirroredModalIds.forEach(id => {
           const el = document.getElementById(id);
-          if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+          if (el) {
+            el.classList.add('hidden');
+            el.style.display = 'none';
+            el.style.pointerEvents = '';
+          }
         });
         this._mirroredModalIds.clear();
       }
