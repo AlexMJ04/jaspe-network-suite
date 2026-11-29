@@ -10,8 +10,8 @@
   'use strict';
 
   const CONFIG = {
-    // Public free cloud server URL (updated once deployed on Render)
-    ONLINE_SERVER_URL: '',
+    // Public free cloud server URL (Render Free Web Service - $0/month)
+    ONLINE_SERVER_URL: 'https://jaspe-network-suite.onrender.com',
     // Official Google Cloud OAuth 2.0 Web Client ID
     DEFAULT_GOOGLE_CLIENT_ID: '',
     // Discovered LAN Master server URL (auto-populated via UDP broadcast in Electron)

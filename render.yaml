@@ -3,7 +3,7 @@ services:
     name: jaspe-network-suite
     runtime: node
     plan: free
-    buildCommand: npm install --omit=dev
+    buildCommand: echo "ready"
     startCommand: node server.js
     healthCheckPath: /api/auth/config
     envVars:
