@@ -1131,7 +1131,7 @@ async function handleApiRequest(req, res, parsedUrl) {
       const cls = db.classrooms.find(c => c.id === classId);
       if (!cls) return sendJson(res, 404, { success: false, message: 'Aula no encontrada.' });
 
-      const userAcc = db.users.find(u => (u.username || '').toLowerCase() === username);
+      const userAcc = (db.users && db.users[username]) || Object.values(db.users || {}).find(u => (u.username || '').toLowerCase() === username);
       if (!userAcc) {
         return sendJson(res, 404, { success: false, message: `No existe ninguna cuenta registrada con @${username}.` });
       }
