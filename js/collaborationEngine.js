@@ -486,6 +486,8 @@
           if (msg.room.topology) {
             this.applyRemoteTopologySilently(msg.room.topology);
             setTimeout(() => window.app?.canvasRenderer?.zoomFit?.(), 80);
+          } else if (isOwner && window.app?.engine?.nodes?.size > 0) {
+            this.pushLocalTopologyChange(true);
           }
           this._renderActiveRoomBanner();
           break;
@@ -493,6 +495,14 @@
 
         case 'COLLAB_ROOM_PEERS_UPDATED': {
           if (this.activeCollabRoom === msg.roomId) {
+            const prevCount = (this.activeRoomPeers || []).length;
+            const newPeers = msg.peers || [];
+            if (newPeers.length > prevCount) {
+              const u = window.authManager?.getCurrentUser();
+              if (u && this.activeRoomMeta && this.activeRoomMeta.owner === u.username && window.app?.engine?.nodes?.size > 0) {
+                this.pushLocalTopologyChange(true);
+              }
+            }
             this.activeRoomMeta = msg.room || this.activeRoomMeta;
             this.activeRoomPeers = msg.peers || [];
             this._renderActiveRoomBanner();
