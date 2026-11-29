@@ -483,10 +483,11 @@
           const isOwner = u && msg.room.owner === u.username;
           this.enforcedRoomPermissions = isOwner ? null : (msg.room.permissions || this.defaultPermissions);
 
-          if (msg.room.topology) {
+          const localNodesCount = window.app?.engine?.nodes?.size || 0;
+          if (msg.room.topology && (!isOwner || localNodesCount === 0)) {
             this.applyRemoteTopologySilently(msg.room.topology);
             setTimeout(() => window.app?.canvasRenderer?.zoomFit?.(), 80);
-          } else if (isOwner && window.app?.engine?.nodes?.size > 0) {
+          } else if (isOwner && localNodesCount > 0) {
             this.pushLocalTopologyChange(true);
           }
           this._renderActiveRoomBanner();
