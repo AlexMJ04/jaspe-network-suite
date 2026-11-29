@@ -169,97 +169,113 @@
       if (!halo || !hud) return;
       if (btnPrev) btnPrev.style.display = (step > 1) ? 'inline-block' : 'none';
 
-      const totalSteps = 11;
+      const totalSteps = 13;
 
       if (step === 1) {
-        // Step 1: Lógica 2D vs Vista 3D y Racks de 19"
-        const target = document.getElementById('main-toolbar') || document.getElementById('btn-view-logical');
+        // Step 1: Selector exclusivo 2D / 3D
+        const target = document.getElementById('dimension-toggle-group') || document.getElementById('btn-dimension-2d');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 1 DE ' + totalSteps + ' — VISTAS DEL ENTORNO';
-        title.innerText = 'Topología Lógica 2D, Vista 3D Realista y Racks 19"';
-        text.innerText = 'Alterna libremente entre el diagrama lógico 2D para diseño conceptual, la vista 3D interactiva con iluminación y texturas de hardware Cisco, y el montaje físico en gabinetes Racks de 19 pulgadas para centros de cómputo.';
+        badge.innerText = 'HERRAMIENTA 1 DE ' + totalSteps + ' — DIMENSIONES';
+        title.innerText = 'Selector Exclusivo: Topología 2D y Vista 3D';
+        text.innerText = 'Alterna directamente aquí entre la vista 2D (diagrama lógico de red) y la vista 3D interactiva con modelos físicos realistas de routers, switches y gabinetes.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 2) {
-        // Step 2: Dock Modular de Hardware
-        const target = document.getElementById('pt-device-dock') || document.getElementById('bottom-dock-container');
-        this.positionHalo(target, halo, hud, 'top');
-        badge.innerText = 'HERRAMIENTA 2 DE ' + totalSteps + ' — HARDWARE MODULAR';
-        title.innerText = 'Catálogo de Equipamiento Cisco & Cableado Físico';
-        text.innerText = 'Dispones de Routers Cisco ISR modulares (2911, 4321, 1941), Switches Catalyst multicapa (2960, 3560, 3850), Servidores, PCs, IoT y cableado estructurado (cobre UTP, fibra monomodo/multimodo y serial WAN).';
+        // Step 2: Vista Lógica vs Racks 19"
+        const target = document.getElementById('view-toggle-group') || document.getElementById('btn-view-logical');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 2 DE ' + totalSteps + ' — VISTA FÍSICA';
+        title.innerText = 'Modo Lógica y Montaje en Racks de 19"';
+        text.innerText = 'Cambia entre el diagrama lógico de conexiones y la vista física de racks de 19 pulgadas para organizar tus equipos, patch panels y cableado estructurado como en un cuarto de telecomunicaciones real.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 3) {
-        // Step 3: Wireshark
-        const target = document.getElementById('ws-tab-wireshark') || document.getElementById('tb-wireshark') || document.querySelector('[data-ws="wireshark"]');
-        this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 3 DE ' + totalSteps + ' — TELEMETRÍA Y CAPTURA';
-        title.innerText = 'Analizador de Protocolos Wireshark en Vivo';
-        text.innerText = 'Ventana flotante independiente para captura de tramas en tiempo real. Inspecciona campos exactos de cabecera Ethernet, ARP, ICMP, DHCP, DNS y TCP/IP, decodificando las 7 capas del Modelo OSI sin bloquear el lienzo.';
+        // Step 3: Dock Modular de Hardware
+        const target = document.getElementById('pt-device-dock') || document.getElementById('bottom-dock-container');
+        this.positionHalo(target, halo, hud, 'top');
+        badge.innerText = 'HERRAMIENTA 3 DE ' + totalSteps + ' — HARDWARE Y CABLEADO';
+        title.innerText = 'Catálogo de Equipos Cisco, Wi-Fi, IoT y Conexiones';
+        text.innerText = 'Selecciona categorías como Routers, Switches, Hosts, Inalámbricos, IoT/Domótica, Seguridad/WAN, Canalización y Conexiones para arrastrar equipos al lienzo y enlazarlos con cobre, fibra o serial.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 4) {
-        // Step 4: Prácticas y Retos
-        const target = document.getElementById('ws-tab-labs') || document.getElementById('btn-tb-guided-labs');
+        // Step 4: Wireshark
+        const target = document.getElementById('ws-tab-wireshark');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 4 DE ' + totalSteps + ' — LABORATORIO DIDÁCTICO';
-        title.innerText = 'Prácticas Guiadas Oficiales Cisco (7 Niveles)';
-        text.innerText = 'Currículum pedagógico completo desde nivel Principiante hasta CCNP/BGP. Incluye enunciados paso a paso con scrollings completos, comandos Cisco IOS listos para copiar y verificación automática de objetivos.';
+        badge.innerText = 'HERRAMIENTA 4 DE ' + totalSteps + ' — TELEMETRÍA Y CAPTURA';
+        title.innerText = 'Analizador de Protocolos Wireshark en Vivo';
+        text.innerText = 'Captura e inspecciona en tiempo real cada paquete que viaja por tu red: cabeceras Ethernet, ARP, ICMP, DHCP, DNS y TCP/IP decodificadas por capas del Modelo OSI.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 5) {
-        // Step 5: Calculadora Subredes VLSM
-        const target = document.getElementById('ws-tab-subnet') || document.getElementById('btn-tb-subnet-calc');
+        // Step 5: Prácticas y Retos
+        const target = document.getElementById('ws-tab-labs');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 5 DE ' + totalSteps + ' — INGENIERÍA IP';
-        title.innerText = 'Calculadora y Diseñador de Subredes VLSM';
-        text.innerText = 'Optimiza el direccionamiento IPv4 e IPv6 calculando automáticamente máscaras de longitud variable, rangos de hosts útiles, direcciones de red y broadcast para evitar desperdicio de IPs corporativas.';
+        badge.innerText = 'HERRAMIENTA 5 DE ' + totalSteps + ' — LABORATORIO DIDÁCTICO';
+        title.innerText = 'Prácticas Guiadas Oficiales (7 Niveles)';
+        text.innerText = 'Accede a laboratorios paso a paso desde nivel principiante hasta avanzado (VLANs, OSPF, NAT, BGP). Incluye instrucciones claras, comandos Cisco IOS y validación automática de tu topología.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 6) {
-        // Step 6: Asistente IA / Servidor MCP
-        const target = document.getElementById('ws-tab-ai-chat') || document.getElementById('tb-mcp-server') || document.getElementById('ws-tab-mcp');
+        // Step 6: Calculadora Subredes VLSM
+        const target = document.getElementById('ws-tab-subnet');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 6 DE ' + totalSteps + ' — INTELIGENCIA ARTIFICIAL';
-        title.innerText = 'Copiloto Asistente IA & Servidor MCP';
-        text.innerText = 'Conectado mediante el Model Context Protocol (MCP) para inspeccionar la topología en tiempo real, explicar errores de configuración de routers y sugerir mejoras de arquitectura automáticamente.';
+        badge.innerText = 'HERRAMIENTA 6 DE ' + totalSteps + ' — INGENIERÍA IP';
+        title.innerText = 'Calculadora y Diseñador de Subredes VLSM';
+        text.innerText = 'Calcula al instante subredes IPv4 e IPv6, máscaras de longitud variable, rangos de hosts útiles, puerta de enlace y direcciones de broadcast para planificar redes sin desperdiciar direcciones.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 7) {
-        // Step 7: Plano de Planta
-        const target = document.getElementById('ws-tab-floorplan') || document.getElementById('tb-floorplan');
+        // Step 7: Asistente IA y Servidor MCP
+        const target = document.getElementById('ws-tab-ai') || document.getElementById('ws-tab-mcp');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 7 DE ' + totalSteps + ' — ESPACIO ARQUITECTÓNICO';
-        title.innerText = 'Plano de Planta y Distribución de Oficina';
-        text.innerText = 'Permite cargar planos arquitectónicos a escala métrica real para ubicar racks de telecomunicaciones, rosetas de red, tomas de corriente y canaletas de distribución en oficinas y edificios corporativos.';
+        badge.innerText = 'HERRAMIENTA 7 DE ' + totalSteps + ' — INTELIGENCIA ARTIFICIAL';
+        title.innerText = 'Asistente IA & Servidor MCP';
+        text.innerText = 'Consulta al asistente inteligente o conecta herramientas externas mediante el Servidor MCP para analizar tu topología, detectar errores de enrutamiento y recibir recomendaciones de configuración.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 8) {
-        // Step 8: Cobertura Wi-Fi RF
-        const target = document.getElementById('ws-tab-wifi-rf') || document.getElementById('tb-wifi-rf');
+        // Step 8: Plano de Planta
+        const target = document.getElementById('tb-blueprint') || document.getElementById('tb-upload-blueprint');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 8 DE ' + totalSteps + ' — RADIOFRECUENCIA';
-        title.innerText = 'Estudio de Cobertura Wi-Fi & Mapas de Calor RF';
-        text.innerText = 'Simula la propagación de ondas electromagnéticas en bandas de 2.4 GHz y 5 GHz, modelando la atenuación de señal por muros de hormigón, vidrio o drywall para ubicar Access Points estratégicamente.';
+        badge.innerText = 'HERRAMIENTA 8 DE ' + totalSteps + ' — ESPACIO ARQUITECTÓNICO';
+        title.innerText = 'Plano de Planta y Escala Métrica';
+        text.innerText = 'Carga planos arquitectónicos (PDF o imagen) y calibra su escala real en metros para ubicar racks, puntos de acceso, tomas de red y canaletas sobre el diseño real del edificio.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 9) {
-        // Step 9: Presupuesto BOM
-        const target = document.getElementById('ws-tab-budget') || document.getElementById('tb-budget');
+        // Step 9: Cobertura Wi-Fi RF
+        const target = document.getElementById('tb-wifi-coverage');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 9 DE ' + totalSteps + ' — COSTOS Y MATERIALES';
-        title.innerText = 'Presupuesto y Lista de Materiales (BOM)';
-        text.innerText = 'Genera automáticamente la cotización detallada de todo el equipamiento del proyecto: precios de routers, switches, metros lineales de cableado, canalización y mano de obra con exportación imprimible.';
+        badge.innerText = 'HERRAMIENTA 9 DE ' + totalSteps + ' — RADIOFRECUENCIA';
+        title.innerText = 'Simulación de Cobertura Wi-Fi RF';
+        text.innerText = 'Activa el mapa de propagación inalámbrica en 2.4 GHz y 5 GHz para medir intensidad de señal (dBm), atenuación por paredes y alcance real de tus Access Points.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 10) {
-        // Step 10: Zonas CAD
-        const target = document.getElementById('ws-tab-cad-zones') || document.getElementById('tb-cad-zones');
+        // Step 10: Presupuesto BOM
+        const target = document.getElementById('tb-budget');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 10 DE ' + totalSteps + ' — SEGMENTACIÓN';
-        title.innerText = 'Zonas y Departamentos CAD';
-        text.innerText = 'Delimita visualmente departamentos corporativos (Ventas, Finanzas, Servidores, DMZ), facilitando la auditoría de políticas de seguridad, VLANs y aislamiento de tráfico.';
+        badge.innerText = 'HERRAMIENTA 10 DE ' + totalSteps + ' — COSTOS Y MATERIALES';
+        title.innerText = 'Presupuesto y Lista de Materiales (BOM)';
+        text.innerText = 'Genera automáticamente el desglose de costos del proyecto: cantidad de equipos, metraje real de cableado, canalización y mano de obra listo para exportar.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 11) {
-        // Step 11: Flujo Wireshark & Nmap
-        const target = document.getElementById('ws-tab-flow-graph') || document.getElementById('ws-tab-nmap') || document.getElementById('dock-bottom-drawer');
-        this.positionHalo(target, halo, hud, 'top');
-        badge.innerText = 'HERRAMIENTA 11 DE ' + totalSteps + ' — DIAGNÓSTICO AVANZADO';
-        title.innerText = 'Diagrama de Flujo Secuencial & Escáner Nmap';
-        text.innerText = 'Visualiza cronológicamente intercambios de paquetes (Handshakes TCP, peticiones DHCP y ARP) y ejecuta escaneos de puertos y servicios con el motor integrado Nmap para auditoría de vulnerabilidades.';
+        // Step 11: Zonas CAD
+        const target = document.getElementById('tb-zone-export');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 11 DE ' + totalSteps + ' — SEGMENTACIÓN';
+        title.innerText = 'Zonas y Departamentos CAD';
+        text.innerText = 'Organiza e imprime tu topología por áreas o departamentos (Administración, Servidores, DMZ, Pisos), facilitando la documentación técnica del proyecto.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 12) {
+        // Step 12: Flujo Wireshark
+        const target = document.getElementById('tb-flow-graph');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 12 DE ' + totalSteps + ' — ANÁLISIS DE TRÁFICO';
+        title.innerText = 'Diagrama de Flujo Secuencial (Flow Graph)';
+        text.innerText = 'Visualiza paso a paso la línea temporal de intercambio de paquetes entre dispositivos (ARP, ICMP, TCP, DHCP) para diagnosticar exactamente dónde se detiene una comunicación.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 13) {
+        // Step 13: Escáner Nmap
+        const target = document.getElementById('tb-nmap-scanner');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 13 DE ' + totalSteps + ' — AUDITORÍA Y SEGURIDAD';
+        title.innerText = 'Escáner de Red y Puertos Nmap';
+        text.innerText = 'Ejecuta escaneos sobre las direcciones IP de tu topología simulada para verificar puertos abiertos, servicios activos y reglas de firewall o ACLs.';
         btnNext.innerText = '¡Comenzar Práctica Guiada! 🚀';
-      } else if (step >= 12) {
+      } else if (step >= 14) {
         // Transition to Hands-On Guided Flow
         this.startHandsOnPractice();
       }
@@ -271,7 +287,13 @@
     }
 
     positionHalo(targetEl, halo, hud, preferSide = 'bottom') {
-      const rect = targetEl ? targetEl.getBoundingClientRect() : { top: 120, left: 100, width: 600, height: 120, bottom: 240, right: 700 };
+      const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+      if (!rect || rect.width <= 0 || rect.height <= 0) {
+        halo.style.display = 'none';
+        hud.style.top = '90px';
+        hud.style.left = Math.max(24, Math.round((window.innerWidth - 380) / 2)) + 'px';
+        return;
+      }
       const pad = 6;
 
       halo.style.top = (rect.top - pad) + 'px';

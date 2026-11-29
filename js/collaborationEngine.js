@@ -135,17 +135,52 @@
             clearTimeout(this._reconnectTimer);
             this._reconnectTimer = null;
           }
+          if (this._keepaliveTimer) clearInterval(this._keepaliveTimer);
+          this._keepaliveTimer = setInterval(() => {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+              try { this.ws.send(JSON.stringify({ type: 'PING', ts: Date.now() })); } catch (e) { }
+            }
+          }, 20000);
+
           this.sendHello();
+
+          // Auto-rejoin active collaboration room / workgroup after any reconnect
+          if (this.activeCollabRoom) {
+            const u = window.authManager?.getCurrentUser();
+            try {
+              ws.send(JSON.stringify({
+                type: 'JOIN_COLLAB_ROOM',
+                roomId: this.activeCollabRoom,
+                username: u?.username || 'guest',
+                fullName: u?.fullName || 'Usuario'
+              }));
+            } catch (e) { }
+          }
+
+          // Auto-resubscribe teacher supervision target after any reconnect
+          if (window.classroomManager?.isObservingStudent && window.classroomManager?.observedTargetKey) {
+            try {
+              ws.send(JSON.stringify({
+                type: 'REQUEST_SUPERVISE_TARGET',
+                targetKey: window.classroomManager.observedTargetKey
+              }));
+            } catch (e) { }
+          }
         };
 
         ws.onmessage = (event) => {
           try {
             const msg = JSON.parse(event.data);
+            if (msg && msg.type === 'PONG') return;
             this._handleIncomingMessage(msg);
           } catch (e) { }
         };
 
         ws.onclose = () => {
+          if (this._keepaliveTimer) {
+            clearInterval(this._keepaliveTimer);
+            this._keepaliveTimer = null;
+          }
           this.ws = null;
           this._scheduleReconnect();
         };
@@ -163,13 +198,14 @@
       this._reconnectTimer = setTimeout(() => {
         this._reconnectTimer = null;
         this._connectWebSocket();
-      }, 2000);
+      }, 1500);
     }
 
     _initBroadcastChannel() {
       if (!this.bc) return;
       this.bc.onmessage = (ev) => {
-        // Only use BroadcastChannel fallback when WebSocket is disconnected (e.g. offline file://)
+        // Strictly restrict BroadcastChannel to offline file:// mode so separate HTTP/HTTPS tabs never bleed
+        if (window.location.protocol !== 'file:') return;
         if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
         if (ev.data && typeof ev.data === 'object') {
           this._handleIncomingMessage(ev.data);
@@ -184,7 +220,7 @@
           return true;
         } catch (e) { }
       }
-      if (this.bc) {
+      if (this.bc && window.location.protocol === 'file:') {
         try { this.bc.postMessage(obj); } catch (e) { }
       }
       return false;
@@ -279,6 +315,16 @@
           });
         }
 
+        // 2b. Report live student activity summary for Teacher Supervision banner
+        if (u.role === 'estudiante' && window.app?.engine) {
+          const nCount = window.app.engine.nodes.size;
+          const lCount = window.app.engine.links.length;
+          this.sendRaw({
+            type: 'STUDENT_ACTIVITY_LOG',
+            action: `Editando topología (${nCount} equipos, ${lCount} enlaces)`
+          });
+        }
+
         // 3. Active Student Work Group (LAN or Online Classroom)
         if (this.activeGroupId) {
           this.sendRaw({
@@ -336,6 +382,16 @@
           this.lanGrades = msg.lanGrades || {};
           if (msg.lanMaster) this.lanMaster = msg.lanMaster;
           window.classroomManager?.onRealtimeLanUpdate?.(this);
+          break;
+        }
+
+        case 'REQUEST_STUDENT_FRESH_SNAPSHOT': {
+          this.pushLocalTopologyChange(true);
+          break;
+        }
+
+        case 'STUDENT_ACTIVITY_LIVE': {
+          window.classroomManager?.onStudentActivityReceived?.(msg.action, msg.fullName || msg.username);
           break;
         }
 

@@ -330,6 +330,27 @@ function handleWsMessage(sock, msg) {
       break;
     }
 
+    case 'PING': {
+      wsSend(sock, { type: 'PONG', ts: Date.now() });
+      break;
+    }
+
+    case 'STUDENT_ACTIVITY_LOG': {
+      wsBroadcast({
+        type: 'STUDENT_ACTIVITY_LIVE',
+        stationId: m.stationId,
+        username: m.username,
+        fullName: m.fullName,
+        action: String(msg.action || '').slice(0, 140),
+        timestamp: Date.now()
+      }, (target) => {
+        if (target === sock || !target.meta) return false;
+        const sup = target.meta.supervisingTarget;
+        return sup && (sup === m.stationId || sup === m.username);
+      });
+      break;
+    }
+
     case 'REQUEST_SUPERVISE_TARGET': {
       const targetKey = msg.targetKey; // stationId, username, or groupId
       m.supervisingTarget = targetKey;
@@ -354,6 +375,14 @@ function handleWsMessage(sock, msg) {
         type: 'SUPERVISE_INITIAL_TOPOLOGY',
         targetKey,
         topology: topo
+      });
+      // Ask the live student station(s) to push a fresh snapshot immediately
+      wsBroadcast({
+        type: 'REQUEST_STUDENT_FRESH_SNAPSHOT',
+        targetKey
+      }, (target) => {
+        if (target === sock || !target.meta) return false;
+        return target.meta.stationId === targetKey || target.meta.username === targetKey || target.meta.activeGroupId === targetKey;
       });
       break;
     }
@@ -1090,6 +1119,59 @@ async function handleApiRequest(req, res, parsedUrl) {
       }
       wsBroadcast({ type: 'CLASSROOMS_UPDATED', classId: cls.id });
       return sendJson(res, 200, { success: true, classroom: cls });
+    }
+
+    if (route === '/api/classrooms/add-student' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const classId = (body.classId || '').trim();
+      const username = (body.username || '').trim().replace(/^@+/, '').toLowerCase();
+      if (!classId || !username) {
+        return sendJson(res, 400, { success: false, message: 'Ingresa el @usuario del estudiante.' });
+      }
+      const cls = db.classrooms.find(c => c.id === classId);
+      if (!cls) return sendJson(res, 404, { success: false, message: 'Aula no encontrada.' });
+
+      const userAcc = db.users.find(u => (u.username || '').toLowerCase() === username);
+      if (!userAcc) {
+        return sendJson(res, 404, { success: false, message: `No existe ninguna cuenta registrada con @${username}.` });
+      }
+      if (cls.students.some(s => s.username === username)) {
+        return sendJson(res, 400, { success: false, message: `@${username} ya está matriculado en esta aula.` });
+      }
+      cls.students.push({
+        username: userAcc.username,
+        name: userAcc.fullName || userAcc.username,
+        joinedAt: new Date().toISOString(),
+        grade: null,
+        feedback: null,
+        groupId: null
+      });
+      saveDb(true);
+      wsBroadcast({ type: 'CLASSROOMS_UPDATED', classId: cls.id, addedStudent: userAcc.username });
+      return sendJson(res, 200, { success: true, classroom: cls });
+    }
+
+    if (route === '/api/classrooms/tasks/create' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const classId = (body.classId || '').trim();
+      const title = (body.title || '').trim();
+      const instructions = (body.instructions || '').trim();
+      if (!classId || !title) {
+        return sendJson(res, 400, { success: false, message: 'Título de la tarea requerido.' });
+      }
+      const cls = db.classrooms.find(c => c.id === classId);
+      if (!cls) return sendJson(res, 404, { success: false, message: 'Aula no encontrada.' });
+      if (!Array.isArray(cls.tasks)) cls.tasks = [];
+      const task = {
+        id: 'task_' + Date.now(),
+        title,
+        instructions: instructions || 'Construye y verifica la topología solicitada en el lienzo.',
+        createdAt: new Date().toISOString()
+      };
+      cls.tasks.unshift(task);
+      saveDb(true);
+      wsBroadcast({ type: 'CLASSROOMS_UPDATED', classId: cls.id });
+      return sendJson(res, 200, { success: true, task, classroom: cls });
     }
 
     if (route === '/api/classrooms/remove-student' && req.method === 'POST') {

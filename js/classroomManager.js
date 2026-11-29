@@ -427,8 +427,10 @@
             <div class="auth-form-group">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px">
                 <label class="auth-label" style="margin:0">Estudiantes Matriculados (${(cls.students || []).length})</label>
-                <div style="display:flex;gap:6px;align-items:center">
-                  <input type="text" id="input-new-online-group-name" class="auth-input" placeholder="Nombre del Grupo (ej. Grupo A)" style="width:185px;padding:4px 8px;font-size:11.5px">
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                  <input type="text" id="input-add-student-username" class="auth-input" placeholder="Agregar @usuario..." style="width:155px;padding:4px 8px;font-size:11.5px">
+                  <button class="hub-btn-open-proj" id="btn-add-student-by-username" style="font-size:11px;padding:5px 10px;background:#16a34a">+ Agregar Alumno</button>
+                  <input type="text" id="input-new-online-group-name" class="auth-input" placeholder="Nombre del Grupo (ej. Grupo A)" style="width:165px;padding:4px 8px;font-size:11.5px">
                   <button class="hub-btn-open-proj" id="btn-create-online-group" style="font-size:11px;padding:5px 10px;background:#0369a1">👥 Agrupar Seleccionados</button>
                 </div>
               </div>
@@ -438,6 +440,22 @@
             <div class="auth-form-group">
               <label class="auth-label">Equipos / Grupos de Trabajo del Aula (${groups.length})</label>
               <div>${groupsRows}</div>
+            </div>
+
+            <div class="auth-form-group" style="background:#141b26;border:1px solid #26364d;border-radius:6px;padding:12px">
+              <label class="auth-label" style="color:#7ab8f5">📋 Tareas y Prácticas Publicadas en el Aula (${(cls.tasks || []).length})</label>
+              <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+                <input type="text" id="input-task-title" class="auth-input" placeholder="Título (ej. Práctica VLANs 10 y 20)" style="flex:1;min-width:180px;padding:5px 8px;font-size:11.5px">
+                <input type="text" id="input-task-desc" class="auth-input" placeholder="Instrucciones breves para el alumno..." style="flex:2;min-width:200px;padding:5px 8px;font-size:11.5px">
+                <button class="hub-btn-open-proj" id="btn-publish-class-task" style="font-size:11px;padding:5px 12px;background:#2563eb">+ Publicar Tarea</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:4px">
+                ${(cls.tasks || []).length > 0 ? (cls.tasks || []).map(t => `
+                  <div style="font-size:11.5px;color:#e2e8f0;background:#0f172a;border:1px solid #1e293b;border-radius:4px;padding:6px 10px">
+                    <strong>${this._esc(t.title)}</strong> — <span style="color:#94a3b8">${this._esc(t.instructions)}</span>
+                  </div>
+                `).join('') : '<div style="font-size:11px;color:#64748b">Aún no has publicado tareas en esta aula.</div>'}
+              </div>
             </div>
           </div>
 
@@ -491,6 +509,48 @@
         });
         this.selectedClassIndex = 0;
         this.showTeacherModal();
+      };
+
+      modal.querySelector('#btn-add-student-by-username').onclick = async () => {
+        const uname = modal.querySelector('#input-add-student-username').value.trim().replace(/^@+/, '');
+        if (!uname) {
+          window.app?._showToast('Escribe el @usuario del estudiante.', 'warning');
+          return;
+        }
+        try {
+          const resp = await fetch(`${this.getApiBase()}/api/classrooms/add-student`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ classId: cls.id, username: uname })
+          });
+          const data = await resp.json();
+          if (resp.ok && data.success) {
+            window.app?._showToast(`Estudiante @${uname} agregado al aula.`, 'success');
+            this.showTeacherModal();
+          } else {
+            window.app?._showToast(data.message || 'No se pudo agregar al estudiante.', 'error');
+          }
+        } catch (e) {
+          window.app?._showToast('Error de conexión con el servidor.', 'error');
+        }
+      };
+
+      modal.querySelector('#btn-publish-class-task').onclick = async () => {
+        const title = modal.querySelector('#input-task-title').value.trim();
+        const instructions = modal.querySelector('#input-task-desc').value.trim();
+        if (!title) {
+          window.app?._showToast('Escribe un título para la tarea.', 'warning');
+          return;
+        }
+        const resp = await fetch(`${this.getApiBase()}/api/classrooms/tasks/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ classId: cls.id, title, instructions })
+        });
+        if (resp.ok) {
+          window.app?._showToast('Tarea publicada para los estudiantes del aula.', 'success');
+          this.showTeacherModal();
+        }
       };
 
       modal.querySelector('#btn-create-online-group').onclick = async () => {
@@ -623,6 +683,7 @@
       banner.innerHTML = `
         <span style="color:#38bdf8">👁 SUPERVISIÓN EN VIVO (SOLO LECTURA):</span>
         <span><strong>${this._esc(this.observedLabel)}</strong></span>
+        <span id="observer-live-activity" style="font-size:11px;color:#4ade80;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.35);padding:2px 8px;border-radius:10px">🟢 Conectado</span>
         <button id="btn-observer-run-ping" style="background:#0284c7;color:#fff;border:none;border-radius:4px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer">
           ⚡ Probar Conectividad (Ping)
         </button>
@@ -633,6 +694,14 @@
 
       banner.querySelector('#btn-observer-run-ping').onclick = () => this.runSecretTeacherTest();
       banner.querySelector('#btn-exit-observer').onclick = () => this.exitSupervisionCleanly();
+    }
+
+    onStudentActivityReceived(action, actorName) {
+      if (!this.isObservingStudent) return;
+      const badge = document.getElementById('observer-live-activity');
+      if (badge && action) {
+        badge.textContent = `🟢 ${actorName ? actorName + ': ' : ''}${action}`;
+      }
     }
 
     onSupervisedTopologyReceived(topology) {
@@ -1086,6 +1155,13 @@
       const close = () => { modal.style.display = 'none'; };
       modal.querySelector('#btn-close-std-cls').onclick = close;
       modal.querySelector('#btn-close-std-cls-ft').onclick = close;
+      modal.querySelectorAll('[data-action="practice-task-canvas"]').forEach(btn => {
+        btn.onclick = () => {
+          close();
+          window.homeHub?.hide?.();
+          window.app?._showToast('Lienzo listo para realizar la tarea asignada.', 'info');
+        };
+      });
 
       modal.querySelector('#btn-save-lan-student-name').onclick = () => {
         const newName = modal.querySelector('#input-lan-student-fullname').value.trim();
@@ -1142,17 +1218,37 @@
 
       const classesHtml = enrolledClasses.length > 0 ? enrolledClasses.map(c => {
         const myGroup = (c.groups || []).find(g => (g.members || []).includes(user.username));
+        const myRec = (c.students || []).find(s => s.username === user.username) || {};
+        const tasks = Array.isArray(c.tasks) ? c.tasks : [];
+        const tasksHtml = tasks.length > 0 ? `
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid #262626">
+            <div style="font-size:10.5px;font-weight:700;color:#fbbf24;margin-bottom:4px">📋 Tareas / Prácticas asignadas (${tasks.length}):</div>
+            ${tasks.map(t => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#111827;border:1px solid #1e293b;border-radius:4px;padding:6px 8px;margin-bottom:4px">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;color:#f8fafc">${this._esc(t.title)}</div>
+                  <div style="font-size:10.5px;color:#94a3b8">${this._esc(t.instructions)}</div>
+                </div>
+                <button class="hub-btn-open-proj" data-action="practice-task-canvas" style="background:#16a34a;font-size:10.5px;padding:4px 8px;white-space:nowrap">Ir al Lienzo</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div style="font-size:10.5px;color:#64748b;margin-top:6px">Sin tareas publicadas todavía por el docente.</div>`;
         return `
-          <div class="hub-project-item" style="padding:12px 14px;background:#181818;border:1px solid #333;margin-bottom:8px">
-            <div>
-              <div style="font-size:13px;font-weight:700;color:#ffffff">${this._esc(c.name)} <span style="font-family:monospace;font-size:11px;color:#7ab8f5">(${this._esc(c.code)})</span></div>
-              <div style="font-size:11px;color:#9ca3af;margin-top:2px">Docente: ${this._esc(c.teacherName || c.teacher)}</div>
-              ${myGroup ? `<div style="font-size:11px;color:#38bdf8;margin-top:4px">👥 Equipo asignado: <strong>${this._esc(myGroup.name)}</strong> (${myGroup.members.map(m => '@' + this._esc(m)).join(', ')})</div>` : `<div style="font-size:11px;color:#64748b;margin-top:3px">Modalidad actual: Trabajo Individual</div>`}
+          <div class="hub-project-item" style="flex-direction:column;align-items:stretch;padding:12px 14px;background:#181818;border:1px solid #333;margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:13px;font-weight:700;color:#ffffff">${this._esc(c.name)} <span style="font-family:monospace;font-size:11px;color:#7ab8f5">(${this._esc(c.code)})</span></div>
+                <div style="font-size:11px;color:#9ca3af;margin-top:2px">Docente: ${this._esc(c.teacherName || c.teacher)} • Calificación: <strong style="color:${myRec.grade !== null && myRec.grade !== undefined ? '#4ade80' : '#94a3b8'}">${myRec.grade !== null && myRec.grade !== undefined ? myRec.grade + '/20' : 'Pendiente'}</strong></div>
+                ${myRec.feedback ? `<div style="font-size:11px;color:#cbd5e1;margin-top:2px">💬 Comentario docente: <em>${this._esc(myRec.feedback)}</em></div>` : ''}
+                ${myGroup ? `<div style="font-size:11px;color:#38bdf8;margin-top:4px">👥 Equipo asignado: <strong>${this._esc(myGroup.name)}</strong> (${myGroup.members.map(m => '@' + this._esc(m)).join(', ')})</div>` : `<div style="font-size:11px;color:#64748b;margin-top:3px">Modalidad actual: Trabajo Individual</div>`}
+              </div>
+              <div style="display:flex;gap:6px">
+                ${myGroup ? `<button class="hub-btn-open-proj" data-action="enter-online-group" data-class-id="${this._esc(c.id)}" data-group-id="${this._esc(myGroup.id)}" style="background:#0284c7;font-size:11px">Trabajar con mi Grupo</button>` : ''}
+                <button class="hub-section-action-btn" data-action="leave-online-class" data-class-id="${this._esc(c.id)}" style="border-color:#ef4444;color:#f87171;font-size:11px">Salir</button>
+              </div>
             </div>
-            <div style="display:flex;gap:6px">
-              ${myGroup ? `<button class="hub-btn-open-proj" data-action="enter-online-group" data-class-id="${this._esc(c.id)}" data-group-id="${this._esc(myGroup.id)}" style="background:#0284c7;font-size:11px">Trabajar con mi Grupo</button>` : ''}
-              <button class="hub-section-action-btn" data-action="leave-online-class" data-class-id="${this._esc(c.id)}" style="border-color:#ef4444;color:#f87171;font-size:11px">Salir</button>
-            </div>
+            ${tasksHtml}
           </div>
         `;
       }).join('') : `
@@ -1191,6 +1287,13 @@
       const close = () => { modal.style.display = 'none'; };
       modal.querySelector('#btn-close-std-cls').onclick = close;
       modal.querySelector('#btn-close-std-cls-ft').onclick = close;
+      modal.querySelectorAll('[data-action="practice-task-canvas"]').forEach(btn => {
+        btn.onclick = () => {
+          close();
+          window.homeHub?.hide?.();
+          window.app?._showToast('Lienzo listo para realizar la tarea asignada.', 'info');
+        };
+      });
 
       modal.querySelector('#btn-submit-join-cls').onclick = async () => {
         const code = modal.querySelector('#input-join-class-code').value.trim().toUpperCase();

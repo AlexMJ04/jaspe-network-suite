@@ -480,14 +480,23 @@ class NetworkEngine {
     const dstIface = dstNode.interfaces[dstPort];
     if (!srcIface || !dstIface) return false;
 
-    if (srcIface.connectedTo) this.disconnectLink(srcNodeId, srcPort);
-    if (dstIface.connectedTo) this.disconnectLink(dstNodeId, dstPort);
+    if (cableType !== 'wireless') {
+      if (srcIface.connectedTo) this.disconnectLink(srcNodeId, srcPort);
+      if (dstIface.connectedTo) this.disconnectLink(dstNodeId, dstPort);
 
-    srcIface.connectedTo = { nodeId: dstNodeId, portName: dstPort };
-    dstIface.connectedTo = { nodeId: srcNodeId, portName: srcPort };
+      srcIface.connectedTo = { nodeId: dstNodeId, portName: dstPort };
+      dstIface.connectedTo = { nodeId: srcNodeId, portName: srcPort };
+    } else {
+      srcIface.connectedTo = { nodeId: dstNodeId, portName: dstPort };
+      if (!dstIface.connectedTo) {
+        dstIface.connectedTo = { nodeId: srcNodeId, portName: srcPort };
+      }
+    }
 
     // Auto-determine optimal cable medium based on ports and device layers
-    const resolvedCableType = this.determineOptimalCableType(srcNode, srcPort, dstNode, dstPort, cableType);
+    const resolvedCableType = cableType === 'wireless'
+      ? 'wireless'
+      : this.determineOptimalCableType(srcNode, srcPort, dstNode, dstPort, cableType);
 
     const linkId = `link_${srcNodeId}_${srcPort}_${dstNodeId}_${dstPort}`;
     const linkObj = {
@@ -536,6 +545,52 @@ class NetworkEngine {
 
     this.runDiagnostics();
     this.updateLinkStatuses();
+  }
+
+  removeWirelessLinksFor(clientNodeId) {
+    const before = this.links.length;
+    this.links = this.links.filter(l => !(l.cableType === 'wireless' && (l.srcNodeId === clientNodeId || l.dstNodeId === clientNodeId)));
+    const client = this.nodes.get(clientNodeId);
+    if (client) {
+      Object.values(client.interfaces || {}).forEach(ifc => {
+        if (ifc.type === 'wireless' || ifc.name.toLowerCase().startsWith('w')) {
+          ifc.connectedTo = null;
+        }
+      });
+    }
+    if (this.links.length !== before) {
+      this.updateLinkStatuses();
+    }
+  }
+
+  ensureWirelessLink(clientNodeId, apNodeId) {
+    const client = this.nodes.get(clientNodeId);
+    const ap = this.nodes.get(apNodeId);
+    if (!client || !ap || !client.powerOn || !ap.powerOn) return false;
+
+    const existing = this.links.find(l =>
+      l.cableType === 'wireless' &&
+      ((l.srcNodeId === clientNodeId && l.dstNodeId === apNodeId) ||
+       (l.dstNodeId === clientNodeId && l.srcNodeId === apNodeId))
+    );
+    if (existing) return true;
+
+    this.removeWirelessLinksFor(clientNodeId);
+
+    const pickWirelessPort = (node) => {
+      const names = Object.keys(node.interfaces || {});
+      return names.find(n => n.toLowerCase().startsWith('wireless') || n.toLowerCase().startsWith('wlan') || n.toLowerCase().startsWith('radio'))
+        || names.find(n => n.toLowerCase().includes('eth'))
+        || names[0];
+    };
+
+    const clientPort = pickWirelessPort(client);
+    const apPort = pickWirelessPort(ap);
+    if (!clientPort || !apPort) return false;
+
+    if (client.interfaces[clientPort]) client.interfaces[clientPort].status = 'UP';
+    if (ap.interfaces[apPort]) ap.interfaces[apPort].status = 'UP';
+    return this.connectPorts(clientNodeId, clientPort, apNodeId, apPort, 'wireless');
   }
 
   deleteLink(linkId) {

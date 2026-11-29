@@ -23,10 +23,14 @@ class WifiCoverageEngine {
         this.wavePhase = (this.wavePhase + 0.015) % 1.0;
         if (this.canvasRenderer) {
           this.canvasRenderer.render();
-        if (Math.random() < 0.04) this.processClientRoaming();
         }
       }
     }, 40);
+
+    // Continuous background wireless & IoT association loop (works even when RF bubbles are hidden)
+    setInterval(() => {
+      this.processClientRoaming();
+    }, 1200);
   }
 
   toggleCoverage() {
@@ -532,15 +536,28 @@ class WifiCoverageEngine {
         apList.push(n);
       } else {
         const t = (n.type || '').toLowerCase();
-        if (t.includes('laptop') || t.includes('phone') || t.includes('tablet') || t.includes('pc')) {
+        const cat = (n.category || '').toLowerCase();
+        const hasWirelessPort = Object.keys(n.interfaces || {}).some(k => k.toLowerCase().startsWith('wireless') || k.toLowerCase().startsWith('wlan'));
+        if (hasWirelessPort || cat === 'iot' || t.includes('laptop') || t.includes('phone') || t.includes('tablet') ||
+            t.includes('camera') || t.includes('sensor') || t.includes('actuator') || t.includes('smart')) {
           clientList.push(n);
         }
       }
     });
 
-    if (apList.length === 0 || clientList.length === 0) return;
+    if (apList.length === 0) {
+      clientList.forEach(client => {
+        if (client.connectedWifiNodeId) {
+          client.connectedWifiNodeId = null;
+          engine.removeWirelessLinksFor?.(client.id);
+        }
+      });
+      return;
+    }
+    if (clientList.length === 0) return;
 
     clientList.forEach(client => {
+      const desiredSsid = client.wirelessConfig?.ssid || '';
       let currentAp = client.connectedWifiNodeId ? engine.nodes.get(client.connectedWifiNodeId) : null;
       let currentRssiDbm = -999;
       if (currentAp && currentAp.powerOn) {
@@ -553,11 +570,13 @@ class WifiCoverageEngine {
         currentRssiDbm = metrics.rxDbm;
       }
 
-      // Check if candidate AP offers a significantly stronger signal
+      // Check if candidate AP offers a significantly stronger signal (and matching SSID if configured)
       let bestAp = currentAp;
       let bestRssiDbm = currentRssiDbm;
 
       apList.forEach(candAp => {
+        const candSsid = candAp.wirelessConfig?.ssid || 'Cisco-Enterprise-WLAN';
+        if (desiredSsid && desiredSsid !== candSsid) return;
         const distPx = Math.hypot(candAp.x - client.x, candAp.y - client.y);
         const distM = this.canvasRenderer.blueprintManager
           ? parseFloat(this.canvasRenderer.blueprintManager.pixelsToMeters(distPx))
@@ -571,15 +590,23 @@ class WifiCoverageEngine {
         }
       });
 
-      if (bestAp && (!currentAp || bestAp.id !== currentAp.id) && bestRssiDbm >= -82) {
-        const oldName = currentAp ? currentAp.name : 'Ninguno';
-        client.connectedWifiNodeId = bestAp.id;
-        if (window.app) {
-          window.app._showToast(
-            `🔄 Roaming 802.11r: ${client.name} conmutó a ${bestAp.name} (${bestRssiDbm} dBm, antes: ${oldName}).`,
-            'info'
-          );
+      if (bestAp && bestRssiDbm >= -82) {
+        if (!currentAp || bestAp.id !== currentAp.id) {
+          const oldName = currentAp ? currentAp.name : 'Ninguno';
+          client.connectedWifiNodeId = bestAp.id;
+          engine.ensureWirelessLink?.(client.id, bestAp.id);
+          if (window.app && currentAp) {
+            window.app._showToast(
+              `🔄 Roaming 802.11r: ${client.name} conmutó a ${bestAp.name} (${bestRssiDbm} dBm, antes: ${oldName}).`,
+              'info'
+            );
+          }
+        } else {
+          engine.ensureWirelessLink?.(client.id, bestAp.id);
         }
+      } else if (client.connectedWifiNodeId) {
+        client.connectedWifiNodeId = null;
+        engine.removeWirelessLinksFor?.(client.id);
       }
     });
   }
