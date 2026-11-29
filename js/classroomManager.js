@@ -1164,6 +1164,16 @@
           window.app?._showToast('Lienzo listo para realizar la tarea asignada.', 'info');
         };
       });
+      modal.querySelectorAll('[data-action="enter-live-broadcast"]').forEach(btn => {
+        btn.onclick = () => {
+          close();
+          window.homeHub?.hide?.();
+          window.collaborationEngine?.sendRaw({
+            type: 'REQUEST_JOIN_ACTIVE_BROADCAST',
+            classId: btn.dataset.classId || null
+          });
+        };
+      });
 
       modal.querySelector('#btn-save-lan-student-name').onclick = () => {
         const newName = modal.querySelector('#input-lan-student-fullname').value.trim();
@@ -1305,7 +1315,7 @@
                 ${!myGroup ? `<div style="font-size:11px;color:#94a3b8;margin-top:3px">Modalidad actual: Trabajo Individual</div>` : ''}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                ${c.teacherBroadcasting ? `<button class="hub-btn-open-proj" data-action="practice-task-canvas" style="background:#dc2626;font-size:11px;padding:5px 10px">📺 Entrar a Clase</button>` : ''}
+                ${c.teacherBroadcasting ? `<button class="hub-btn-open-proj" data-action="enter-live-broadcast" data-class-id="${this._esc(c.id)}" style="background:#dc2626;font-size:11px;padding:5px 10px">📺 Entrar a Clase en Vivo</button>` : ''}
                 ${myGroup ? `<button class="hub-btn-open-proj" data-action="enter-online-group" data-class-id="${this._esc(c.id)}" data-group-id="${this._esc(myGroup.id)}" style="background:#0284c7;font-size:11px;padding:5px 10px">Trabajar con mi Grupo</button>` : ''}
                 <button class="hub-section-action-btn" data-action="leave-online-class" data-class-id="${this._esc(c.id)}" style="border-color:#ef4444;color:#f87171;font-size:11px">Salir</button>
               </div>
@@ -1361,6 +1371,16 @@
           close();
           window.homeHub?.hide?.();
           window.app?._showToast('Lienzo listo para realizar la tarea asignada.', 'info');
+        };
+      });
+      modal.querySelectorAll('[data-action="enter-live-broadcast"]').forEach(btn => {
+        btn.onclick = () => {
+          close();
+          window.homeHub?.hide?.();
+          window.collaborationEngine?.sendRaw({
+            type: 'REQUEST_JOIN_ACTIVE_BROADCAST',
+            classId: btn.dataset.classId || null
+          });
         };
       });
 

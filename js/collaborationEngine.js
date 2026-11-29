@@ -497,6 +497,14 @@
           break;
         }
 
+        case 'REQUEST_TEACHER_UI_REFRESH': {
+          if (this.isBroadcastingClass) {
+            this.pushLocalTopologyChange(true);
+            this._pushTeacherUiDiffIfChanged(true);
+          }
+          break;
+        }
+
         // ONLINE P2P COLLABORATIVE ROOMS
         case 'COLLAB_ROOM_JOINED': {
           this.activeCollabRoom = msg.room.id;
@@ -1161,7 +1169,7 @@
     _applyMandatoryTeacherBroadcast(msg) {
       const u = window.authManager?.getCurrentUser();
       if (!u || u.isGuest) return;
-      const isTeacher = u.role === 'docente' || u.isMasterStation || window.authManager?.isThisStationPermanentMaster();
+      const isTeacher = u.role === 'docente' || (u.isLanMode && (u.isMasterStation || window.authManager?.isThisStationPermanentMaster()));
       if (isTeacher) return;
 
       this.isReceivingTeacherBroadcast = true;

@@ -899,7 +899,12 @@
       if (btnGo) btnGo.onclick = () => this.hide();
 
       const btnReturnClass = hubEl.querySelector('#btn-hub-return-to-class');
-      if (btnReturnClass) btnReturnClass.onclick = () => this.hide();
+      if (btnReturnClass) {
+        btnReturnClass.onclick = () => {
+          this.hide();
+          window.collaborationEngine?.sendRaw({ type: 'REQUEST_JOIN_ACTIVE_BROADCAST' });
+        };
+      }
 
       const btnLogoutAlt = hubEl.querySelector('#hub-btn-logout-alt');
       if (btnLogoutAlt) {

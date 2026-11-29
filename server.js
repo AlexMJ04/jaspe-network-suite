@@ -254,7 +254,7 @@ function handleWsMessage(sock, msg) {
   switch (msg.type) {
     case 'HELLO': {
       m.stationId = msg.stationId || m.stationId || ('st-' + crypto.randomUUID().slice(0, 8));
-      m.username = (msg.username || '').trim();
+      m.username = (msg.username || '').trim().toLowerCase();
       m.fullName = (msg.fullName || m.username || 'Usuario').trim();
       m.role = msg.role || 'profesional';
       m.isLanMode = Boolean(msg.isLanMode);
@@ -562,16 +562,47 @@ function handleWsMessage(sock, msg) {
         }, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
       } else if (!m.isLanMode && m.role === 'docente') {
         // Broadcast to all classrooms owned by this teacher (or specific classId)
-        const targetClasses = db.classrooms.filter(c => c.teacher === m.username && (!msg.classId || c.id === msg.classId));
+        const teacherKey = (m.username || '').toLowerCase();
+        const targetClasses = db.classrooms.filter(c => (c.teacher || '').toLowerCase() === teacherKey && (!msg.classId || c.id === msg.classId));
         const allowedStudents = new Set();
         targetClasses.forEach(c => {
           classBroadcastStates.set(c.id, payload);
-          (c.students || []).forEach(st => allowedStudents.add(st.username));
+          (c.students || []).forEach(st => allowedStudents.add((st.username || '').toLowerCase()));
         });
         wsBroadcast({
           type: 'TEACHER_BROADCAST_ACTIVE',
           ...payload
-        }, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
+        }, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has((s.meta.username || '').toLowerCase()));
+      }
+      break;
+    }
+
+    case 'REQUEST_JOIN_ACTIVE_BROADCAST': {
+      let foundState = null;
+      if (m.isLanMode && !m.isMasterStation && lanBroadcastState.active) {
+        foundState = lanBroadcastState;
+      } else if (!m.isLanMode && m.username) {
+        const stuKey = m.username.toLowerCase();
+        for (const cls of db.classrooms) {
+          if (msg.classId && cls.id !== msg.classId) continue;
+          if ((cls.students || []).some(st => (st.username || '').toLowerCase() === stuKey)) {
+            const bState = classBroadcastStates.get(cls.id);
+            if (bState && bState.active) {
+              foundState = bState;
+              break;
+            }
+          }
+        }
+      }
+      if (foundState) {
+        wsSend(sock, { type: 'TEACHER_BROADCAST_ACTIVE', ...foundState });
+        // Ask teacher to push fresh UI/windows snapshot immediately
+        wsBroadcast({ type: 'REQUEST_TEACHER_UI_REFRESH' }, (s) => s.meta && (
+          (m.isLanMode && s.meta.isLanMode && s.meta.isMasterStation) ||
+          (!m.isLanMode && (s.meta.username || '').toLowerCase() === (foundState.teacherUser || '').toLowerCase())
+        ));
+      } else {
+        wsSend(sock, { type: 'TEACHER_BROADCAST_STATUS', active: false });
       }
       break;
     }
@@ -587,10 +618,11 @@ function handleWsMessage(sock, msg) {
       if (m.isLanMode && (m.isMasterStation || m.role === 'docente')) {
         wsBroadcast(fastPayload, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
       } else if (!m.isLanMode && m.role === 'docente') {
-        const targetClasses = db.classrooms.filter(c => c.teacher === m.username && (!msg.classId || c.id === msg.classId));
+        const teacherKey = (m.username || '').toLowerCase();
+        const targetClasses = db.classrooms.filter(c => (c.teacher || '').toLowerCase() === teacherKey && (!msg.classId || c.id === msg.classId));
         const allowedStudents = new Set();
-        targetClasses.forEach(c => (c.students || []).forEach(st => allowedStudents.add(st.username)));
-        wsBroadcast(fastPayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
+        targetClasses.forEach(c => (c.students || []).forEach(st => allowedStudents.add((st.username || '').toLowerCase())));
+        wsBroadcast(fastPayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has((s.meta.username || '').toLowerCase()));
       }
       break;
     }
@@ -612,10 +644,11 @@ function handleWsMessage(sock, msg) {
       if (m.isLanMode && (m.isMasterStation || m.role === 'docente')) {
         wsBroadcast(uiPayload, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
       } else if (!m.isLanMode && m.role === 'docente') {
-        const targetClasses = db.classrooms.filter(c => c.teacher === m.username && (!msg.classId || c.id === msg.classId));
+        const teacherKey = (m.username || '').toLowerCase();
+        const targetClasses = db.classrooms.filter(c => (c.teacher || '').toLowerCase() === teacherKey && (!msg.classId || c.id === msg.classId));
         const allowedStudents = new Set();
-        targetClasses.forEach(c => (c.students || []).forEach(st => allowedStudents.add(st.username)));
-        wsBroadcast(uiPayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
+        targetClasses.forEach(c => (c.students || []).forEach(st => allowedStudents.add((st.username || '').toLowerCase())));
+        wsBroadcast(uiPayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has((s.meta.username || '').toLowerCase()));
       }
       break;
     }
