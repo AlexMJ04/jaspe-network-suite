@@ -729,6 +729,9 @@
         document.body.appendChild(modal);
       }
       modal.style.display = 'flex';
+      if (window.collaborationEngine && typeof window.collaborationEngine.reconnectForCurrentMode === 'function') {
+        window.collaborationEngine.reconnectForCurrentMode(true);
+      }
 
       modal.innerHTML = `
         <div class="suite-modal-window" style="max-width:500px">
@@ -898,7 +901,7 @@
               this.saveProgramSettings({ googleClientId: clientId });
             }
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       if (!clientId) {
@@ -935,7 +938,7 @@
                 });
               }
             }
-          } catch (e) {}
+          } catch (e) { }
         }, 1200);
         return;
       }
@@ -1085,6 +1088,9 @@
         document.body.appendChild(modal);
       }
       modal.style.display = 'flex';
+      if (window.collaborationEngine && typeof window.collaborationEngine.reconnectForCurrentMode === 'function') {
+        window.collaborationEngine.reconnectForCurrentMode(true);
+      }
 
       modal.innerHTML = `
         <div class="diagnostic-modal-box">
@@ -1412,6 +1418,9 @@
       }
       modal.classList.remove('hidden');
       modal.style.display = 'flex';
+      if (window.collaborationEngine && typeof window.collaborationEngine.reconnectForCurrentMode === 'function') {
+        window.collaborationEngine.reconnectForCurrentMode(true);
+      }
 
       const currentSettings = this.getProgramSettings();
       const currentTheme = localStorage.getItem(THEME_KEY) || 'blender-dark';
@@ -1739,6 +1748,9 @@
         document.body.appendChild(modal);
       }
       modal.style.display = 'flex';
+      if (window.collaborationEngine && typeof window.collaborationEngine.reconnectForCurrentMode === 'function') {
+        window.collaborationEngine.reconnectForCurrentMode(true);
+      }
 
       const isCustomPhoto = u.avatar && (u.avatar.startsWith('data:image') || u.avatar.startsWith('http'));
       let selectedAv = u.avatar || 'avatar-1';

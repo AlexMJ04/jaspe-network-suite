@@ -89,9 +89,10 @@
       return 'http://localhost:8080';
     }
 
-    getWsUrl() {
+    getWsUrl(forceLan = null) {
+      const effectiveForce = forceLan !== null ? forceLan : (typeof this._forceLan === 'boolean' ? this._forceLan : null);
       if (window.JASPE_NET_CONFIG) {
-        return window.JASPE_NET_CONFIG.getWsUrl();
+        return window.JASPE_NET_CONFIG.getWsUrl(effectiveForce);
       }
       if (window.location.protocol === 'https:') {
         return 'wss://' + window.location.host + '/ws';
@@ -102,8 +103,9 @@
       return 'ws://localhost:8080/ws';
     }
 
-    reconnectForCurrentMode() {
-      const targetWsUrl = this.getWsUrl();
+    reconnectForCurrentMode(forceLan = null) {
+      this._forceLan = forceLan !== null ? Boolean(forceLan) : null;
+      const targetWsUrl = this.getWsUrl(this._forceLan);
       if (this.ws && this._connectedWsUrl === targetWsUrl && this.ws.readyState === WebSocket.OPEN) {
         this.sendHello();
         return;
@@ -112,18 +114,18 @@
         try { this.ws.close(); } catch (e) { }
         this.ws = null;
       }
-      this._connectWebSocket();
+      this._connectWebSocket(this._forceLan);
     }
 
     /* ------------------------------------------------------------------------
        1. WEBSOCKET & BROADCAST-CHANNEL TRANSPORT
        ------------------------------------------------------------------------ */
-    _connectWebSocket() {
+    _connectWebSocket(forceLan = null) {
       if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
         return;
       }
       try {
-        const wsUrl = this.getWsUrl();
+        const wsUrl = this.getWsUrl(forceLan);
         this._connectedWsUrl = wsUrl;
         const ws = new WebSocket(wsUrl);
         this.ws = ws;
