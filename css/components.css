@@ -1,0 +1,2056 @@
+/* ==========================================================================
+   JASPE PACKET TRACER GOD EDITION - LATIA 0.x THEMED COMPONENTS
+   Dialogs, Faceplates, Blender Python/Cisco IOS Console & Interactive Panels
+   ========================================================================== */
+
+/* 1. CISCO PACKET TRACER DEVICE CONFIG DIALOG MODAL (BLENDER FLOATING WINDOW) */
+.device-dialog-box {
+  width: 860px;
+  max-width: 98vw;
+  height: 650px;
+  max-height: 94vh;
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--blender-dark-750) !important;
+  border: 1px solid var(--blender-border-dark) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--blender-shadow-popup) !important;
+  overflow: hidden !important;
+  min-width: 540px;
+  min-height: 400px;
+  position: relative;
+  box-sizing: border-box;
+}
+
+.device-dialog-header {
+  background: var(--blender-dark-800);
+  border-bottom: 1px solid var(--blender-border-dark);
+  padding: 8px 14px;
+}
+
+.device-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.device-dialog-icon {
+  font-size: 18px;
+}
+
+.device-dialog-tabs {
+  display: flex;
+  background: var(--blender-dark-850);
+  border-bottom: 1px solid var(--blender-border-dark);
+  padding: 0 8px;
+  gap: 2px;
+}
+
+.dev-dialog-tab {
+  padding: 7px 14px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  transition: var(--transition-fast);
+}
+
+.dev-dialog-tab:hover {
+  color: var(--text-white);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dev-dialog-tab.active {
+  color: var(--blender-orange);
+  border-bottom-color: var(--blender-orange);
+  background: var(--blender-dark-750);
+}
+
+.device-dialog-body {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--blender-dark-750);
+}
+
+.dev-dialog-pane {
+  display: none;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.dev-dialog-pane.active {
+  display: block;
+}
+
+[data-field="devpane-gui"].active,
+div[id^="devpane-gui"].active,
+#devpane-gui.active {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 10px !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+[data-field="devpane-gui"] > div,
+div[id^="devpane-gui"] > div,
+#devpane-gui > div {
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+[data-field="devpane-gui"] .gui-subview,
+div[id^="devpane-gui"] .gui-subview,
+#devpane-gui .gui-subview {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Hardware 3D Faceplate (Blender Matte Enclosure & Modules) */
+.hardware-view-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hardware-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--blender-dark-850);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--blender-border-dark);
+  font-size: 11px;
+}
+
+.power-switch-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-power-toggle {
+  padding: 4px 12px;
+  background: rgba(211, 60, 60, 0.2);
+  border: 1px solid var(--blender-red);
+  color: #fca5a5;
+  border-radius: var(--radius-xs);
+  font-weight: 700;
+  font-size: 10px;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.btn-power-toggle.active {
+  background: rgba(78, 180, 93, 0.25);
+  border-color: var(--blender-green);
+  color: #a7f3d0;
+}
+
+.hw-zoom-label {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-family: var(--font-mono);
+}
+
+.hardware-faceplate {
+  height: auto !important;
+  min-height: fit-content !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  display: block !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.modules-grid {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.module-chip {
+  padding: 6px 12px;
+  background: var(--blender-dark-600);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-sm);
+  color: var(--text-white);
+  font-size: 11px;
+  box-shadow: var(--blender-bevel-btn);
+}
+
+/* Config GUI Form Styling in Blender Look */
+.config-pane-container {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.config-form-section {
+  background: var(--blender-dark-700);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.config-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blender-orange);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.config-form-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.config-form-label {
+  width: 120px;
+  min-width: 120px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.config-form-input, .config-form-select {
+  flex: 1;
+  background: var(--blender-dark-850);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-xs);
+  color: var(--text-white);
+  font-size: 11px;
+  padding: 5px 8px;
+  outline: none;
+  font-family: var(--font-sans);
+}
+
+.config-form-input:focus, .config-form-select:focus {
+  border-color: var(--blender-orange);
+  background: var(--blender-dark-900);
+}
+
+/* 2. CISCO IOS CLI TERMINAL (BLENDER PYTHON INTERACTIVE CONSOLE AESTHETIC) */
+.cli-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #161616;
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.cli-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background: var(--blender-dark-800);
+  border-bottom: 1px solid var(--blender-border-dark);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.cli-output {
+  flex: 1;
+  padding: 10px 14px;
+  overflow-y: auto;
+  font-size: 11px;
+  color: #38bdf8;
+  line-height: 1.6;
+}
+
+.cli-line.sys-msg { color: #888888; }
+.cli-line.cmd-entered { color: #ffffff; font-weight: bold; }
+.cli-line.err-msg { color: #f87171; }
+.cli-line.ok-msg { color: #4ade80; }
+
+.cli-input-row {
+  display: flex !important;
+  align-items: center !important;
+  padding: 8px 12px !important;
+  background: var(--blender-dark-850) !important;
+  border-top: 1px solid var(--blender-border-dark) !important;
+  gap: 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.cli-prompt {
+  color: var(--blender-orange) !important;
+  font-weight: 700 !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.cli-input-row input,
+.cli-input-row [data-field="dialog-cli-input"],
+#dialog-cli-input {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  color: #f9fafb !important;
+  font-family: var(--font-mono, 'Consolas', 'Courier New', monospace) !important;
+  font-size: 12px !important;
+  outline: none !important;
+  padding: 4px 8px !important;
+  box-shadow: none !important;
+}
+
+.cli-input-row input:focus,
+.cli-input-row [data-field="dialog-cli-input"]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.btn-cli-send,
+.cli-input-row [data-field="btn-dialog-cli-send"],
+#btn-dialog-cli-send {
+  flex-shrink: 0 !important;
+  padding: 5px 14px !important;
+  background: var(--blender-orange) !important;
+  color: white !important;
+  border: none !important;
+  border-radius: var(--radius-xs) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: var(--transition-fast) !important;
+}
+
+.btn-cli-send:hover,
+.cli-input-row [data-field="btn-dialog-cli-send"]:hover {
+  background: var(--blender-orange-hover) !important;
+}
+
+/* Attributes Tab - Full Width & Responsive Layout */
+#devpane-attributes,
+[data-field="devpane-attributes"] {
+  width: 100% !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+  padding: 16px !important;
+  overflow-y: auto !important;
+  flex-direction: column !important;
+}
+
+#devpane-attributes.active,
+[data-field="devpane-attributes"].active {
+  display: flex !important;
+}
+
+.attributes-card-wrapper,
+#devpane-attributes > div,
+[data-field="devpane-attributes"] > div {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: #141a24 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 6px !important;
+  padding: 18px 22px !important;
+  gap: 14px !important;
+}
+
+#attributes-grid-fields,
+[data-field="attributes-grid-fields"] {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 12px 20px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+#attributes-grid-fields > div {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+#attributes-grid-fields input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+#attr-device-notes,
+[data-field="attr-device-notes"] {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  min-height: 85px !important;
+  resize: vertical !important;
+}
+
+/* 3. MCP AI ASSISTANT MODAL (BLENDER FLOATING TOOL PANEL) */
+.mcp-modal-box {
+  width: 760px !important;
+  max-width: 95vw !important;
+  height: 600px !important;
+  max-height: 88vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border-radius: 8px !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(224, 122, 30, 0.35) !important;
+  padding: 0 !important;
+}
+
+.mcp-header {
+  flex-shrink: 0 !important;
+  padding: 12px 16px !important;
+  background: var(--blender-dark-800);
+  border-bottom: 1px solid var(--blender-border-dark);
+}
+
+.mcp-title-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mcp-ai-badge {
+  font-size: 18px;
+}
+
+.mcp-body {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 12px 16px !important;
+  background: var(--blender-dark-750);
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+.mcp-quick-tools-bar {
+  flex-shrink: 0 !important;
+  max-height: 70px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+.mcp-chat-history {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  padding-right: 8px !important;
+  scroll-behavior: smooth !important;
+}
+
+.mcp-chat-history::-webkit-scrollbar {
+  width: 6px;
+}
+.mcp-chat-history::-webkit-scrollbar-track {
+  background: #14181f;
+  border-radius: 3px;
+}
+.mcp-chat-history::-webkit-scrollbar-thumb {
+  background: #3b4252;
+  border-radius: 3px;
+}
+.mcp-chat-history::-webkit-scrollbar-thumb:hover {
+  background: var(--blender-orange, #e07a1e);
+}
+
+.mcp-msg {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  line-height: 1.5;
+  box-shadow: var(--blender-bevel-btn);
+  flex-shrink: 0;
+}
+
+.mcp-msg.assistant-msg {
+  background: var(--blender-dark-700);
+  border: 1px solid var(--blender-border-light);
+  color: var(--text-primary);
+}
+
+.mcp-msg.user-msg {
+  background: var(--blender-orange-subtle);
+  border: 1px solid var(--blender-orange);
+  color: #ffffff;
+  align-self: flex-end;
+  max-width: 80%;
+}
+
+.msg-avatar {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.mcp-input-area {
+  flex-shrink: 0 !important;
+  display: flex !important;
+  gap: 8px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid var(--blender-border-dark) !important;
+  background: var(--blender-dark-750) !important;
+}
+
+#mcp-user-input {
+  flex: 1;
+  padding: 8px 12px;
+  background: var(--blender-dark-850);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-xs);
+  color: #ffffff;
+  font-size: 11px;
+  outline: none;
+}
+#mcp-user-input:focus {
+  border-color: var(--blender-orange);
+}
+
+/* 4. PHYSICAL VIEW (RACK 19" 42U & OFFICE PLAN) */
+.physical-toolbar {
+  height: 38px;
+  background: var(--blender-dark-800);
+  border-bottom: 1px solid var(--blender-border-dark);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  font-size: 11px;
+}
+
+.physical-info {
+  color: var(--text-secondary);
+}
+
+#physical-content-area {
+  height: calc(100% - 38px);
+  overflow: auto;
+  padding: 20px;
+  background: #181818;
+  display: flex;
+  justify-content: center;
+}
+
+.rack-frame-42u {
+  width: 480px;
+  background: #242424;
+  border: 4px solid #333333;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+}
+
+.rack-post {
+  border-left: 2px dashed #444;
+  border-right: 2px dashed #444;
+}
+
+/* 5. PC DESKTOP VIRTUAL OS */
+.desktop-view-container {
+  height: 100%;
+  background: linear-gradient(135deg, #242d3d, #1a202c);
+  border-radius: var(--radius-sm);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.desktop-icons-grid {
+  flex: 1;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 80px);
+  gap: 16px;
+}
+
+.desktop-icon-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 4px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  color: #ffffff;
+  font-size: 10px;
+  transition: var(--transition-fast);
+}
+
+.desktop-icon-item:hover {
+  background: rgba(224, 122, 30, 0.2);
+}
+
+.desktop-icon-glyph {
+  font-size: 28px;
+  margin-bottom: 4px;
+}
+
+/* 6. PORT SELECTION MODAL */
+.port-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.port-column {
+  background: var(--blender-dark-850);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+}
+
+.port-column h4 {
+  font-size: 11px;
+  color: var(--blender-orange);
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--blender-border-dark);
+  padding-bottom: 4px;
+}
+
+.port-option-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: var(--blender-dark-700);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-xs);
+  margin-bottom: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  transition: var(--transition-fast);
+}
+
+.port-option-item:hover {
+  background: var(--blender-dark-600);
+  border-color: var(--blender-orange);
+}
+
+.port-option-item.selected {
+  background: var(--blender-orange);
+  color: #fff;
+  border-color: var(--blender-orange-active);
+}
+
+/* 7. EXPORT CODE VIEW */
+.export-code-area textarea {
+  width: 100%;
+  height: 240px;
+  background: var(--blender-dark-900);
+  border: 1px solid var(--blender-border-dark);
+  border-radius: var(--radius-xs);
+  color: #38bdf8;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 10px;
+  resize: none;
+  outline: none;
+}
+
+/* 8. DESKTOP APPS & SUB-WINDOWS (AUTHENTIC CISCO PACKET TRACER 1:1 OS) */
+.desktop-modern-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 440px;
+  background: radial-gradient(circle at 50% 15%, #1e293b 0%, #0f172a 60%, #090d16 100%);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px rgba(0, 0, 0, 0.5);
+  position: relative;
+}
+
+.desktop-os-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+}
+
+.desktop-os-hostinfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.desktop-os-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.desktop-os-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.desktop-os-search-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f1f5f9;
+  font-size: 11px;
+  width: 140px;
+}
+
+.desktop-app-icons,
+.desktop-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;
+  max-height: 400px;
+}
+
+.app-icon-item,
+.cpt-desktop-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 6px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  text-align: center;
+  user-select: none;
+  position: relative;
+}
+
+.app-icon-item:hover,
+.cpt-desktop-card:hover {
+  background: rgba(234, 118, 0, 0.12);
+  border-color: rgba(234, 118, 0, 0.5);
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), 0 0 12px rgba(234, 118, 0, 0.25);
+}
+
+.app-icon-item:active,
+.cpt-desktop-card:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.cpt-app-svg-wrapper,
+.app-icon-item .app-icon-img {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+  transition: transform 0.2s ease;
+}
+
+.cpt-desktop-card:hover .cpt-app-svg-wrapper,
+.app-icon-item:hover .app-icon-img {
+  transform: scale(1.08);
+}
+
+.cpt-desktop-card .cpt-app-title,
+.app-icon-item span {
+  font-size: 11px;
+  color: #f1f5f9;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.1px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cpt-desktop-card .cpt-app-desc {
+  font-size: 9px;
+  color: #94a3b8;
+  margin-top: 2px;
+  font-weight: 400;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-subwindow {
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  overflow: hidden;
+  height: 380px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+.desktop-subwindow-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: #1e293b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.desktop-subwindow-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f3f4f6;
+}
+
+.desktop-subwindow-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desktop-subwindow-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #cbd5e1;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.desktop-subwindow-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.desktop-subwindow-close {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #f87171;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+}
+
+.desktop-subwindow-close:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.desktop-subwindow-body {
+  flex: 1;
+  padding: 14px;
+  overflow-y: auto;
+  background: #0b1120;
+}
+
+.desktop-subwindow-close {
+  background: none;
+  border: none;
+  color: #9ca3af;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.desktop-subwindow-close:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.desktop-subwindow-body {
+  flex: 1;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+/* IP CONFIG APP */
+.ipconfig-box {
+  background: #1f2937;
+  border-radius: 6px;
+  padding: 14px;
+  border: 1px solid #374151;
+}
+
+.ipconfig-radio-group {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #374151;
+}
+
+.ipconfig-radio-group label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #e5e7eb;
+  cursor: pointer;
+}
+
+.ipconfig-field-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.ipconfig-field-row label {
+  width: 140px;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.ipconfig-field-row input {
+  flex: 1;
+  padding: 6px 10px;
+  background: #111827;
+  border: 1px solid #4b5563;
+  border-radius: 4px;
+  color: #f9fafb;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ipconfig-status-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.ipconfig-status-badge.success {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.ipconfig-status-badge.warning {
+  background: rgba(234, 179, 8, 0.2);
+  color: #fde047;
+  border: 1px solid rgba(234, 179, 8, 0.4);
+}
+
+/* COMMAND PROMPT CMD */
+.desktop-cmd-screen {
+  background: #000000;
+  color: #22c55e;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  height: 240px;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: 4px;
+  line-height: 1.4;
+}
+
+.desktop-cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  background: #000000;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #1f2937;
+}
+
+.desktop-cmd-prompt {
+  color: #22c55e;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.desktop-cmd-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+
+/* WEB BROWSER */
+.desktop-browser-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.desktop-browser-url {
+  flex: 1;
+  padding: 6px 12px;
+  background: #1f2937;
+  border: 1px solid #4b5563;
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.desktop-browser-viewport {
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 6px;
+  padding: 20px;
+  height: 230px;
+  overflow-y: auto;
+  font-family: Inter, sans-serif;
+}
+
+/* ==========================================================================
+   AUTHENTIC CISCO PACKET TRACER SMARTPHONE & TABLET MOBILE OS
+   Zero-Scroll Compact Fit, Nested Radii, Dynamic Island & Modern AMOLED UI
+   ========================================================================== */
+.pt-mobile-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4px 8px;
+  background: radial-gradient(circle at 50% 20%, #161e2e, #060911);
+  border-radius: 8px;
+  height: 100%;
+  max-height: 440px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pt-mobile-device-frame {
+  width: 252px;
+  height: 416px;
+  max-height: 416px;
+  background: #090d16;
+  border: 3.5px solid #1e293b;
+  outline: 1px solid #334155;
+  border-radius: 30px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.7), inset 0 0 10px rgba(0, 0, 0, 0.9), 0 0 0 1px #475569;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.pt-mobile-device-frame.tablet-frame {
+  width: 440px;
+  height: 416px;
+  max-height: 416px;
+  border-radius: 20px;
+}
+
+/* Floating Dynamic Island / Camera Cutout inside Screen */
+.pt-mobile-notch-area {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 58px;
+  height: 11px;
+  background: #000000;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  z-index: 40;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.pt-mobile-speaker {
+  width: 24px;
+  height: 2.5px;
+  background: #1e293b;
+  border-radius: 2px;
+}
+
+.pt-mobile-camera-lens {
+  width: 5px;
+  height: 5px;
+  background: #0284c7;
+  border: 1px solid #0f172a;
+  border-radius: 50%;
+  box-shadow: inset 0 0 2px #38bdf8;
+}
+
+/* Transparent Overlay Status Bar */
+.pt-mobile-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px 2px;
+  font-size: 9px;
+  color: #f8fafc;
+  font-weight: 700;
+  background: transparent;
+  z-index: 10;
+  margin-top: 1px;
+}
+
+.pt-mobile-status-time {
+  font-size: 9.5px;
+  color: #ffffff;
+}
+
+.pt-mobile-status-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 8.5px;
+  color: #cbd5e1;
+}
+
+.pt-mobile-screen-body {
+  flex: 1;
+  background: linear-gradient(145deg, #07152d 0%, #171738 55%, #050811 100%);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.pt-mobile-widget {
+  text-align: center;
+  padding: 10px 10px 4px;
+  color: #ffffff;
+}
+
+.pt-mobile-time-large {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  color: #ffffff;
+}
+
+.pt-mobile-date-sub {
+  font-size: 9px;
+  color: #93c5fd;
+  margin-top: 2px;
+  font-weight: 500;
+}
+
+.pt-mobile-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 4px;
+  padding: 8px 8px;
+}
+
+.pt-mobile-app-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.pt-mobile-app-item:hover {
+  transform: scale(1.08);
+}
+
+.pt-mobile-app-item:active {
+  transform: scale(0.92);
+}
+
+.pt-mobile-app-icon {
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  margin-bottom: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pt-mobile-app-name {
+  font-size: 8.5px;
+  color: #f1f5f9;
+  text-align: center;
+  font-weight: 500;
+  line-height: 1.15;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  max-width: 52px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pt-mobile-nav-bar {
+  height: 26px;
+  background: rgba(6, 9, 17, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  z-index: 15;
+}
+
+.pt-mobile-nav-btn {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 3px 12px;
+  border-radius: 4px;
+  transition: all 0.15s;
+}
+
+.pt-mobile-nav-btn:hover {
+  color: #38bdf8;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pt-mobile-app-view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #090d16;
+  display: flex;
+  flex-direction: column;
+  z-index: 25;
+}
+
+.pt-mobile-app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #111827;
+  border-bottom: 1px solid #1f2937;
+  color: #ffffff;
+}
+
+.pt-mobile-back-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  color: #38bdf8;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.pt-mobile-back-btn:hover {
+  background: rgba(56, 189, 248, 0.2);
+}
+
+.pt-mobile-app-content {
+  flex: 1;
+  padding: 8px 10px;
+  overflow-y: auto;
+}
+
+/* ==========================================================================
+   UNIFIED LATIA 0.x / CISCO DARK THEME DESIGN SYSTEM (BUTTONS & INPUTS)
+   ========================================================================== */
+.btn-primary {
+  background: linear-gradient(135deg, #ea7600 0%, #c45d00 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #ff9d3b !important;
+  border-radius: 5px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  padding: 6px 14px !important;
+  cursor: pointer !important;
+  box-shadow: 0 2px 6px rgba(234, 118, 0, 0.35) !important;
+  transition: all 0.15s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  user-select: none !important;
+  outline: none !important;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #f58410 0%, #d86800 100%) !important;
+  border-color: #ffad54 !important;
+  box-shadow: 0 3px 10px rgba(234, 118, 0, 0.5) !important;
+  transform: translateY(-1px) !important;
+}
+
+.btn-primary:active {
+  transform: translateY(0) !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.5) !important;
+}
+
+.btn-secondary {
+  background: #1b2230 !important;
+  color: #cbd5e1 !important;
+  border: 1px solid #334155 !important;
+  border-radius: 5px !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  padding: 6px 13px !important;
+  cursor: pointer !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+  transition: all 0.15s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  user-select: none !important;
+  outline: none !important;
+}
+
+.btn-secondary:hover {
+  background: #252f42 !important;
+  color: #ffffff !important;
+  border-color: #475569 !important;
+  transform: translateY(-1px) !important;
+}
+
+.btn-secondary:active {
+  transform: translateY(0) !important;
+}
+
+.btn-xs {
+  padding: 3px 8px !important;
+  font-size: 10px !important;
+  border-radius: 4px !important;
+}
+
+.btn-sm {
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+  border-radius: 4px !important;
+}
+
+/* Consistent Text Inputs & Dropdowns */
+.text-input, input[type="text"], input[type="password"] {
+  background: #0c121e !important;
+  border: 1px solid #233145 !important;
+  color: #f1f5f9 !important;
+  font-family: var(--font-sans, 'Inter', sans-serif) !important;
+  font-size: 11.5px !important;
+  padding: 6px 10px !important;
+  border-radius: 5px !important;
+  outline: none !important;
+  transition: all 0.15s ease !important;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.4) !important;
+}
+
+.text-input:focus, input[type="text"]:focus, input[type="password"]:focus {
+  border-color: #ea7600 !important;
+  box-shadow: 0 0 0 2px rgba(234, 118, 0, 0.25), inset 0 1px 3px rgba(0,0,0,0.5) !important;
+  background: #101826 !important;
+}
+
+.select-input, select {
+  background: #0c121e !important;
+  border: 1px solid #233145 !important;
+  color: #f1f5f9 !important;
+  font-size: 11.5px !important;
+  padding: 6px 10px !important;
+  border-radius: 5px !important;
+  outline: none !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.select-input:focus, select:focus {
+  border-color: #ea7600 !important;
+  box-shadow: 0 0 0 2px rgba(234, 118, 0, 0.25) !important;
+}
+
+/* Practice Dock Guide Pulse & Badge */
+.dock-category-tab.dock-tab-guided-highlight {
+  background: rgba(234, 118, 0, 0.25) !important;
+  border-color: #ea7600 !important;
+  color: #ffffff !important;
+  position: relative !important;
+  animation: dockTabPulse 1.4s infinite alternate ease-in-out !important;
+}
+
+@keyframes dockTabPulse {
+  0% { box-shadow: 0 0 4px rgba(234, 118, 0, 0.4); border-color: #ea7600; }
+  100% { box-shadow: 0 0 14px rgba(234, 118, 0, 0.9); border-color: #ff9d3b; }
+}
+
+.dock-guide-badge {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #ea7600;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  z-index: 100;
+  animation: badgeBounce 0.8s infinite alternate ease-in-out;
+}
+
+@keyframes badgeBounce {
+  from { transform: translateX(-50%) translateY(0); }
+  to { transform: translateX(-50%) translateY(-3px); }
+}
+
+/* ==========================================================================
+   CAD ZONES & SEGMENTED EXPORT MODAL (LATIA 0.X THEME)
+   ========================================================================== */
+#modal-cad-zones.modal-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  z-index: 100000 !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+
+#modal-cad-zones.hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.cad-dialog-box {
+  width: 92vw;
+  height: 88vh;
+  background: #141720 !important;
+  border: 1px solid #283042 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.95) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  pointer-events: auto !important;
+  position: fixed !important;
+  color: #f8fafc !important;
+  font-family: Inter, system-ui, sans-serif !important;
+  min-width: 680px;
+  min-height: 480px;
+  box-sizing: border-box;
+}
+
+.cad-dialog-box.maximized {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+.cad-dialog-header {
+  padding: 10px 18px !important;
+  background: #1c2230 !important;
+  border-bottom: 1px solid #283042 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  user-select: none !important;
+}
+
+#modal-budget-bom.modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  z-index: 100000 !important;
+  display: block !important;
+  pointer-events: none !important;
+}
+
+#modal-budget-bom.hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.budget-dialog-box {
+  width: 90vw;
+  height: 86vh;
+  background: #141720 !important;
+  border: 1px solid #283042 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.95) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  pointer-events: auto !important;
+  position: fixed !important;
+  color: #f8fafc !important;
+  font-family: Inter, system-ui, sans-serif !important;
+  min-width: 680px;
+  min-height: 460px;
+  box-sizing: border-box;
+}
+
+.budget-dialog-box.maximized {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+
+
+/* ==========================================================================
+   UNIVERSAL 8-DIRECTIONAL WINDOW RESIZER & BROWSER-STYLE MINIMIZED DOCK
+   ========================================================================== */
+.win-resize-handle {
+  position: absolute;
+  z-index: 10001;
+  user-select: none;
+}
+.win-resize-n  { top: -4px; left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+.win-resize-s  { bottom: -4px; left: 12px; right: 12px; height: 8px; cursor: ns-resize; }
+.win-resize-w  { left: -4px; top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.win-resize-e  { right: -4px; top: 12px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.win-resize-nw { top: -4px; left: -4px; width: 14px; height: 14px; cursor: nwse-resize; }
+.win-resize-ne { top: -4px; right: -4px; width: 14px; height: 14px; cursor: nesw-resize; }
+.win-resize-sw { bottom: -4px; left: -4px; width: 14px; height: 14px; cursor: nesw-resize; }
+.win-resize-se { bottom: -4px; right: -4px; width: 14px; height: 14px; cursor: nwse-resize; }
+
+#pt-minimized-taskbar {
+  position: fixed;
+  bottom: 26px;
+  right: 24px;
+  left: auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap !important;
+  gap: 4px;
+  z-index: 999999;
+  pointer-events: auto;
+  align-items: center;
+  max-width: calc(100vw - 320px);
+  overflow: hidden;
+}
+
+.minimized-window-bar {
+  flex: 1 1 180px;
+  min-width: 60px;
+  max-width: 200px;
+  height: 28px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #181d24;
+  border: 1px solid #334155;
+  border-bottom: 2px solid #ea7600;
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden;
+  transition: all 0.15s ease;
+}
+
+.minimized-window-bar:hover {
+  background: #222938;
+  border-color: #ea7600;
+}
+
+/* ==========================================================================
+   42U RACK SCROLL, PORT MATRIX & INTERACTIVE PORT PATCHING POPOVER
+   ========================================================================== */
+
+.rack-cabinet-frame {
+  width: 980px !important;
+  max-width: 96vw !important;
+  margin: 0 auto 30px auto !important;
+}
+
+.toolbar-segmented {
+  height: 24px !important;
+  max-height: 24px !important;
+  padding: 1px 2px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  box-sizing: border-box !important;
+}
+
+.toolbar-seg-btn {
+  height: 20px !important;
+  max-height: 20px !important;
+  padding: 2px 8px !important;
+  font-size: 10.5px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  border-radius: 3px !important;
+  white-space: nowrap !important;
+}
+
+.toolbar-seg-btn .mode-dot {
+  width: 6px !important;
+  height: 6px !important;
+  flex-shrink: 0 !important;
+}
+
+.rack-body-interior {
+  max-height: calc(100vh - 230px) !important;
+  height: 640px !important;
+  overflow-y: auto !important;
+}
+
+.rack-port-matrix-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #090e17;
+  border: 1px solid #1e293b;
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+/* Harmonized Bottom Drawer Action Buttons */
+.drawer-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.drawer-action-btn:hover {
+  background: #283548;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+.drawer-action-btn-pcap {
+  background: rgba(234, 118, 0, 0.12);
+  border: 1px solid rgba(234, 118, 0, 0.45);
+  color: #fb923c;
+}
+
+.drawer-action-btn-pcap:hover {
+  background: rgba(234, 118, 0, 0.25);
+  border-color: #ea7600;
+  color: #fdba74;
+}
+
+/* SFP Fiber Transceiver Bay */
+.rack-sfp-bay {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  background: #080d1a;
+  border: 1px solid #334155;
+  border-radius: 3px;
+}
+
+.rack-sfp-cage {
+  width: 22px;
+  height: 18px;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid #64748b;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.12s;
+  box-shadow: inset 0 0 4px rgba(0,0,0,0.8);
+}
+
+.rack-sfp-cage:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  transform: scale(1.1);
+  z-index: 10;
+}
+
+.rack-sfp-cage.connected {
+  border-color: #38bdf8;
+  background: #0c2340;
+}
+
+.rack-sfp-cage .sfp-optical-lens {
+  width: 14px;
+  height: 6px;
+  background: #0284c7;
+  border-radius: 1px;
+  opacity: 0.6;
+}
+
+.rack-sfp-cage.connected .sfp-optical-lens {
+  opacity: 1;
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+
+.rack-sfp-cage .sfp-led {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.rack-sfp-cage.connected .sfp-led.up {
+  background: #22c55e;
+  box-shadow: 0 0 4px #22c55e;
+}
+
+/* Serial WAN Smart Serial Bay */
+.rack-serial-bay {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  background: #090e17;
+  border: 1px solid #334155;
+  border-radius: 3px;
+}
+
+.rack-serial-jack {
+  min-width: 28px;
+  height: 18px;
+  background: #020617;
+  border: 1px solid #475569;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.12s;
+}
+
+.rack-serial-jack:hover {
+  border-color: #ea7600;
+  box-shadow: 0 0 6px rgba(234, 118, 0, 0.6);
+  transform: scale(1.08);
+  z-index: 10;
+}
+
+.rack-serial-jack.connected {
+  border-color: #0284c7;
+  background: #0c1c2e;
+}
+
+.rack-serial-jack .serial-pinholes {
+  display: flex;
+  gap: 2px;
+}
+
+.rack-serial-jack .serial-pin {
+  width: 2px;
+  height: 6px;
+  background: #64748b;
+  border-radius: 1px;
+}
+
+.rack-serial-jack.connected .serial-pin {
+  background: #38bdf8;
+}
+
+.rack-serial-jack .serial-led {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #475569;
+}
+
+.rack-serial-jack.connected .serial-led.up {
+  background: #22c55e;
+  box-shadow: 0 0 4px #22c55e;
+}
+
+/* Blank Expansion Slot Cover Plate */
+.rack-blank-slot {
+  height: 20px;
+  padding: 0 8px;
+  background: repeating-linear-gradient(45deg, #0d131f, #0d131f 6px, #111827 6px, #111827 12px);
+  border: 1px dashed #334155;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-family: monospace;
+  color: #475569;
+  user-select: none;
+}
+
+/* Device Dialog Faceplate SFP Cage & Serial Port Styles (Opción 1) */
+.sfp-cage-slot {
+  width: 36px;
+  height: 28px;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid #64748b;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  padding: 2px 0;
+  box-shadow: inset 0 0 4px rgba(0,0,0,0.8);
+  transition: all 0.12s ease;
+  box-sizing: border-box;
+}
+
+.sfp-cage-slot:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  transform: scale(1.08);
+}
+
+.sfp-cage-slot.connected {
+  border-color: #38bdf8;
+  background: #0c2340;
+}
+
+.sfp-cage-slot .sfp-optical-lens {
+  width: 18px;
+  height: 7px;
+  background: #0284c7;
+  opacity: 0.6;
+  border-radius: 1px;
+}
+
+.sfp-cage-slot.connected .sfp-optical-lens {
+  opacity: 1;
+  background: #38bdf8;
+  box-shadow: 0 0 6px #38bdf8;
+}
+
+.serial-jack-faceplate {
+  min-width: 48px;
+  height: 26px;
+  background: #020617;
+  border: 1px solid #475569;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  box-sizing: border-box;
+}
+
+.serial-jack-faceplate:hover {
+  border-color: #ea7600;
+  box-shadow: 0 0 6px rgba(234, 118, 0, 0.6);
+  transform: scale(1.08);
+}
+
+.serial-jack-faceplate.connected {
+  border-color: #0284c7;
+  background: #0c1c2e;
+}
+
+.rack-rj45-bay {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  grid-auto-flow: column;
+  gap: 3px 4px;
+}
+
+.rack-rj45-jack {
+  width: 17px;
+  height: 15px;
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 1px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.12s;
+  box-sizing: border-box;
+}
+
+.rack-rj45-jack:hover {
+  border-color: #ea7600;
+  box-shadow: 0 0 6px rgba(234, 118, 0, 0.7);
+  transform: scale(1.15);
+  z-index: 10;
+}
+
+.rack-rj45-jack.connected {
+  border-color: #0284c7;
+  background: #0b192e;
+}
+
+.rack-rj45-jack .jack-led {
+  position: absolute;
+  top: 1px;
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: #475569;
+}
+
+.rack-rj45-jack.connected .jack-led.up {
+  background: #22c55e;
+  box-shadow: 0 0 4px #22c55e;
+}
+
+.rack-rj45-jack.connected .jack-led.down {
+  background: #ef4444;
+  box-shadow: 0 0 4px #ef4444;
+}
+
+.rack-rj45-jack .jack-slot {
+  width: 7px;
+  height: 6px;
+  background: #1e293b;
+  border-radius: 1px;
+}
+
+.rack-port-popover-box {
+  animation: popoverFadeIn 0.15s ease-out;
+}
+
+@keyframes popoverFadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   OFFICE FLOORPLAN (OPCIÓN 1 - ESTILO CISCO PACKET TRACER)
+   ========================================================================== */
+
+.office-floorplan-container {
+  box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+}
+
+.floorplan-desk {
+  background: #111827;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: all 0.15s;
+  position: relative;
+}
+
+.floorplan-desk:hover {
+  border-color: #ea7600;
+  box-shadow: 0 4px 14px rgba(234, 118, 0, 0.25);
+}
+
+.floorplan-dev-card {
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  padding: 8px 10px;
+  cursor: grab;
+  transition: all 0.15s;
+}
+
+.floorplan-dev-card:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+}
+
+.floorplan-dev-card:active {
+  cursor: grabbing;
+}
+

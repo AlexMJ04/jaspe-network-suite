@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dispositivo Cisco - Jaspe Packet Tracer</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0b0f19 !important;
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    #device-root-box {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      max-height: none !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      resize: none !important;
+      margin: 0 !important;
+      transform: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+      background: var(--blender-dark-900, #121824) !important;
+    }
+
+    .device-dialog-header .window-controls {
+      display: none !important;
+    }
+
+    .device-dialog-body {
+      flex: 1 !important;
+      overflow: hidden !important;
+      display: flex !important;
+      flex-direction: column !important;
+      position: relative !important;
+    }
+
+    /* Guarantee strict tab isolation */
+    .dev-dialog-pane {
+      display: none !important;
+      width: 100% !important;
+      height: 100% !important;
+      overflow: hidden !important;
+      box-sizing: border-box !important;
+    }
+
+    .dev-dialog-pane.active {
+      display: flex !important;
+      flex-direction: column !important;
+      flex: 1 !important;
+    }
+
+    /* Physical tab specific layout */
+    #devpane-physical.active {
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+
+    .hardware-view-container {
+      display: flex !important;
+      flex-direction: column !important;
+      height: 100% !important;
+      overflow: hidden !important;
+    }
+
+    .hardware-main-layout {
+      display: flex !important;
+      flex: 1 !important;
+      overflow: hidden !important;
+      height: calc(100% - 48px) !important;
+    }
+
+    .hardware-modules-list {
+      width: 270px !important;
+      min-width: 250px !important;
+      max-width: 320px !important;
+      overflow-y: auto !important;
+      background: #121824 !important;
+      border-right: 1px solid #1f293d !important;
+      padding: 12px !important;
+      box-sizing: border-box !important;
+    }
+
+    .hardware-faceplate-scroll {
+      flex: 1 !important;
+      overflow: auto !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      padding: 18px !important;
+      background: #090d16 !important;
+    }
+
+    /* Config tab layout */
+    #devpane-config.active {
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 0 !important;
+      height: 100% !important;
+      overflow: hidden !important;
+    }
+
+    /* CLI tab layout */
+    #devpane-cli.active {
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 0 !important;
+      height: 100% !important;
+      overflow: hidden !important;
+    }
+
+    /* Desktop tab layout */
+    #devpane-desktop.active {
+      display: block !important;
+      padding: 16px !important;
+      overflow-y: auto !important;
+    }
+
+    /* Attributes tab layout */
+    #devpane-attributes.active {
+      display: block !important;
+      padding: 20px !important;
+      overflow-y: auto !important;
+    }
+  </style>
+</head>
+<body>
+<div class="modal-box device-dialog-box" id="device-root-box">
+        <div class="modal-header device-dialog-header">
+          <div class="device-dialog-title">
+            <span class="device-dialog-icon" id="device-dialog-icon"></span>
+            <h3 id="device-dialog-name">Cisco 2911 ISR - Router1</h3>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-device-dialog" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div class="device-dialog-tabs">
+          <button class="dev-dialog-tab active" data-devtab="physical">Physical (Hardware 3D)</button>
+          <button class="dev-dialog-tab" data-devtab="config">Config (Ajustes GUI)</button>
+          <button class="dev-dialog-tab" data-devtab="cli">CLI (Consola Cisco IOS)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-desktop" data-devtab="desktop">Desktop (Escritorio OS)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-services" data-devtab="services">Services (Servicios)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-gui" data-devtab="gui">GUI (Interfaz Web)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-iot" data-devtab="iot">IoT (Control & Sensores)</button>
+          <button class="dev-dialog-tab" id="devtab-btn-attributes" data-devtab="attributes">Attributes</button>
+        </div>
+
+        <div class="device-dialog-body">
+          
+          <!-- TAB 1: PHYSICAL HARDWARE FACEPLATE & POWER SWITCH -->
+          <div class="dev-dialog-pane active" id="devpane-physical">
+            <div class="hardware-view-container">
+              <div class="hardware-topbar">
+                <div class="power-switch-group">
+                  <span>Alimentación (Power Switch):</span>
+                  <button class="btn-power-toggle active" id="btn-hw-power-toggle">ON / ENCENDIDO</button>
+                </div>
+                <span class="hw-zoom-label">Zoom Faceplate: 100%</span>
+              </div>
+              <div class="hardware-faceplate" id="hw-faceplate-graphic">
+                <!-- Dynamically generated via JS -->
+              </div>
+              <div class="hardware-modules-list" id="hw-modules-list-container">
+                <!-- Dynamically generated via JS -->
+              </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: CONFIG GUI ADJUSTMENTS (FAITHFUL TO CISCO PACKET TRACER) -->
+          <div class="dev-dialog-pane" id="devpane-config" style="display: none; height: 100%; flex-direction: column; padding: 10px; box-sizing: border-box; overflow: hidden;">
+            <div style="display: flex; flex: 1; min-height: 0; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; background: #181d24;">
+              <!-- Left Cisco Navigation Column -->
+              <div style="width: 175px; min-width: 175px; background: #0f172a; border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; overflow-y: auto;">
+                <div style="padding: 8px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">GLOBAL</div>
+                <div class="cfg-nav-item active" data-cfgview="settings" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #f8fafc; background: rgba(56,189,248,0.2); border-left: 3px solid #38bdf8;">Settings</div>
+                <div class="cfg-nav-item" data-cfgview="algorithms" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">Algorithm Settings</div>
+
+                <!-- ROUTING SECTION (ROUTERS ONLY) -->
+                <div id="cfg-sec-routing" class="hidden">
+                  <div style="padding: 10px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">ROUTING</div>
+                  <div class="cfg-nav-item" data-cfgview="static" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">Static</div>
+                  <div class="cfg-nav-item" data-cfgview="rip" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">RIP</div>
+                </div>
+
+                <!-- SWITCHING SECTION (SWITCHES ONLY) -->
+                <div id="cfg-sec-switching" class="hidden">
+                  <div style="padding: 10px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">SWITCHING</div>
+                  <div class="cfg-nav-item" data-cfgview="vlan" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">VLAN Database</div>
+                </div>
+
+                <!-- INTERFACE SECTION -->
+                <div id="cfg-sec-interfaces">
+                  <div style="padding: 10px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">INTERFACE</div>
+                  <div id="cfg-iface-nav-list" style="display: flex; flex-direction: column;">
+                    <!-- Interfaces populated dynamically -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Cisco Configuration Subview Area -->
+              <div style="flex: 1; padding: 12px 16px; overflow-y: auto; background: #1e293b;">
+                <!-- 1. GLOBAL SETTINGS SUBVIEW -->
+                <div class="cfg-subview" id="cfg-view-settings">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; text-align: center;">Global Settings</h4>
+                  
+                  <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Display Name</label>
+                      <input type="text" class="text-input" id="cfg-display-name" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Hostname</label>
+                      <input type="text" class="text-input" id="cfg-hostname" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Default Gateway</label>
+                      <input type="text" class="text-input" id="cfg-gateway" placeholder="192.168.1.1" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">DNS Server</label>
+                      <input type="text" class="text-input" id="cfg-dns-server" placeholder="192.168.1.100" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">NVRAM</span>
+                      <div style="display: flex; gap: 8px;">
+                        <button id="btn-cfg-erase-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Erase</button>
+                        <button id="btn-cfg-save-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Save</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Startup Config</span>
+                      <div style="display: flex; gap: 8px;">
+                        <button id="btn-cfg-load-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Load...</button>
+                        <button id="btn-cfg-export-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Export...</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Running Config</span>
+                      <div style="display: flex; gap: 8px;">
+                        <button id="btn-show-runconfig-modal" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Export...</button>
+                        <button id="btn-cfg-merge-running" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Merge...</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Device Clock:</span>
+                      <input type="text" id="cfg-device-clock" readonly value="00:00:00 UTC" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #38bdf8; font-family: monospace; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button class="btn-primary" id="btn-save-cfg-gui" style="background: #ea7600; border: none; padding: 6px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Configuración Global</button>
+                  </div>
+                </div>
+
+                <!-- 1.1 ALGORITHM SETTINGS SUBVIEW (CISCO PT FIDELITY) -->
+                <div class="cfg-subview hidden" id="cfg-view-algorithms">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; text-align: center;">Algorithm Settings</h4>
+                  
+                  <div style="background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <span style="font-size: 11px; color: #ea7600; font-weight: 700; display: block; margin-bottom: 8px;">HALF DUPLEX COLLISION & BACKOFF ALGORITHMS</span>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 2px;">Backoff Algorithm:</label>
+                        <select id="algo-backoff-type" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="csma_cd">802.3 CSMA/CD Truncated Binary Exponential Backoff</option>
+                          <option value="custom_backoff">Modified Exponential Backoff (Cisco Optimized)</option>
+                          <option value="linear">Linear Backoff Algorithm</option>
+                        </select>
+                      </div>
+                      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                          <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Max Collision Retries:</label>
+                          <input type="number" id="algo-max-retries" value="16" min="1" max="64" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        </div>
+                        <div>
+                          <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Slot Time (bit times):</label>
+                          <input type="number" id="algo-slot-time" value="512" min="64" max="4096" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <span style="font-size: 11px; color: #ea7600; font-weight: 700; display: block; margin-bottom: 8px;">SWITCHING & PROTOCOL AGING TIMEOUTS</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">MAC Address Aging Time (seg):</label>
+                        <input type="number" id="algo-mac-aging" value="300" min="10" max="100000" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">ARP Table Timeout (seg):</label>
+                        <input type="number" id="algo-arp-timeout" value="14400" min="60" max="86400" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button id="btn-save-algo-settings" style="background: #22c55e; border: none; padding: 6px 16px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Algoritmos</button>
+                  </div>
+                </div>
+
+                <!-- 2. STATIC ROUTING SUBVIEW (ROUTERS) -->
+                <div class="cfg-subview hidden" id="cfg-view-static">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">Static Routes</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: flex-end; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Network:</label>
+                      <input type="text" id="cfg-static-net" placeholder="192.168.2.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Mask:</label>
+                      <input type="text" id="cfg-static-mask" placeholder="255.255.255.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Next Hop:</label>
+                      <input type="text" id="cfg-static-nexthop" placeholder="10.0.0.2" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-static-route" style="background: #22c55e; border: none; padding: 5px 12px; color: #fff; font-weight: 700; border-radius: 3px; cursor: pointer; font-size: 11px; height: 26px;">Añadir Ruta</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">Network</th><th style="padding: 6px 8px;">Mask</th><th style="padding: 6px 8px;">Next Hop</th><th style="padding: 6px 8px;">Acción</th></tr></thead>
+                      <tbody id="cfg-static-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 3. RIP ROUTING SUBVIEW (ROUTERS) -->
+                <div class="cfg-subview hidden" id="cfg-view-rip">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">RIP Routing (Routing Information Protocol)</h4>
+                  <div style="display: flex; gap: 10px; align-items: flex-end; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <div style="flex: 1;">
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Network Address:</label>
+                      <input type="text" id="cfg-rip-net" placeholder="192.168.1.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-rip-net" style="background: #22c55e; border: none; padding: 5px 14px; color: #fff; font-weight: 700; border-radius: 3px; cursor: pointer; font-size: 11px; height: 26px;">Añadir Red</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">Red RIP Configurada</th><th style="padding: 6px 8px; width: 80px;">Acción</th></tr></thead>
+                      <tbody id="cfg-rip-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 4. VLAN DATABASE SUBVIEW (SWITCHES) -->
+                <div class="cfg-subview hidden" id="cfg-view-vlan">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">VLAN Database</h4>
+                  <div style="display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: flex-end; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">VLAN Number:</label>
+                      <input type="number" id="cfg-vlan-num" placeholder="10" min="1" max="4094" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">VLAN Name:</label>
+                      <input type="text" id="cfg-vlan-name" placeholder="VLAN0010" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-vlan" style="background: #22c55e; border: none; padding: 5px 14px; color: #fff; font-weight: 700; border-radius: 3px; cursor: pointer; font-size: 11px; height: 26px;">Añadir VLAN</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">VLAN ID</th><th style="padding: 6px 8px;">VLAN Name</th><th style="padding: 6px 8px;">Status</th><th style="padding: 6px 8px;">Acción</th></tr></thead>
+                      <tbody id="cfg-vlan-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 5. INTERFACE CONFIGURATION SUBVIEW (FULL CISCO PT FIDELITY) -->
+                <div class="cfg-subview hidden" id="cfg-view-interface">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">
+                    <h4 id="cfg-iface-current-title" style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">GigabitEthernet0/0/0</h4>
+                    <select id="cfg-interface-select" style="display:none;"></select>
+                    <label class="switch-inline" style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;">
+                      <input type="checkbox" id="cfg-port-status-toggle" checked>
+                      <span id="cfg-port-status-label" style="color: #22c55e; font-weight: 700;">Port Status: On</span>
+                    </label>
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">MAC Address:</label>
+                      <input type="text" id="cfg-iface-mac" readonly value="0001.C7D4.1A01" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; font-family: monospace; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Bandwidth & Duplex:</label>
+                      <div style="display: flex; gap: 6px;">
+                        <select id="cfg-iface-bandwidth" style="flex: 1; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="auto">Auto</option>
+                          <option value="10">10 Mbps</option>
+                          <option value="100">100 Mbps</option>
+                          <option value="1000">1000 Mbps (1 Gbps)</option>
+                        </select>
+                        <select id="cfg-iface-duplex" style="flex: 1; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="auto">Auto</option>
+                          <option value="full">Full Duplex</option>
+                          <option value="half">Half Duplex</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- IPv4 Configuration Section -->
+                  <div id="cfg-iface-ip-section" style="background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700;">IP CONFIGURATION (IPv4)</span>
+                      <div style="display: flex; gap: 12px; font-size: 10.5px; color: #cbd5e1;">
+                        <label><input type="radio" name="cfg-iface-ip-mode" value="static" checked> Static</label>
+                        <label><input type="radio" name="cfg-iface-ip-mode" value="dhcp"> DHCP</label>
+                      </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">IP Address:</label>
+                        <input type="text" class="text-input" id="cfg-ip-address" placeholder="192.168.1.1" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Subnet Mask:</label>
+                        <input type="text" class="text-input" id="cfg-subnet-mask" placeholder="255.255.255.0" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- IPv6 Configuration Section (Cisco PT Fidelity) -->
+                  <div id="cfg-iface-ipv6-section" style="background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700;">IPv6 CONFIGURATION</span>
+                      <label style="font-size: 10px; color: #cbd5e1; display: flex; align-items: center; gap: 4px;">
+                        <input type="checkbox" id="cfg-ipv6-autoconfig"> Auto Config
+                      </label>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 90px; gap: 8px; margin-bottom: 6px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">IPv6 Address:</label>
+                        <input type="text" class="text-input" id="cfg-ipv6-address" placeholder="2001:db8:acad::1" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Prefix Length:</label>
+                        <input type="text" class="text-input" id="cfg-ipv6-prefix" placeholder="64" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 100px; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Link Local Address:</label>
+                        <input type="text" class="text-input" id="cfg-ipv6-linklocal" placeholder="FE80::1" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Tx Ring Limit:</label>
+                        <input type="number" id="cfg-iface-txring" value="10" min="1" max="1024" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Switchport Section (for Switches) -->
+                  <div id="cfg-iface-switchport-section" class="hidden" style="background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700; display: block; margin-bottom: 6px;">SWITCHPORT CONFIGURATION</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Switchport Mode:</label>
+                        <select id="cfg-switchport-mode" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="access">Access</option>
+                          <option value="trunk">Trunk</option>
+                        </select>
+                      </div>
+                      <div id="cfg-wrap-access-vlan">
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Access VLAN:</label>
+                        <select id="cfg-switchport-vlan" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"></select>
+                      </div>
+                      <div id="cfg-wrap-trunk-native" class="hidden">
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Trunk Native VLAN:</label>
+                        <select id="cfg-trunk-native-vlan" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"></select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button id="btn-save-cfg-iface" style="background: #22c55e; border: none; padding: 6px 16px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Cambios de Interfaz</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOTTOM SUBWINDOW: EQUIVALENT CISCO IOS COMMANDS (EXACT CISCO PACKET TRACER FIDELITY) -->
+            <div style="margin-top: 8px; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; background: #0b0f19; display: flex; flex-direction: column;">
+              <div style="background: #111827; padding: 4px 10px; font-size: 10px; font-weight: 700; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <span style="display: flex; align-items: center; gap: 6px;">
+                  <span style="color: #ea7600;">❯_</span> Equivalent IOS Commands
+                </span>
+                <button id="btn-cfg-copy-ios" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer;">Copiar Comandos</button>
+              </div>
+              <pre id="cfg-ios-commands-output" style="margin: 0; padding: 6px 10px; height: 75px; max-height: 90px; overflow-y: auto; font-family: 'Consolas', 'Fira Code', monospace; font-size: 10.5px; line-height: 1.4; color: #38bdf8; background: #070a12; white-space: pre-wrap; word-break: break-all;">! Configuración Cisco IOS en tiempo real
+Router(config)#</pre>
+              <div style="background: #0d1320; padding: 3px 10px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-size: 10px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                  <input type="checkbox" id="cfg-chk-always-on-top">
+                  <span>Top (Ventana Siempre al Frente)</span>
+                </label>
+                <span style="font-size: 9.5px; color: #64748b;">Traducción GUI ⮂ Cisco IOS CLI sincronizada</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: CLI CISCO IOS TERMINAL -->
+          <div class="dev-dialog-pane" id="devpane-cli">
+            <div class="cli-container">
+              <div class="cli-topbar">
+                <span>Cisco IOS Software (C2900-UNIVERSALK9-M)</span>
+                <button class="btn-xs" id="btn-dialog-cli-clear">Limpiar Pantalla</button>
+              </div>
+              <div class="cli-output" id="dialog-cli-screen">
+                <div class="cli-line sys-msg">Jaspe Packet Tracer [Versión 2026.1 - Professional Cisco CLI Engine]</div>
+              </div>
+              <div class="cli-input-row">
+                <span class="cli-prompt" id="dialog-cli-prompt">Router></span>
+                <input type="text" id="dialog-cli-input" placeholder="Escribe comando Cisco IOS (ej: enable, conf t, show ip int br)..." autocomplete="off" spellcheck="false">
+                <button class="btn-cli-send" id="btn-dialog-cli-send">Enviar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: DESKTOP (FOR HOSTS ONLY) -->
+          <div class="dev-dialog-pane" id="devpane-desktop">
+            <div class="desktop-app-icons" id="desktop-icons-container">
+              <div class="app-icon-item" id="app-icon-ipconfig" title="Configuración de IP, Subred, Gateway y DNS">
+                <div class="app-icon-img"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                <span>Configuración IP</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-cmd" title="Línea de Comandos: ipconfig, ping, tracert">
+                <div class="app-icon-img"></div>
+                <span>Command Prompt (CMD)</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-browser" title="Navegador Web para Servidores HTTP de la Red">
+                <div class="app-icon-img"></div>
+                <span>Navegador Web</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-terminal" title="Consola Terminal Serie a Routers y Switches">
+                <div class="app-icon-img"></div>
+                <span>Terminal Serie</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-editor" title="Editor de Texto / Bloc de Notas">
+                <div class="app-icon-img"></div>
+                <span>Editor de Texto</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-email" title="Cliente de Correo Electrónico">
+                <div class="app-icon-img"></div>
+                <span>Email Client</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-wifi" title="Configurador de Tarjeta Inalámbrica Wi-Fi">
+                <div class="app-icon-img"></div>
+                <span>Wi-Fi Config</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-iot" title="Monitor de Dispositivos Inteligentes IoT">
+                <div class="app-icon-img"></div>
+                <span>IoT Monitor</span>
+              </div>
+            </div>
+
+            <!-- Dynamic Subwindow Container for Opened Desktop Apps -->
+            <div id="desktop-app-window-container" class="hidden"></div>
+          </div>
+
+          <!-- TAB 5: SERVICES (FOR SERVERS - HTTP, DHCP, DNS, EMAIL, FTP) -->
+          <div class="dev-dialog-pane" id="devpane-services">
+            <div style="display: flex; height: 100%; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; background: #181d24;">
+              <!-- Left Services Sidebar -->
+              <div style="width: 160px; background: #0f172a; border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column;">
+                <div style="padding: 8px 10px 4px; font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">SERVICIOS</div>
+                <div class="srv-nav-item active" data-srv="http" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #f8fafc; background: rgba(56,189,248,0.2); border-left: 3px solid #38bdf8;">🌐 HTTP / HTTPS</div>
+                <div class="srv-nav-item" data-srv="dhcp" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">⚡ DHCP</div>
+                <div class="srv-nav-item" data-srv="dns" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">🔍 DNS</div>
+                <div class="srv-nav-item" data-srv="email" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">✉️ EMAIL</div>
+                <div class="srv-nav-item" data-srv="ftp" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">📁 FTP</div>
+              </div>
+
+              <!-- Right Service Content Panel -->
+              <div style="flex: 1; padding: 14px 18px; overflow-y: auto; background: #1e293b;">
+                <!-- HTTP Service -->
+                <div class="srv-subview" id="srv-view-http">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                    <h4 style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">Servicio Servidor Web (HTTP / HTTPS)</h4>
+                    <div style="display: flex; gap: 14px; font-size: 11px; color: #e2e8f0;">
+                      <label><input type="radio" name="srv-http-toggle" value="on" checked> HTTP On</label>
+                      <label><input type="radio" name="srv-http-toggle" value="off"> Off</label>
+                    </div>
+                  </div>
+                  <div style="margin-bottom: 10px;">
+                    <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 4px;">Página Principal Servida (index.html):</label>
+                    <textarea id="srv-http-content" style="width: 100%; height: 160px; font-family: monospace; font-size: 11px; background: #0f172a; border: 1px solid #334155; color: #38bdf8; padding: 8px; border-radius: 4px; resize: none;"><!DOCTYPE html>
+<html>
+<head><title>Portal Cisco Packet Tracer</title></head>
+<body style="background:#0f172a;color:#fff;font-family:sans-serif;padding:20px;text-align:center">
+  <h1 style="color:#ea7600">Bienvenido al Servidor Web Corporativo</h1>
+  <p>Servidor activo en Jaspe Packet Tracer God Edition.</p>
+</body>
+</html></textarea>
+                  </div>
+                  <button id="btn-save-srv-http" style="background: #22c55e; border: none; padding: 6px 14px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Archivo Web</button>
+                </div>
+
+                <!-- DHCP Service -->
+                <div class="srv-subview hidden" id="srv-view-dhcp">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                    <h4 style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">Servicio DHCP Server</h4>
+                    <div style="display: flex; gap: 14px; font-size: 11px; color: #e2e8f0;">
+                      <label><input type="radio" name="srv-dhcp-toggle" value="on" checked> Service On</label>
+                      <label><input type="radio" name="srv-dhcp-toggle" value="off"> Off</label>
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Pool Name:</label>
+                      <input type="text" id="srv-dhcp-pool" value="serverPool" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Default Gateway:</label>
+                      <input type="text" id="srv-dhcp-gateway" value="192.168.1.1" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">DNS Server:</label>
+                      <input type="text" id="srv-dhcp-dns" value="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Start IP Address:</label>
+                      <input type="text" id="srv-dhcp-start" value="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Subnet Mask:</label>
+                      <input type="text" id="srv-dhcp-mask" value="255.255.255.0" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Maximum Users:</label>
+                      <input type="number" id="srv-dhcp-max" value="50" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+                  <button id="btn-save-srv-dhcp" style="background: #22c55e; border: none; padding: 6px 14px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Pool DHCP</button>
+                </div>
+
+                <!-- DNS Service -->
+                <div class="srv-subview hidden" id="srv-view-dns">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                    <h4 style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">Servicio de Nombres de Dominio (DNS)</h4>
+                    <div style="display: flex; gap: 14px; font-size: 11px; color: #e2e8f0;">
+                      <label><input type="radio" name="srv-dns-toggle" value="on" checked> Service On</label>
+                      <label><input type="radio" name="srv-dns-toggle" value="off"> Off</label>
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 100px 1fr auto; gap: 8px; align-items: flex-end; margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 4px; border: 1px solid #334155;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Nombre de Dominio:</label>
+                      <input type="text" id="srv-dns-name" placeholder="cisco.com" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Tipo:</label>
+                      <select id="srv-dns-type" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"><option value="A">A Record</option><option value="CNAME">CNAME</option></select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Dirección IP:</label>
+                      <input type="text" id="srv-dns-ip" placeholder="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-srv-dns" style="background: #22c55e; border: none; padding: 5px 12px; color: #fff; border-radius: 3px; font-weight: 700; cursor: pointer; font-size: 11px; height: 26px;">Añadir</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">Nombre Dominio</th><th style="padding: 6px 8px;">Tipo</th><th style="padding: 6px 8px;">Dirección / Host</th><th style="padding: 6px 8px;">Acción</th></tr></thead>
+                      <tbody id="srv-dns-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- EMAIL & FTP Services -->
+                <div class="srv-subview hidden" id="srv-view-email">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Servicio de Correo Electrónico (SMTP / POP3)</h4>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 4px;">Dominio de Correo (Domain Name):</label>
+                    <input type="text" id="srv-email-domain" value="cisco.com" style="width: 240px; padding: 5px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                  </div>
+                  <span style="font-size: 11px; color: #22c55e;">● Servicios SMTP (Puerto 25) y POP3 (Puerto 110) en ejecución activa.</span>
+                </div>
+
+                <div class="srv-subview hidden" id="srv-view-ftp">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Servidor de Archivos FTP (Puerto 21)</h4>
+                  <span style="font-size: 11px; color: #22c55e;">● Servicio FTP Activo. Usuarios predeterminados: cisco / cisco (Permisos de Lectura, Escritura y Borrado habilitados).</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 6: GUI (FOR WIRELESS ROUTERS & HOME GATEWAYS - CISCO LINKSYS WEB ADMIN) -->
+          <div class="dev-dialog-pane" id="devpane-gui">
+            <div style="display: flex; flex-direction: column; height: 100%; border: 1px solid #334155; border-radius: 4px; overflow: hidden; background: #181d24;">
+              <!-- Linksys Header -->
+              <div style="background: #092f62; border-bottom: 2px solid #ea7600; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 14px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px;">CISCO LINKSYS <span style="font-size: 11px; font-weight: 400; color: #ea7600;">Broadband Router Web Utility</span></span>
+                <span id="gui-router-model-badge" style="font-size: 10.5px; color: #cbd5e1; font-family: monospace;">Wi-Fi 6 Router</span>
+              </div>
+              <!-- Linksys Sub-tabs -->
+              <div style="display: flex; background: #132f59; border-bottom: 1px solid #334155;">
+                <button class="gui-tab-btn active" data-guitab="setup" style="padding: 6px 16px; background: #ea7600; color: #fff; border: none; font-size: 11px; font-weight: 700; cursor: pointer;">Setup</button>
+                <button class="gui-tab-btn" data-guitab="wireless" style="padding: 6px 16px; background: transparent; color: #cbd5e1; border: none; font-size: 11px; font-weight: 600; cursor: pointer;">Wireless</button>
+                <button class="gui-tab-btn" data-guitab="status" style="padding: 6px 16px; background: transparent; color: #cbd5e1; border: none; font-size: 11px; font-weight: 600; cursor: pointer;">Status</button>
+              </div>
+
+              <!-- GUI Content -->
+              <div style="flex: 1; padding: 14px 18px; overflow-y: auto; background: #1e293b;">
+                <!-- Setup Tab -->
+                <div class="gui-subview" id="gui-view-setup">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Internet Setup (WAN)</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Internet Connection Type:</label>
+                      <select id="gui-wan-type" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        <option value="dhcp">Automatic Configuration - DHCP</option>
+                        <option value="static">Static IP</option>
+                        <option value="pppoe">PPPoE</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Internet IP Address:</label>
+                      <input type="text" id="gui-wan-ip" placeholder="10.0.0.1" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Network Setup (Router LAN IP)</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">IP Address:</label>
+                      <input type="text" id="gui-lan-ip" value="192.168.1.1" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Subnet Mask:</label>
+                      <input type="text" id="gui-lan-mask" value="255.255.255.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">DHCP Server Setting</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">DHCP Server:</label>
+                      <select id="gui-dhcp-enabled" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"><option value="1">Enabled</option><option value="0">Disabled</option></select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Start IP Address:</label>
+                      <input type="text" id="gui-dhcp-start" value="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Max Users:</label>
+                      <input type="number" id="gui-dhcp-max" value="50" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <button id="btn-save-gui-setup" style="background: #ea7600; border: none; padding: 7px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Configuración (Save Settings)</button>
+                </div>
+
+                <!-- Wireless Tab -->
+                <div class="gui-subview hidden" id="gui-view-wireless">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Basic Wireless Settings</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Network Name (SSID):</label>
+                      <input type="text" id="gui-wifi-ssid" value="Jaspe_WiFi6" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Canal de Radiofrecuencia:</label>
+                      <select id="gui-wifi-channel" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        <option value="6">Canal 6 - 2.437 GHz (Recomendado)</option>
+                        <option value="1">Canal 1 - 2.412 GHz</option>
+                        <option value="11">Canal 11 - 2.462 GHz</option>
+                        <option value="36">Canal 36 - 5.180 GHz (Wi-Fi 6 AX)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Wireless Security</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Security Mode:</label>
+                      <select id="gui-wifi-security" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        <option value="wpa2">WPA2-Personal (AES)</option>
+                        <option value="wpa3">WPA3-Personal (SAE)</option>
+                        <option value="none">Deshabilitada (Red Abierta)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Contraseña / Pre-shared Key:</label>
+                      <input type="password" id="gui-wifi-pass" value="cisco123" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <button id="btn-save-gui-wireless" style="background: #ea7600; border: none; padding: 7px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Configuración Inalámbrica</button>
+                </div>
+
+                <!-- Status Tab -->
+                <div class="gui-subview hidden" id="gui-view-status">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Router Status & Specifications</h4>
+                  <div id="gui-status-info" style="font-family: monospace; font-size: 11px; color: #cbd5e1; background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; line-height: 1.6;">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 7: IOT (FOR SENSORS AND ACTUATORS - REAL-TIME CONTROL & TELEMETRY) -->
+          <div class="dev-dialog-pane" id="devpane-iot">
+            <div style="padding: 16px; background: #181d24; border: 1px solid #334155; border-radius: 4px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+                <div>
+                  <h4 id="iot-dev-title" style="font-size: 13px; color: #ea7600; margin: 0; font-weight: 700;">Dispositivo IoT Inteligente</h4>
+                  <span style="font-size: 10.5px; color: #94a3b8;">Cisco IoT Smart Device Environment Controller</span>
+                </div>
+                <div id="iot-status-indicator" style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #22c55e;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block;"></span>
+                  <span>ONLINE</span>
+                </div>
+              </div>
+
+              <!-- Actuator Section -->
+              <div id="iot-actuator-section" style="background: #0f172a; padding: 14px; border-radius: 4px; border: 1px solid #334155;">
+                <h5 style="font-size: 11px; color: #38bdf8; margin: 0 0 10px; font-weight: 700; text-transform: uppercase;">Control de Actuador (Relé / Sirena / Conmutador)</h5>
+                <div style="display: flex; gap: 16px; align-items: center;">
+                  <button id="btn-iot-toggle-state" style="background: #22c55e; border: none; padding: 8px 22px; border-radius: 4px; color: #fff; font-weight: 800; cursor: pointer; font-size: 12px;">ACTIVAR (ON)</button>
+                  <div style="font-size: 11px; color: #cbd5e1;">
+                    Estado Actual: <strong id="iot-actuator-state-label" style="color: #22c55e;">DESACTIVADO / ABIERTO</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sensor Section -->
+              <div id="iot-sensor-section" style="background: #0f172a; padding: 14px; border-radius: 4px; border: 1px solid #334155;">
+                <h5 style="font-size: 11px; color: #38bdf8; margin: 0 0 10px; font-weight: 700; text-transform: uppercase;">Telemetría y Simulación de Sensor de Ambiente</h5>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                  <div>
+                    <label style="font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between; margin-bottom: 4px;">
+                      <span>Temperatura:</span>
+                      <strong id="iot-temp-val" style="color: #f59e0b;">24.5 °C</strong>
+                    </label>
+                    <input type="range" id="iot-temp-slider" min="-10" max="50" step="0.5" value="24.5" style="width: 100%; accent-color: #f59e0b; cursor: pointer;">
+                  </div>
+                  <div>
+                    <label style="font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between; margin-bottom: 4px;">
+                      <span>Humedad Relativa:</span>
+                      <strong id="iot-humidity-val" style="color: #38bdf8;">50 %</strong>
+                    </label>
+                    <input type="range" id="iot-humidity-slider" min="0" max="100" step="1" value="50" style="width: 100%; accent-color: #38bdf8; cursor: pointer;">
+                  </div>
+                </div>
+              </div>
+
+              <!-- IoT Server Association -->
+              <div style="background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                  <span style="font-size: 10.5px; color: #94a3b8; display: block;">Servidor IoT de Registro:</span>
+                  <select id="iot-server-type" style="padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px; margin-top: 3px;">
+                    <option value="home_gateway">Home Gateway (Inalámbrico)</option>
+                    <option value="remote_server">Servidor Remoto (IP Dedicada)</option>
+                    <option value="none">Ninguno (Autónomo)</option>
+                  </select>
+                </div>
+                <button id="btn-save-iot-cfg" style="background: #ea7600; border: none; padding: 6px 14px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar IoT</button>
+              </div>
+            </div>
+          </div>
+
+
+
+        
+
+          <!-- TAB 8: ATTRIBUTES (HARDWARE SPECIFICATIONS & CORPORATE INVENTORY) -->
+          <div class="dev-dialog-pane" id="devpane-attributes" style="display: none; width: 100%; height: 100%; overflow-y: auto; padding: 16px; box-sizing: border-box;">
+            <div class="attributes-card-wrapper" style="width: 100%; box-sizing: border-box; padding: 16px 20px; background: #141a24; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                <h4 style="font-size: 13px; color: #38bdf8; margin: 0 0 4px; font-weight: 700;">Atributos del Dispositivo (Attributes & Hardware Specs)</h4>
+                <span style="font-size: 10.5px; color: #94a3b8;">Inventario físico, especificaciones técnicas, firmware Cisco IOS y seguimiento de activos.</span>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" id="attributes-grid-fields">
+                <!-- Dynamically populated via JS -->
+              </div>
+              <div>
+                <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: 600;">Notas Administrativas / Descripción Técnica:</label>
+                <textarea id="attr-device-notes" placeholder="Notas sobre el emplazamiento en rack, propósito del equipo, VLANs configuradas o mantenimiento preventivo..." style="width: 100%; height: 80px; padding: 8px; background: #0f172a; border: 1px solid #334155; color: #f8fafc; font-size: 11px; border-radius: 4px; resize: none;"></textarea>
+              </div>
+              <div style="display: flex; justify-content: flex-end;">
+                <button id="btn-save-attributes" style="background: #ea7600; border: none; padding: 6px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Atributos</button>
+              </div>
+            </div>
+          </div>
+
+          </div>
+
+  <script src="js/deviceModel.js"></script>
+  <script src="js/deviceWindowRunner.js"></script>
+</body>
+</html>

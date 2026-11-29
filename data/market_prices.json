@@ -1,0 +1,511 @@
+{
+  "version": "2026.10.31",
+  "currency": "USD",
+  "source": "Jaspe Global Telecom & Hardware Market Index",
+  "lastUpdated": "2026-10-31T15:30:00Z",
+  "items": {
+    "router_2911": {
+      "name": "Cisco 2911 Integrated Services Router (ISR G2)",
+      "cat": "routers",
+      "price": 220.0
+    },
+    "router_1941": {
+      "name": "Cisco 1941 Modular Security Router",
+      "cat": "routers",
+      "price": 165.0
+    },
+    "router_4331": {
+      "name": "Cisco ISR 4331 Gigabit Enterprise Router",
+      "cat": "routers",
+      "price": 480.0
+    },
+    "router_4321": {
+      "name": "Cisco ISR 4321 Gigabit Modular Router",
+      "cat": "routers",
+      "price": 390.0
+    },
+    "router_2811": {
+      "name": "Cisco 2811 Modular Multiservice Router",
+      "cat": "routers",
+      "price": 140.0
+    },
+    "router_819": {
+      "name": "Cisco 819 Hardened M2M Gateway Router",
+      "cat": "routers",
+      "price": 195.0
+    },
+    "router_generic": {
+      "name": "Router Modular de Borde Genérico",
+      "cat": "routers",
+      "price": 180.0
+    },
+    "mikrotik_ccr2004": {
+      "name": "MikroTik CCR2004-1G-12S+2XS Cloud Core Router",
+      "cat": "routers",
+      "price": 495.0
+    },
+    "mikrotik_hex_s": {
+      "name": "MikroTik hEX S 5xGE + SFP Router (RB760iGS)",
+      "cat": "routers",
+      "price": 79.0
+    },
+    "be12-pro": {
+      "name": "Tenda BE12 Pro Wi-Fi 7 Multi-Gigabit Router",
+      "cat": "routers",
+      "price": 119.0
+    },
+    "tenda_tx12_pro": {
+      "name": "Tenda TX12 Pro Wi-Fi 6 AX3000 Router",
+      "cat": "routers",
+      "price": 54.0
+    },
+    "tenda_tx2_pro": {
+      "name": "Tenda TX2 Pro Wi-Fi 6 AX1500 Router",
+      "cat": "routers",
+      "price": 38.0
+    },
+    "xiaomi_ax3000": {
+      "name": "Xiaomi Router AX3000 Dual-Band Wi-Fi 6",
+      "cat": "routers",
+      "price": 49.0
+    },
+    "mercusys_mr80x": {
+      "name": "Mercusys MR80X AX3000 Gigabit Wi-Fi 6 Router",
+      "cat": "routers",
+      "price": 45.0
+    },
+    "mercusys_mr70x": {
+      "name": "Mercusys MR70X AX1800 Wi-Fi 6 Router",
+      "cat": "routers",
+      "price": 36.0
+    },
+    "modem_dsl": {
+      "name": "Módem Gateway VDSL2/ADSL2+ Residencial",
+      "cat": "routers",
+      "price": 45.0
+    },
+    "modem_cable": {
+      "name": "Módem DOCSIS 3.1 Gigabit Gateway",
+      "cat": "routers",
+      "price": 65.0
+    },
+    "switch_2960": {
+      "name": "Cisco Catalyst 2960-24TT-L 24 Puertos + 2 GE",
+      "cat": "switches",
+      "price": 175.0
+    },
+    "switch_3560": {
+      "name": "Cisco Catalyst 3560-24PS Multi-Layer L3 PoE Switch",
+      "cat": "switches",
+      "price": 265.0
+    },
+    "switch_3650": {
+      "name": "Cisco Catalyst 3650-24TS L3 Gigabit Switch",
+      "cat": "switches",
+      "price": 420.0
+    },
+    "switch_2950": {
+      "name": "Cisco Catalyst 2950-24 Conmutador FastEthernet",
+      "cat": "switches",
+      "price": 95.0
+    },
+    "switch_ie3000": {
+      "name": "Cisco Industrial Ethernet IE-3000-4TC",
+      "cat": "switches",
+      "price": 580.0
+    },
+    "switch_generic": {
+      "name": "Switch Gestionable 24 Puertos Gigabit",
+      "cat": "switches",
+      "price": 140.0
+    },
+    "hub_generic": {
+      "name": "Hub Ethernet Repetidor Multipuerto 8P",
+      "cat": "switches",
+      "price": 30.0
+    },
+    "ap_aironet": {
+      "name": "Cisco Aironet 2802i Enterprise 802.11ac Wave 2 AP",
+      "cat": "wireless",
+      "price": 185.0
+    },
+    "access_point": {
+      "name": "Punto de Acceso Inalámbrico Dual-Band Gigabit",
+      "cat": "wireless",
+      "price": 75.0
+    },
+    "home_router": {
+      "name": "Router Wi-Fi Residencial 4 Puertos LAN",
+      "cat": "wireless",
+      "price": 42.0
+    },
+    "wlc_3504": {
+      "name": "Cisco 3504 Wireless LAN Controller",
+      "cat": "wireless",
+      "price": 650.0
+    },
+    "firewall_asa": {
+      "name": "Cisco ASA 5506-X con FirePOWER Services",
+      "cat": "security",
+      "price": 340.0
+    },
+    "fortigate_ngfw": {
+      "name": "Fortinet FortiGate 60F Next-Gen Firewall",
+      "cat": "security",
+      "price": 460.0
+    },
+    "server_web": {
+      "name": "Servidor Rack 1U PowerEdge / ProLiant Xeon 32GB",
+      "cat": "servers",
+      "price": 890.0
+    },
+    "server_dhcp": {
+      "name": "Servidor Rack 1U Dedicado de Servicios de Red",
+      "cat": "servers",
+      "price": 750.0
+    },
+    "wall_rack": {
+      "name": "Gabinete Rack de Pared 19\" 9U Puerta Vidrio",
+      "cat": "servers",
+      "price": 145.0
+    },
+    "cloud_pt": {
+      "name": "Acometida Troncal WAN / Enlace ISP Dedicado",
+      "cat": "servers",
+      "price": 210.0
+    },
+    "pc": {
+      "name": "Estación de Trabajo PC Escritorio Core i5 / 16GB",
+      "cat": "hosts",
+      "price": 480.0
+    },
+    "laptop": {
+      "name": "Computadora Portátil Profesional 15.6\" Full HD",
+      "cat": "hosts",
+      "price": 620.0
+    },
+    "printer": {
+      "name": "Impresora Láser de Red Multifuncional Dúplex",
+      "cat": "hosts",
+      "price": 280.0
+    },
+    "ip_phone": {
+      "name": "Teléfono IP Cisco 7841 4 Línas Gigabit PoE",
+      "cat": "hosts",
+      "price": 75.0
+    },
+    "cctv_camera": {
+      "name": "Cámara CCTV IP Domo PoE Full HD 4MP",
+      "cat": "hosts",
+      "price": 85.0
+    },
+    "smart_tv": {
+      "name": "Pantalla Smart TV 55\" 4K para Sala de Juntas",
+      "cat": "hosts",
+      "price": 390.0
+    },
+    "smartphone": {
+      "name": "Terminal Móvil / Smartphone Wi-Fi 6",
+      "cat": "hosts",
+      "price": 220.0
+    },
+    "tablet": {
+      "name": "Tablet Corporativa 10.5\" Wi-Fi",
+      "cat": "hosts",
+      "price": 260.0
+    },
+    "iot_sensor": {
+      "name": "Sensor Inteligente IoT Ambiental (Temp/Hum/Pres)",
+      "cat": "hosts",
+      "price": 35.0
+    },
+    "iot_actuator": {
+      "name": "Actuador de Control IoT / Módulo Relé Ethernet",
+      "cat": "hosts",
+      "price": 38.0
+    },
+    "raceway_pvc": {
+      "name": "Canaleta de PVC 40x25 con División (Tramo 2m)",
+      "cat": "passives",
+      "price": 4.5
+    },
+    "conduit_emt": {
+      "name": "Tubería Metálica EMT 3/4\" (Tramo 3m)",
+      "cat": "passives",
+      "price": 7.2
+    },
+    "cable_tray": {
+      "name": "Bandeja Portacable Malla Tipo Escalera 100mm (m)",
+      "cat": "passives",
+      "price": 14.0
+    },
+    "junction_box": {
+      "name": "Caja de Registro Cuadrada 10x10cm con Tapa",
+      "cat": "passives",
+      "price": 3.8
+    },
+    "faceplate_rj45": {
+      "name": "Placa Faceplate 2 Puertos con Jack Keystone Cat6",
+      "cat": "passives",
+      "price": 4.2
+    },
+    "cable_copper": {
+      "name": "Cable UTP Cat6 100% Cobre Puro 23AWG (Metraje)",
+      "pricePerMeter": 1.2
+    },
+    "cable_crossover": {
+      "name": "Cable UTP Cat6 Cruzado / Patch Cord Industrial",
+      "pricePerMeter": 1.25
+    },
+    "cable_fiber": {
+      "name": "Cable Fibra Óptica Monomodo OS2 9/125um Blindada",
+      "pricePerMeter": 3.5
+    },
+    "cable_coaxial": {
+      "name": "Cable Coaxial RG-6 Cuádruple Malla 75 Ohm (m)",
+      "pricePerMeter": 1.1
+    },
+    "cable_serial": {
+      "name": "Cable Troncal Serial V.35 / Smart Serial Cisco (Kit)",
+      "pricePerMeter": 22.0
+    },
+    "cable_phone": {
+      "name": "Cable Telefónico 2 Pares Categoría 3 (Metraje)",
+      "pricePerMeter": 0.45
+    },
+    "cable_octal": {
+      "name": "Cable Octal Asíncrono 8 Puertos RJ45 a CAB-HD8 (Kit)",
+      "pricePerMeter": 35.0
+    },
+    "router_2901": {
+      "name": "Cisco 2901 Integrated Services Router",
+      "cat": "routers",
+      "price": 195.0
+    },
+    "router_1841": {
+      "name": "Cisco 1841 Modular Services Router",
+      "cat": "routers",
+      "price": 120.0
+    },
+    "router_829": {
+      "name": "Cisco 829 Industrial IoT Gateway Router",
+      "cat": "routers",
+      "price": 210.0
+    },
+    "router_cgr1240": {
+      "name": "Cisco CGR 1240 Connected Grid Substation Router",
+      "cat": "routers",
+      "price": 650.0
+    },
+    "router_pt_empty": {
+      "name": "Chasis Modular Router-PT-Empty",
+      "cat": "routers",
+      "price": 90.0
+    },
+    "switch_ie2000": {
+      "name": "Cisco IE-2000 Industrial Ethernet Switch",
+      "cat": "switches",
+      "price": 340.0
+    },
+    "switch_pt_empty": {
+      "name": "Chasis Modular Switch-PT-Empty",
+      "cat": "switches",
+      "price": 75.0
+    },
+    "repeater_pt": {
+      "name": "Repetidor Físico de Red L1 Repeater-PT",
+      "cat": "switches",
+      "price": 35.0
+    },
+    "bridge_pt": {
+      "name": "Puente Ethernet de Capa 2 Bridge-PT",
+      "cat": "switches",
+      "price": 45.0
+    },
+    "coaxial_splitter": {
+      "name": "Divisor de Señal Coaxial Pasivo Splitter RF",
+      "cat": "switches",
+      "price": 12.0
+    },
+    "wlc_2504": {
+      "name": "Cisco 2504 Wireless LAN Controller",
+      "cat": "wireless",
+      "price": 320.0
+    },
+    "lap_pt": {
+      "name": "Punto de Acceso Ligero LAP-PT (Split-MAC)",
+      "cat": "wireless",
+      "price": 140.0
+    },
+    "ap_pt_a": {
+      "name": "Punto de Acceso Wi-Fi Autónomo AP-PT-A (802.11a)",
+      "cat": "wireless",
+      "price": 85.0
+    },
+    "ap_pt_n": {
+      "name": "Punto de Acceso Wi-Fi MIMO AP-PT-N (802.11n)",
+      "cat": "wireless",
+      "price": 95.0
+    },
+    "cell_tower": {
+      "name": "Estación Base Celular 4G/5G Cell Tower",
+      "cat": "wireless",
+      "price": 1850.0
+    },
+    "co_server": {
+      "name": "Servidor de Oficina Central CO Server Telco",
+      "cat": "wireless",
+      "price": 1400.0
+    },
+    "firewall_asa_5505": {
+      "name": "Cisco ASA 5505 Security Appliance 8 Puertos",
+      "cat": "security",
+      "price": 160.0
+    },
+    "meraki_mx64": {
+      "name": "Cisco Meraki MX64 Cloud Managed Security Appliance",
+      "cat": "security",
+      "price": 380.0
+    },
+    "cloud_empty": {
+      "name": "Nube WAN Multiprotocolo Modular Cloud-PT-Empty",
+      "cat": "security",
+      "price": 250.0
+    },
+    "sniffer_pt": {
+      "name": "Analizador de Red en Línea Sniffer-PT",
+      "cat": "hosts",
+      "price": 190.0
+    },
+    "voip_ata": {
+      "name": "Adaptador VoIP ATA SPA112 2 Puertos FXS",
+      "cat": "hosts",
+      "price": 42.0
+    },
+    "analog_phone": {
+      "name": "Teléfono Analógico de Marcación por Tonos",
+      "cat": "hosts",
+      "price": 25.0
+    },
+    "server_pt": {
+      "name": "Servidor de Red Multifunción Server-PT",
+      "cat": "hosts",
+      "price": 520.0
+    },
+    "meraki_server": {
+      "name": "Servidor de Panel en la Nube Meraki Dashboard",
+      "cat": "hosts",
+      "price": 680.0
+    },
+    "iot_fan": {
+      "name": "Ventilador de Techo Inteligente Domótico",
+      "cat": "iot",
+      "price": 55.0
+    },
+    "iot_door": {
+      "name": "Puerta con Cerradura Electrónica Inteligente",
+      "cat": "iot",
+      "price": 85.0
+    },
+    "iot_garage": {
+      "name": "Portón Automatizado de Garaje Motorizado",
+      "cat": "iot",
+      "price": 145.0
+    },
+    "iot_lamp": {
+      "name": "Lámpara LED Inteligente Regulable con Dimmer",
+      "cat": "iot",
+      "price": 18.0
+    },
+    "iot_motion": {
+      "name": "Detector de Presencia y Movimiento PIR",
+      "cat": "iot",
+      "price": 24.0
+    },
+    "iot_smoke": {
+      "name": "Detector Inteligente de Humo y Gases",
+      "cat": "iot",
+      "price": 32.0
+    },
+    "iot_thermostat": {
+      "name": "Termostato Ambiental Digital Climatizador",
+      "cat": "iot",
+      "price": 65.0
+    },
+    "iot_window": {
+      "name": "Ventana con Actuador Lineal Automatizado",
+      "cat": "iot",
+      "price": 110.0
+    },
+    "iot_valve": {
+      "name": "Electroválvula Solenoide de Corte de Agua",
+      "cat": "iot",
+      "price": 48.0
+    },
+    "iot_siren": {
+      "name": "Sirena de Alarma Estroboscópica 110dB",
+      "cat": "iot",
+      "price": 28.0
+    },
+    "iot_battery": {
+      "name": "Batería de Respaldo Residencial de Litio",
+      "cat": "iot",
+      "price": 220.0
+    },
+    "iot_solar": {
+      "name": "Panel Solar Fotovoltaico Monocristalino",
+      "cat": "iot",
+      "price": 180.0
+    },
+    "iot_wind": {
+      "name": "Turbina Eólica Doméstica para Microred",
+      "cat": "iot",
+      "price": 340.0
+    },
+    "iot_power_meter": {
+      "name": "Medidor Bidireccional de Potencia Eléctrica",
+      "cat": "iot",
+      "price": 75.0
+    },
+    "iot_sprinkler": {
+      "name": "Aspersor de Césped Automatizado Smart",
+      "cat": "iot",
+      "price": 35.0
+    },
+    "iot_street_lamp": {
+      "name": "Luminaria Pública Smart City con Fotocelda",
+      "cat": "iot",
+      "price": 130.0
+    },
+    "iot_traffic_light": {
+      "name": "Semáforo Inteligente de Tráfico Urbano",
+      "cat": "iot",
+      "price": 210.0
+    },
+    "iot_rfid": {
+      "name": "Lector de Proximidad RFID Control de Acceso",
+      "cat": "iot",
+      "price": 45.0
+    },
+    "iot_mcu": {
+      "name": "Placa Microcontroladora Programable MCU-PT",
+      "cat": "iot",
+      "price": 22.0
+    },
+    "iot_sbc": {
+      "name": "Computadora de Placa Única Embebida SBC-PT",
+      "cat": "iot",
+      "price": 45.0
+    },
+    "iot_custom": {
+      "name": "Cable Personalizado IoT Pines GPIO",
+      "cat": "cables",
+      "price": 8.0
+    },
+    "cable_usb": {
+      "name": "Cable de Conexión USB de Datos",
+      "cat": "cables",
+      "price": 6.0
+    }
+  }
+}

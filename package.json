@@ -1,0 +1,68 @@
+{
+  "name": "jaspe-packet-tracer",
+  "version": "8.5.0",
+  "description": "Jaspe Packet Tracer GOD Edition Pro Plus Extra Con Salsa de Queso - Simulador & Diseñador de Redes Cisco",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "serve": "node server.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:portable": "electron-builder --win portable"
+  },
+  "keywords": [
+    "cisco",
+    "packet-tracer",
+    "simulator",
+    "networking",
+    "ccna",
+    "ccnp",
+    "threejs",
+    "latia"
+  ],
+  "author": "Jaspe Packet Tracer Team",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.jaspe.packettracer.god",
+    "productName": "Jaspe Packet Tracer GOD Edition",
+    "copyright": "Copyright © 2026 Jaspe Packet Tracer Team",
+    "asar": true,
+    "directories": {
+      "output": "C:/Users/User/Desktop/Jaspe Packet Tracer Compilado"
+    },
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Jaspe Packet Tracer GOD Edition"
+    },
+    "portable": {
+      "artifactName": "JaspePacketTracer-Portable-${version}.exe"
+    },
+    "files": [
+      "index.html",
+      "device-window.html",
+      "blueprint-window.html",
+      "main.js",
+      "preload.js",
+      "package.json",
+      "css/**/*",
+      "js/**/*",
+      "assets/**/*",
+      "data/**/*"
+    ]
+  }
+}

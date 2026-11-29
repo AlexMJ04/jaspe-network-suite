@@ -1,0 +1,9 @@
+node_modules/
+src-tauri/target/
+dist_app/
+scratch/
+*.exe
+*.webm
+scratch_dom.txt
+data/suite_runtime_db.json
+.env

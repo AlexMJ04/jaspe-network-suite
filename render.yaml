@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: jaspe-network-suite
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/auth/config
+    envVars:
+      - key: PORT
+        value: 10000

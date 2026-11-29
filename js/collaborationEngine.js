@@ -1,0 +1,1089 @@
+/**
+ * ============================================================================
+ * JASPE NETWORK SUITE — REAL-TIME COLLABORATION & MULTI-STATION SYNC ENGINE
+ * WebSocket + HTTP + BroadcastChannel Real-Time Transport
+ *  - Online Particular / Online Student: Real Friends (@username), Shared Rooms & Permissions
+ *  - LAN & Online Classrooms: Live Student Station Telemetry, Group Sync & Mandatory Teacher Broadcast
+ * Zero Mock / Zero Invented Contacts or Workstations
+ * ============================================================================
+ */
+
+(function (window) {
+  'use strict';
+
+  class CollaborationEngine {
+    constructor() {
+      this.currentRoomId = 'SALA-' + Math.floor(1000 + Math.random() * 9000);
+      this.activeCollabRoom = null;
+      this.activeRoomMeta = null;
+      this.activeRoomPeers = [];
+      this.activeGroupId = null;
+      this.activeGroupName = null;
+
+      this.defaultPermissions = {
+        canMoveNodes: true,
+        canAddNodes: true,
+        canConnectCables: true
+      };
+      this.enforcedRoomPermissions = null; // Non-null when guest inside someone else's room
+
+      this.lanStations = [];
+      this.lanGroups = [];
+      this.lanGrades = {};
+      this.lanMaster = { claimed: false, masterStationId: null };
+      this.onlineUsers = [];
+
+      this.isBroadcastingClass = false;
+      this._studentSavedTopologyBeforeBroadcast = null;
+      this._suppressOutboundSync = false;
+      this._syncDebounceTimer = null;
+
+      this.ws = null;
+      this._reconnectTimer = null;
+      this.bc = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('jaspe_realtime_bus_v3') : null;
+
+      this.init();
+    }
+
+    init() {
+      this._initBroadcastChannel();
+      this._connectWebSocket();
+
+      if (window.authManager) {
+        window.authManager.on('login', () => {
+          this.reconnectForCurrentMode();
+          this.updateTeacherBroadcastButtonState();
+        });
+        window.authManager.on('logout', () => {
+          if (this.isBroadcastingClass) this.stopTeacherBroadcast();
+          this.resetSessionRooms();
+          this.reconnectForCurrentMode();
+          this.updateTeacherBroadcastButtonState();
+        });
+        window.authManager.on('profileUpdate', () => {
+          this.sendHello();
+          this.updateTeacherBroadcastButtonState();
+        });
+      }
+
+      // Check URL ?room=SALA-XXXX auto-join for online users
+      setTimeout(() => {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          const roomParam = params.get('room');
+          const u = window.authManager?.getCurrentUser();
+          if (roomParam && u && !u.isGuest && !u.isLanMode && u.role !== 'docente') {
+            this.joinOnlineRoom(roomParam.trim().toUpperCase());
+          }
+        } catch (e) { }
+      }, 600);
+    }
+
+    getApiBase() {
+      if (window.JASPE_NET_CONFIG) {
+        return window.JASPE_NET_CONFIG.getApiBase();
+      }
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        return window.location.origin;
+      }
+      return 'http://localhost:8080';
+    }
+
+    getWsUrl() {
+      if (window.JASPE_NET_CONFIG) {
+        return window.JASPE_NET_CONFIG.getWsUrl();
+      }
+      if (window.location.protocol === 'https:') {
+        return 'wss://' + window.location.host + '/ws';
+      }
+      if (window.location.protocol === 'http:') {
+        return 'ws://' + window.location.host + '/ws';
+      }
+      return 'ws://localhost:8080/ws';
+    }
+
+    reconnectForCurrentMode() {
+      const targetWsUrl = this.getWsUrl();
+      if (this.ws && this._connectedWsUrl === targetWsUrl && this.ws.readyState === WebSocket.OPEN) {
+        this.sendHello();
+        return;
+      }
+      if (this.ws) {
+        try { this.ws.close(); } catch (e) { }
+        this.ws = null;
+      }
+      this._connectWebSocket();
+    }
+
+    /* ------------------------------------------------------------------------
+       1. WEBSOCKET & BROADCAST-CHANNEL TRANSPORT
+       ------------------------------------------------------------------------ */
+    _connectWebSocket() {
+      if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      try {
+        const wsUrl = this.getWsUrl();
+        this._connectedWsUrl = wsUrl;
+        const ws = new WebSocket(wsUrl);
+        this.ws = ws;
+
+        ws.onopen = () => {
+          if (this._reconnectTimer) {
+            clearTimeout(this._reconnectTimer);
+            this._reconnectTimer = null;
+          }
+          this.sendHello();
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            this._handleIncomingMessage(msg);
+          } catch (e) { }
+        };
+
+        ws.onclose = () => {
+          this.ws = null;
+          this._scheduleReconnect();
+        };
+
+        ws.onerror = () => {
+          try { ws.close(); } catch (e) { }
+        };
+      } catch (e) {
+        this._scheduleReconnect();
+      }
+    }
+
+    _scheduleReconnect() {
+      if (this._reconnectTimer) return;
+      this._reconnectTimer = setTimeout(() => {
+        this._reconnectTimer = null;
+        this._connectWebSocket();
+      }, 2000);
+    }
+
+    _initBroadcastChannel() {
+      if (!this.bc) return;
+      this.bc.onmessage = (ev) => {
+        // Only use BroadcastChannel fallback when WebSocket is disconnected (e.g. offline file://)
+        if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
+        if (ev.data && typeof ev.data === 'object') {
+          this._handleIncomingMessage(ev.data);
+        }
+      };
+    }
+
+    sendRaw(obj) {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        try {
+          this.ws.send(JSON.stringify(obj));
+          return true;
+        } catch (e) { }
+      }
+      if (this.bc) {
+        try { this.bc.postMessage(obj); } catch (e) { }
+      }
+      return false;
+    }
+
+    serializeCurrentTopology() {
+      if (!window.app || !window.app.engine) return null;
+      try {
+        if (typeof ExportImportManager !== 'undefined' && ExportImportManager.exportToJSON) {
+          return ExportImportManager.exportToJSON(window.app.engine);
+        }
+        return JSON.stringify({
+          version: '2026.1',
+          nodes: Array.from(window.app.engine.nodes.values()),
+          links: window.app.engine.links
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    applyRemoteTopologySilently(topologyData) {
+      if (!topologyData || !window.app || !window.app.engine) return;
+      this._suppressOutboundSync = true;
+      try {
+        const jsonStr = typeof topologyData === 'string' ? topologyData : JSON.stringify(topologyData);
+        if (typeof ExportImportManager !== 'undefined' && ExportImportManager.importFromJSON) {
+          ExportImportManager.importFromJSON(window.app.engine, jsonStr);
+        }
+        window.app.updateOutlinerUI?.();
+        window.app.updateSceneStats?.();
+        window.app.updateDiagnosticsUI?.();
+        window.app.canvasRenderer?.render();
+        if (window.app.physicalRenderer) window.app.physicalRenderer.render();
+      } catch (e) {
+        console.warn('[CollabEngine] Error applying remote topology:', e);
+      } finally {
+        setTimeout(() => { this._suppressOutboundSync = false; }, 60);
+      }
+    }
+
+    sendHello() {
+      const u = window.authManager?.getCurrentUser();
+      const stationId = window.authManager?.getStationId() || 'ST-LOCAL';
+      const isMaster = Boolean(u?.isLanMode && (u?.isMasterStation || window.authManager?.isThisStationPermanentMaster()));
+
+      this.sendRaw({
+        type: 'HELLO',
+        stationId,
+        username: u ? u.username : '',
+        fullName: u ? u.fullName : '',
+        role: u ? u.role : '',
+        isLanMode: Boolean(u && u.isLanMode),
+        isGuest: Boolean(!u || u.isGuest),
+        isMasterStation: isMaster,
+        activeCollabRoom: this.activeCollabRoom,
+        activeGroupId: this.activeGroupId,
+        supervisingTarget: window.classroomManager?.observedTargetKey || null,
+        topology: (u && !u.isGuest) ? this.serializeCurrentTopology() : null
+      });
+    }
+
+    /* ------------------------------------------------------------------------
+       2. OUTBOUND REAL-TIME TOPOLOGY STREAMING
+       ------------------------------------------------------------------------ */
+    pushLocalTopologyChange(immediate = false) {
+      if (this._suppressOutboundSync) return;
+      // Never push changes if user is in Read-Only supervision or locked by teacher broadcast
+      if (window.app?.canvasRenderer?.isReadOnly || window.app?.canvasRenderer?.isLockedByBroadcast) return;
+
+      const u = window.authManager?.getCurrentUser();
+      if (!u || u.isGuest) return;
+
+      const transmit = () => {
+        const topo = this.serializeCurrentTopology();
+        if (!topo) return;
+
+        // 1. Teacher broadcasting mandatory live class
+        if (this.isBroadcastingClass) {
+          this.sendRaw({
+            type: 'TEACHER_BROADCAST_UPDATE',
+            topology: topo
+          });
+        }
+
+        // 2. Active Online Collaborative Room
+        if (this.activeCollabRoom) {
+          this.sendRaw({
+            type: 'ROOM_TOPOLOGY_UPDATE',
+            roomId: this.activeCollabRoom,
+            topology: topo
+          });
+        }
+
+        // 3. Active Student Work Group (LAN or Online Classroom)
+        if (this.activeGroupId) {
+          this.sendRaw({
+            type: 'GROUP_TOPOLOGY_UPDATE',
+            groupId: this.activeGroupId,
+            topology: topo
+          });
+        }
+
+        // 4. Individual Student live station stream (so Teacher can supervise blank projects in real time!)
+        if (!u.isMasterStation && u.role !== 'docente') {
+          this.sendRaw({
+            type: 'STATION_TOPOLOGY_UPDATE',
+            topology: topo
+          });
+        }
+      };
+
+      if (immediate) {
+        if (this._syncDebounceTimer) clearTimeout(this._syncDebounceTimer);
+        transmit();
+      } else {
+        if (this._syncDebounceTimer) clearTimeout(this._syncDebounceTimer);
+        this._syncDebounceTimer = setTimeout(transmit, 90);
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       3. INBOUND REAL-TIME MESSAGE ROUTER
+       ------------------------------------------------------------------------ */
+    _handleIncomingMessage(msg) {
+      if (!msg || !msg.type) return;
+
+      switch (msg.type) {
+        case 'WELCOME_STATE': {
+          this.lanMaster = msg.lanMaster || this.lanMaster;
+          this.lanStations = msg.lanStations || [];
+          this.lanGroups = msg.lanGroups || [];
+          this.lanGrades = msg.lanGrades || {};
+          this.onlineUsers = msg.onlineUsers || [];
+          window.classroomManager?.onRealtimeLanUpdate?.(this);
+          break;
+        }
+
+        case 'LAN_MASTER_CLAIMED': {
+          this.lanMaster = msg.lanMaster || { claimed: true };
+          try { localStorage.setItem('jaspe_lan_master_claimed', 'true'); } catch (e) { }
+          window.dispatchEvent(new CustomEvent('jaspe-lan-master-claimed-remote', { detail: this.lanMaster }));
+          break;
+        }
+
+        case 'LAN_STATIONS_UPDATED': {
+          this.lanStations = msg.stations || [];
+          this.lanGroups = msg.lanGroups || [];
+          this.lanGrades = msg.lanGrades || {};
+          if (msg.lanMaster) this.lanMaster = msg.lanMaster;
+          window.classroomManager?.onRealtimeLanUpdate?.(this);
+          break;
+        }
+
+        case 'PRESENCE_UPDATED': {
+          this.onlineUsers = msg.onlineUsers || [];
+          const modal = document.getElementById('modal-collaboration-suite');
+          if (modal && modal.style.display === 'flex') {
+            this.refreshModalContactsOnly();
+          }
+          break;
+        }
+
+        case 'SUPERVISE_INITIAL_TOPOLOGY':
+        case 'STUDENT_TOPOLOGY_LIVE': {
+          window.classroomManager?.onSupervisedTopologyReceived?.(msg.topology);
+          break;
+        }
+
+        case 'GROUP_TOPOLOGY_LIVE': {
+          if (window.classroomManager?.isObservingStudent && window.classroomManager?.observedTargetKey === msg.groupId) {
+            window.classroomManager.onSupervisedTopologyReceived(msg.topology);
+          } else if (this.activeGroupId === msg.groupId) {
+            this.applyRemoteTopologySilently(msg.topology);
+          }
+          break;
+        }
+
+        case 'WORK_GROUP_ASSIGNED': {
+          if (msg.group) {
+            this.enterWorkGroupSpace(msg.group, false);
+            this.showToast(`👥 El docente te asignó al grupo «${msg.group.name}». Espacio sincronizado activado.`, 'success');
+          }
+          break;
+        }
+
+        case 'WORK_GROUP_DISSOLVED': {
+          if (this.activeGroupId === msg.groupId) {
+            this.leaveWorkGroupSpace();
+            this.showToast('El grupo de trabajo fue disuelto por el docente.', 'info');
+          }
+          break;
+        }
+
+        case 'STUDENT_REMOVED_FROM_CLASS': {
+          if (this.activeGroupId) this.leaveWorkGroupSpace();
+          this.showToast('Has sido retirado del aula por el docente.', 'warning');
+          break;
+        }
+
+        case 'GRADE_UPDATED': {
+          if (msg.grade !== null && msg.grade !== undefined) {
+            this.showToast(`📝 Nueva calificación recibida: ${msg.grade}/20`, 'success');
+          }
+          break;
+        }
+
+        case 'CLASSROOMS_UPDATED': {
+          window.classroomManager?.refreshOpenModals?.();
+          break;
+        }
+
+        // MANDATORY TEACHER LIVE CLASS BROADCAST
+        case 'TEACHER_BROADCAST_ACTIVE': {
+          this._applyMandatoryTeacherBroadcast(msg);
+          break;
+        }
+
+        case 'TEACHER_BROADCAST_STOPPED': {
+          this._releaseMandatoryTeacherBroadcast();
+          break;
+        }
+
+        // ONLINE P2P COLLABORATIVE ROOMS
+        case 'COLLAB_ROOM_JOINED': {
+          this.activeCollabRoom = msg.room.id;
+          this.activeRoomMeta = msg.room;
+          this.activeRoomPeers = msg.peers || [];
+          const u = window.authManager?.getCurrentUser();
+          const isOwner = u && msg.room.owner === u.username;
+          this.enforcedRoomPermissions = isOwner ? null : (msg.room.permissions || this.defaultPermissions);
+
+          if (msg.room.topology) {
+            this.applyRemoteTopologySilently(msg.room.topology);
+            setTimeout(() => window.app?.canvasRenderer?.zoomFit?.(), 80);
+          }
+          this._renderActiveRoomBanner();
+          break;
+        }
+
+        case 'COLLAB_ROOM_PEERS_UPDATED': {
+          if (this.activeCollabRoom === msg.roomId) {
+            this.activeRoomMeta = msg.room || this.activeRoomMeta;
+            this.activeRoomPeers = msg.peers || [];
+            this._renderActiveRoomBanner();
+          }
+          break;
+        }
+
+        case 'ROOM_TOPOLOGY_LIVE': {
+          if (this.activeCollabRoom === msg.roomId) {
+            const u = window.authManager?.getCurrentUser();
+            if (msg.permissions && (!u || this.activeRoomMeta?.owner !== u.username)) {
+              this.enforcedRoomPermissions = msg.permissions;
+            }
+            this.applyRemoteTopologySilently(msg.topology);
+          }
+          break;
+        }
+
+        case 'ROOM_PERMISSIONS_CHANGED': {
+          if (this.activeCollabRoom === msg.roomId) {
+            const u = window.authManager?.getCurrentUser();
+            if (!u || this.activeRoomMeta?.owner !== u.username) {
+              this.enforcedRoomPermissions = msg.permissions;
+              this.showToast('El anfitrión actualizó los permisos de edición de la sala.', 'info');
+            }
+          }
+          break;
+        }
+
+        case 'COLLAB_INVITE_RECEIVED': {
+          this._showIncomingInviteBanner(msg);
+          break;
+        }
+
+        case 'FRIEND_ADDED': {
+          this.showToast(`🤝 @${msg.fromUser} (${msg.fromName}) te agregó a sus contactos de colaboración.`, 'info');
+          break;
+        }
+      }
+    }
+
+    /* ------------------------------------------------------------------------
+       4. MANDATORY TEACHER LIVE CLASS BROADCAST (Teacher Push -> Student Lock)
+       ------------------------------------------------------------------------ */
+    toggleTeacherBroadcast() {
+      if (this.isBroadcastingClass) {
+        this.stopTeacherBroadcast();
+      } else {
+        this.startTeacherBroadcast();
+      }
+    }
+
+    startTeacherBroadcast() {
+      const u = window.authManager?.getCurrentUser();
+      const isMaster = Boolean(u?.isLanMode && (u?.isMasterStation || window.authManager?.isThisStationPermanentMaster()));
+      if (!u || (u.role !== 'docente' && !isMaster)) return;
+
+      if (window.classroomManager?.isObservingStudent) {
+        window.classroomManager.exitSupervisionCleanly();
+      }
+
+      this.isBroadcastingClass = true;
+      this.updateTeacherBroadcastButtonState();
+
+      // Switch teacher to canvas if they triggered broadcast from modal
+      if (window.homeHub && document.body.classList.contains('in-hub')) {
+        window.homeHub.hide();
+      }
+
+      const topo = this.serializeCurrentTopology();
+      this.sendRaw({
+        type: 'TEACHER_BROADCAST_START',
+        topology: topo
+      });
+
+      this.showToast('📡 Transmitiendo tu lienzo en vivo de forma obligatoria a las pantallas de los estudiantes.', 'success');
+    }
+
+    stopTeacherBroadcast() {
+      if (!this.isBroadcastingClass) return;
+      this.isBroadcastingClass = false;
+      this.updateTeacherBroadcastButtonState();
+      this.sendRaw({ type: 'TEACHER_BROADCAST_STOP' });
+      this.showToast('Transmisión de clase en vivo finalizada. Los estudiantes recuperaron sus lienzos.', 'info');
+    }
+
+    updateTeacherBroadcastButtonState() {
+      const btn = document.getElementById('btn-broadcast-teacher-screen');
+      if (!btn) return;
+      if (this.isBroadcastingClass) {
+        btn.style.background = 'rgba(239, 68, 68, 0.22)';
+        btn.style.borderColor = '#ef4444';
+        btn.style.color = '#fca5a5';
+        btn.innerHTML = `<span style="font-weight:700">🔴 Detener Transmisión en Vivo</span>`;
+      } else {
+        btn.style.background = 'rgba(56, 189, 248, 0.12)';
+        btn.style.borderColor = '#38bdf8';
+        btn.style.color = '#38bdf8';
+        btn.innerHTML = `
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+          <span style="margin-left:4px;font-weight:700">📡 Compartir a Estudiantes</span>
+        `;
+      }
+    }
+
+    _applyMandatoryTeacherBroadcast(msg) {
+      const u = window.authManager?.getCurrentUser();
+      if (!u || u.isGuest) return;
+      const isTeacher = u.role === 'docente' || u.isMasterStation || window.authManager?.isThisStationPermanentMaster();
+      if (isTeacher) return;
+
+      // Backup student's own topology the first moment broadcast begins
+      if (this._studentSavedTopologyBeforeBroadcast === null) {
+        this._studentSavedTopologyBeforeBroadcast = this.serializeCurrentTopology();
+      }
+
+      // Force student view onto Simulation Canvas immediately
+      if (window.homeHub && document.body.classList.contains('in-hub')) {
+        window.homeHub.hide();
+      }
+
+      // Close any open Hub/Classroom modals so student sees teacher's live explanation
+      ['modal-classroom-student', 'modal-join-class-dialog', 'modal-practice-templates-catalog'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+
+      if (window.app && window.app.canvasRenderer) {
+        window.app.canvasRenderer.isReadOnly = true;
+        window.app.canvasRenderer.isLockedByBroadcast = true;
+        window.app.canvasRenderer.cancelCableMode?.();
+      }
+
+      if (msg.topology) {
+        this.applyRemoteTopologySilently(msg.topology);
+      }
+
+      let banner = document.getElementById('student-teacher-broadcast-banner');
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'student-teacher-broadcast-banner';
+        banner.style.cssText = 'position:fixed;top:38px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;color:#f8fafc;padding:7px 20px;border-radius:24px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;z-index:99999;box-shadow:0 8px 28px rgba(0,0,0,0.75);pointer-events:auto';
+        document.body.appendChild(banner);
+      }
+      banner.innerHTML = `
+        <span style="width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444;display:inline-block"></span>
+        <span style="color:#38bdf8">CLASE EXPLICATIVA EN VIVO:</span>
+        <span>Viendo pantalla de <strong>${this._esc(msg.teacherName || 'Docente')}</strong> en tiempo real (Solo Observación)</span>
+      `;
+    }
+
+    _releaseMandatoryTeacherBroadcast() {
+      document.getElementById('student-teacher-broadcast-banner')?.remove();
+      if (window.app && window.app.canvasRenderer) {
+        window.app.canvasRenderer.isReadOnly = false;
+        window.app.canvasRenderer.isLockedByBroadcast = false;
+      }
+      if (this._studentSavedTopologyBeforeBroadcast !== null) {
+        this.applyRemoteTopologySilently(this._studentSavedTopologyBeforeBroadcast);
+        this._studentSavedTopologyBeforeBroadcast = null;
+      }
+      this.showToast('La transmisión explicativa del docente finalizó. Tu proyecto ha sido restaurado.', 'info');
+    }
+
+    /* ------------------------------------------------------------------------
+       5. STUDENT WORK GROUP SPACE & ONLINE COLLABORATION ROOMS
+       ------------------------------------------------------------------------ */
+    enterWorkGroupSpace(group, switchToCanvas = true) {
+      if (!group || !group.id) return;
+      this.leaveOnlineRoom(true);
+      this.activeGroupId = group.id;
+      this.activeGroupName = group.name || 'Grupo de Trabajo';
+      this.sendHello();
+
+      if (group.topology) {
+        this.applyRemoteTopologySilently(group.topology);
+      }
+      if (switchToCanvas && window.homeHub) {
+        window.homeHub.hide();
+      }
+      this._renderActiveRoomBanner();
+    }
+
+    leaveWorkGroupSpace() {
+      this.activeGroupId = null;
+      this.activeGroupName = null;
+      this._renderActiveRoomBanner();
+      this.sendHello();
+    }
+
+    joinOnlineRoom(roomId, roomName = null) {
+      const cleanId = (roomId || '').trim().toUpperCase();
+      if (!cleanId) return;
+      this.leaveWorkGroupSpace();
+      this.currentRoomId = cleanId;
+      this.activeCollabRoom = cleanId;
+
+      if (window.homeHub && document.body.classList.contains('in-hub')) {
+        window.homeHub.hide();
+      }
+
+      this.sendRaw({
+        type: 'JOIN_COLLAB_ROOM',
+        roomId: cleanId,
+        roomName: roomName || `Proyecto Compartido ${cleanId}`,
+        topology: this.serializeCurrentTopology()
+      });
+    }
+
+    leaveOnlineRoom(silent = false) {
+      if (!this.activeCollabRoom) return;
+      this.sendRaw({ type: 'LEAVE_COLLAB_ROOM', roomId: this.activeCollabRoom });
+      this.activeCollabRoom = null;
+      this.activeRoomMeta = null;
+      this.activeRoomPeers = [];
+      this.enforcedRoomPermissions = null;
+      this._renderActiveRoomBanner();
+      if (!silent) {
+        this.showToast('Has salido de la sala colaborativa online.', 'info');
+      }
+    }
+
+    resetSessionRooms() {
+      this.leaveOnlineRoom(true);
+      this.leaveWorkGroupSpace();
+      this._studentSavedTopologyBeforeBroadcast = null;
+      this.isBroadcastingClass = false;
+    }
+
+    canUserPerform(permKey) {
+      if (window.app?.canvasRenderer?.isReadOnly || window.app?.canvasRenderer?.isLockedByBroadcast) {
+        return false;
+      }
+      if (this.activeCollabRoom && this.enforcedRoomPermissions) {
+        return this.enforcedRoomPermissions[permKey] !== false;
+      }
+      return true;
+    }
+
+    _renderActiveRoomBanner() {
+      let banner = document.getElementById('collab-live-room-banner');
+      if (!this.activeCollabRoom && !this.activeGroupId) {
+        banner?.remove();
+        return;
+      }
+
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'collab-live-room-banner';
+        banner.style.cssText = 'position:fixed;bottom:14px;right:18px;background:rgba(20,20,28,0.95);border:1px solid #a855f7;color:#f3e8ff;padding:7px 14px;border-radius:20px;font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:10px;z-index:9998;box-shadow:0 6px 20px rgba(0,0,0,0.6)';
+        document.body.appendChild(banner);
+      }
+
+      if (this.activeGroupId) {
+        banner.style.borderColor = '#38bdf8';
+        banner.innerHTML = `
+          <span style="color:#4ade80">●</span>
+          <span>Trabajo en Equipo Activo: <strong style="color:#38bdf8">${this._esc(this.activeGroupName)}</strong></span>
+          <button id="btn-exit-live-room-banner" style="background:#334155;color:#f8fafc;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Trabajar Individual</button>
+        `;
+        banner.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveWorkGroupSpace();
+      } else {
+        banner.style.borderColor = '#a855f7';
+        const peerCount = Math.max(1, this.activeRoomPeers.length);
+        banner.innerHTML = `
+          <span style="color:#4ade80">●</span>
+          <span>Sala Online: <strong style="color:#c084fc">${this._esc(this.activeCollabRoom)}</strong> (${peerCount} conectado${peerCount === 1 ? '' : 's'})</span>
+          <button id="btn-exit-live-room-banner" style="background:#581c87;color:#f3e8ff;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Salir de Sala</button>
+        `;
+        banner.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveOnlineRoom();
+      }
+    }
+
+    _showIncomingInviteBanner(msg) {
+      let box = document.getElementById('collab-incoming-invite-popup');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'collab-incoming-invite-popup';
+        box.style.cssText = 'position:fixed;top:52px;right:20px;background:#1e1b2e;border:1.5px solid #a855f7;color:#ffffff;padding:14px 18px;border-radius:8px;z-index:10000005;box-shadow:0 12px 30px rgba(0,0,0,0.75);max-width:340px';
+        document.body.appendChild(box);
+      }
+      box.innerHTML = `
+        <div style="font-size:12.5px;font-weight:700;color:#c084fc;margin-bottom:4px">🤝 Invitación a Proyecto Colaborativo</div>
+        <div style="font-size:12px;color:#e2e8f0;line-height:1.4;margin-bottom:10px">
+          <strong>${this._esc(msg.fromName)}</strong> (@${this._esc(msg.fromUser)}) te invitó a trabajar en vivo en <strong>${this._esc(msg.roomName)}</strong> (<code>${this._esc(msg.roomId)}</code>).
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button id="btn-decline-collab-inv" class="hub-section-action-btn" style="font-size:11px">Ignorar</button>
+          <button id="btn-accept-collab-inv" class="hub-btn-open-proj" style="background:#7e22ce;border-color:#a855f7;font-size:11px">Unirse en Vivo</button>
+        </div>
+      `;
+      box.querySelector('#btn-decline-collab-inv').onclick = () => box.remove();
+      box.querySelector('#btn-accept-collab-inv').onclick = () => {
+        box.remove();
+        const modal = document.getElementById('modal-collaboration-suite');
+        if (modal) modal.style.display = 'none';
+        this.joinOnlineRoom(msg.roomId, msg.roomName);
+      };
+    }
+
+    /* ------------------------------------------------------------------------
+       6. ONLINE COLLABORATION & FRIENDS MODAL (STRICTLY ONLINE ACCOUNTS ONLY)
+       ------------------------------------------------------------------------ */
+    async showModal() {
+      const user = window.authManager?.getCurrentUser();
+      if (!user || user.isGuest) {
+        this.showToast('La colaboración en línea no está disponible en Modo Invitado.', 'warning');
+        return;
+      }
+      if (user.isLanMode) {
+        // LAN mode uses Classroom / LAN Stations directly (no online @username rooms)
+        window.classroomManager?.showStudentClassroomModal?.();
+        return;
+      }
+      if (user.role === 'docente') {
+        window.classroomManager?.showTeacherModal?.();
+        return;
+      }
+
+      let modal = document.getElementById('modal-collaboration-suite');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-collaboration-suite';
+        modal.className = 'modal-dialog-backdrop';
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+
+      let friends = [];
+      let rooms = [];
+      try {
+        const resp = await fetch(`${this.getApiBase()}/api/collab/overview?username=${encodeURIComponent(user.username)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          friends = data.friends || [];
+          rooms = data.rooms || [];
+        }
+      } catch (e) { }
+
+      this._renderOnlineCollabModalContent(modal, user, friends, rooms);
+    }
+
+    async refreshModalContactsOnly() {
+      const modal = document.getElementById('modal-collaboration-suite');
+      if (!modal || modal.style.display !== 'flex') return;
+      const user = window.authManager?.getCurrentUser();
+      if (!user || user.isLanMode || user.isGuest) return;
+      try {
+        const resp = await fetch(`${this.getApiBase()}/api/collab/overview?username=${encodeURIComponent(user.username)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          this._renderOnlineCollabModalContent(modal, user, data.friends || [], data.rooms || []);
+        }
+      } catch (e) { }
+    }
+
+    _renderOnlineCollabModalContent(modal, user, friends, rooms) {
+      const activeRoom = this.activeCollabRoom || this.currentRoomId;
+
+      const friendsHtml = friends.length > 0 ? friends.map(f => `
+        <div class="hub-project-item" style="padding:10px 14px;background:#181818;border:1px solid #333333;margin-bottom:6px">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:#ffffff">
+              <span style="color:${f.online ? '#4ade80' : '#64748b'}">●</span> ${this._esc(f.fullName)}
+              <span style="color:#888888;font-weight:400;font-size:11px">(@${this._esc(f.username)})</span>
+            </div>
+            <div style="font-size:10.5px;color:${f.online ? '#4ade80' : '#94a3b8'}">
+              ${f.online ? 'En línea ahora — Disponible para colaborar' : 'Desconectado — Recibirá acceso al proyecto compartido'}
+            </div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="hub-btn-open-proj" data-action="invite-friend" data-username="${this._esc(f.username)}" style="background:#265787;font-size:11px;padding:5px 10px">
+              Trabajar Juntos en Sala
+            </button>
+            <button class="hub-section-action-btn" data-action="remove-friend" data-username="${this._esc(f.username)}" style="border-color:#ef4444;color:#f87171;font-size:11px;padding:4px 8px" title="Eliminar de mis amigos">
+              ✕
+            </button>
+          </div>
+        </div>
+      `).join('') : `
+        <div style="text-align:center;padding:20px 16px;background:#141414;border:1px dashed #333333;border-radius:6px;color:#888888;font-size:12px">
+          No tienes amigos agregados todavía. Agrega a tus compañeros usando su <strong>@username</strong> real registrado arriba.
+        </div>
+      `;
+
+      const sharedRoomsHtml = rooms.length > 0 ? rooms.map(r => `
+        <div class="hub-project-item" style="padding:10px 14px;background:#181818;border:1px solid ${this.activeCollabRoom === r.id ? '#a855f7' : '#333333'};margin-bottom:6px">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:#ffffff">
+              ${this._esc(r.name)} <span style="font-family:monospace;font-size:11px;color:#c084fc">(${this._esc(r.id)})</span>
+            </div>
+            <div style="font-size:10.5px;color:#9ca3af;margin-top:2px">
+              Integrantes: ${(r.members || []).map(m => '@' + this._esc(m)).join(', ')} • ${r.nodesCount || 0} equipos
+            </div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="hub-btn-open-proj" data-action="open-shared-room" data-room-id="${this._esc(r.id)}" data-room-name="${this._esc(r.name)}" style="background:#6b21a8;border-color:#a855f7;font-size:11px;padding:5px 10px">
+              ${this.activeCollabRoom === r.id ? '● En Sala' : 'Entrar al Proyecto'}
+            </button>
+            <button class="hub-section-action-btn" data-action="delete-shared-room" data-room-id="${this._esc(r.id)}" style="border-color:#ef4444;color:#f87171;font-size:11px;padding:4px 8px" title="Salir o eliminar sala">
+              🗑
+            </button>
+          </div>
+        </div>
+      `).join('') : `
+        <div style="text-align:center;padding:16px;background:#141414;border:1px dashed #333333;border-radius:6px;color:#888888;font-size:11.5px">
+          Aún no participas en proyectos colaborativos compartidos.
+        </div>
+      `;
+
+      modal.innerHTML = `
+        <div class="suite-modal-window" style="max-width:680px">
+          <div class="suite-modal-header">
+            <h3 class="suite-modal-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              Colaboración y Amigos — Trabajo Remoto Online
+            </h3>
+            <button class="suite-modal-close" id="btn-close-collab-modal">×</button>
+          </div>
+
+          <div class="suite-modal-body" style="max-height:76vh;overflow-y:auto;padding:18px 20px;gap:16px">
+            <!-- 1. Active Room / Join by Code -->
+            <div style="background:#181818;border:1px solid #333333;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <div>
+                  <span style="font-size:10.5px;color:#9ca3af;text-transform:uppercase;font-weight:700">Tu Código de Sala Colaborativa Online</span>
+                  <div style="font-size:18px;font-weight:800;color:#ffffff;letter-spacing:1px;font-family:'JetBrains Mono',monospace;margin-top:2px" id="collab-room-id-display">
+                    ${this._esc(activeRoom)}
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px">
+                  <button class="hub-section-action-btn" id="btn-copy-room-link" style="font-size:11px;padding:6px 12px">Copiar Enlace</button>
+                  <button class="hub-btn-open-proj" id="btn-activate-my-room" style="background:#6b21a8;border-color:#a855f7;font-size:11px;padding:6px 12px">
+                    ${this.activeCollabRoom === activeRoom ? '● Sala Sincronizada' : 'Iniciar Sala en Vivo'}
+                  </button>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;border-top:1px solid #2a2a2a;padding-top:10px">
+                <input type="text" class="auth-input" id="input-join-remote-room-code" placeholder="¿Tienes el código de sala de un amigo? Ej: SALA-4821" style="font-family:monospace;font-size:12px">
+                <button class="hub-btn-open-proj" id="btn-join-remote-room" style="white-space:nowrap;font-size:11.5px;padding:0 14px">Unirse a Sala</button>
+              </div>
+            </div>
+
+            <!-- 2. Add Real Friend by @username -->
+            <div class="auth-form-group">
+              <label class="auth-label">Agregar Amigo Registrado por Usuario (@username)</label>
+              <div style="display:flex;gap:8px">
+                <input type="text" class="auth-input" id="input-collab-add-friend" placeholder="Ej. @companero_redes (debe ser una cuenta real registrada)">
+                <button class="hub-section-action-btn" id="btn-collab-add-friend" style="border-color:var(--blender-orange);color:#ffaa55;font-weight:700;white-space:nowrap;padding:0 14px">
+                  + Agregar Amigo
+                </button>
+              </div>
+              <div id="collab-friend-feedback" style="display:none;font-size:11.5px;margin-top:4px"></div>
+            </div>
+
+            <!-- 3. Added Friends List -->
+            <div class="auth-form-group">
+              <label class="auth-label">Mis Amigos Agregados (${friends.length})</label>
+              <div id="online-contacts-list-container">${friendsHtml}</div>
+            </div>
+
+            <!-- 4. Shared Collaborative Projects -->
+            <div class="auth-form-group">
+              <label class="auth-label">Proyectos Colaborativos Compartidos (${rooms.length})</label>
+              <div id="shared-projects-list-container">${sharedRoomsHtml}</div>
+            </div>
+
+            <!-- 5. Room Permissions -->
+            <div class="auth-form-group">
+              <label class="auth-label">Permisos para Invitados en Mi Sala</label>
+              <div class="permissions-list">
+                <label class="permission-item">
+                  <input type="checkbox" id="perm-move" ${this.defaultPermissions.canMoveNodes ? 'checked' : ''}>
+                  <div class="permission-label-group">
+                    <span class="permission-label-title">Mover y Reorganizar Equipos</span>
+                    <span class="permission-label-desc">Permite desplazar routers, switches y PCs en el lienzo compartido.</span>
+                  </div>
+                </label>
+                <label class="permission-item">
+                  <input type="checkbox" id="perm-add" ${this.defaultPermissions.canAddNodes ? 'checked' : ''}>
+                  <div class="permission-label-group">
+                    <span class="permission-label-title">Agregar Nuevos Dispositivos</span>
+                    <span class="permission-label-desc">Permite colocar equipamiento desde el catálogo inferior.</span>
+                  </div>
+                </label>
+                <label class="permission-item">
+                  <input type="checkbox" id="perm-cables" ${this.defaultPermissions.canConnectCables ? 'checked' : ''}>
+                  <div class="permission-label-group">
+                    <span class="permission-label-title">Conectar y Retirar Cables</span>
+                    <span class="permission-label-desc">Permite cablear interfaces físicas entre dispositivos.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="suite-modal-footer">
+            <button class="hub-section-action-btn" id="btn-close-collab-footer">Cerrar</button>
+          </div>
+        </div>
+      `;
+
+      const close = () => { modal.style.display = 'none'; };
+      modal.querySelector('#btn-close-collab-modal').onclick = close;
+      modal.querySelector('#btn-close-collab-footer').onclick = close;
+
+      modal.querySelector('#btn-copy-room-link').onclick = () => {
+        const link = this.getApiBase() + '/?room=' + activeRoom;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(() => {
+            this.showToast(`Enlace de sala ${activeRoom} copiado al portapapeles.`, 'success');
+          });
+        } else {
+          prompt('Comparte este código o enlace con tu compañero:', link);
+        }
+      };
+
+      modal.querySelector('#btn-activate-my-room').onclick = () => {
+        close();
+        this.joinOnlineRoom(activeRoom, `Proyecto de @${user.username}`);
+        this.showToast(`Sala colaborativa ${activeRoom} activa en vivo.`, 'success');
+      };
+
+      modal.querySelector('#btn-join-remote-room').onclick = () => {
+        const code = modal.querySelector('#input-join-remote-room-code').value.trim().toUpperCase();
+        if (!code) {
+          this.showToast('Ingresa un código de sala válido.', 'warning');
+          return;
+        }
+        close();
+        this.joinOnlineRoom(code);
+        this.showToast(`Conectado en tiempo real a la sala ${code}.`, 'success');
+      };
+
+      // Add real friend
+      modal.querySelector('#btn-collab-add-friend').onclick = async () => {
+        const inp = modal.querySelector('#input-collab-add-friend');
+        const fb = modal.querySelector('#collab-friend-feedback');
+        const target = (inp.value || '').trim().replace(/^@/, '');
+        if (!target) return;
+
+        try {
+          const resp = await fetch(`${this.getApiBase()}/api/friends/add`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user.username, friendUsername: target })
+          });
+          const data = await resp.json();
+          if (resp.ok && data.success) {
+            inp.value = '';
+            this.showToast(`Amigo @${data.friend.username} agregado correctamente.`, 'success');
+            this.showModal();
+          } else {
+            fb.style.display = 'block';
+            fb.style.color = '#f87171';
+            fb.textContent = data.message || 'No se encontró ese usuario.';
+          }
+        } catch (e) {
+          fb.style.display = 'block';
+          fb.style.color = '#f87171';
+          fb.textContent = 'Error de red al verificar usuario.';
+        }
+      };
+
+      // Invite friend & start live room together
+      modal.querySelectorAll('[data-action="invite-friend"]').forEach(btn => {
+        btn.onclick = async () => {
+          const targetUser = btn.dataset.username;
+          const roomName = `Proyecto de @${user.username} y @${targetUser}`;
+          try {
+            await fetch(`${this.getApiBase()}/api/collab/invite`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                username: user.username,
+                targetUsername: targetUser,
+                roomId: activeRoom,
+                roomName,
+                permissions: this.defaultPermissions,
+                topology: this.serializeCurrentTopology()
+              })
+            });
+            close();
+            this.joinOnlineRoom(activeRoom, roomName);
+            this.showToast(`Invitación enviada a @${targetUser}. Sala ${activeRoom} abierta en vivo.`, 'success');
+          } catch (e) { }
+        };
+      });
+
+      // Remove friend
+      modal.querySelectorAll('[data-action="remove-friend"]').forEach(btn => {
+        btn.onclick = async () => {
+          const targetUser = btn.dataset.username;
+          await fetch(`${this.getApiBase()}/api/friends/remove`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user.username, friendUsername: targetUser })
+          });
+          this.showModal();
+        };
+      });
+
+      // Open shared project room
+      modal.querySelectorAll('[data-action="open-shared-room"]').forEach(btn => {
+        btn.onclick = () => {
+          const rId = btn.dataset.roomId;
+          const rName = btn.dataset.roomName;
+          close();
+          this.joinOnlineRoom(rId, rName);
+          this.showToast(`Proyecto colaborativo «${rName}» sincronizado en vivo.`, 'success');
+        };
+      });
+
+      // Delete / leave shared room
+      modal.querySelectorAll('[data-action="delete-shared-room"]').forEach(btn => {
+        btn.onclick = async () => {
+          const rId = btn.dataset.roomId;
+          if (this.activeCollabRoom === rId) this.leaveOnlineRoom(true);
+          await fetch(`${this.getApiBase()}/api/collab/delete-room`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: user.username, roomId: rId })
+          });
+          this.showModal();
+        };
+      });
+
+      // Permissions live update
+      const syncPerms = () => {
+        this.defaultPermissions = {
+          canMoveNodes: Boolean(modal.querySelector('#perm-move')?.checked),
+          canAddNodes: Boolean(modal.querySelector('#perm-add')?.checked),
+          canConnectCables: Boolean(modal.querySelector('#perm-cables')?.checked)
+        };
+        if (this.activeCollabRoom) {
+          this.sendRaw({
+            type: 'ROOM_PERMISSIONS_UPDATE',
+            roomId: this.activeCollabRoom,
+            permissions: this.defaultPermissions
+          });
+        }
+      };
+      ['#perm-move', '#perm-add', '#perm-cables'].forEach(sel => {
+        modal.querySelector(sel)?.addEventListener('change', syncPerms);
+      });
+    }
+
+    showToast(msg, type = 'info') {
+      if (window.app && window.app._showToast) {
+        window.app._showToast(msg, type);
+      }
+    }
+
+    _esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  }
+
+  window.CollaborationEngine = CollaborationEngine;
+  window.collaborationEngine = new CollaborationEngine();
+})(window);

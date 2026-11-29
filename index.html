@@ -1,0 +1,2429 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jaspe Packet Tracer GOD EDITION - Simulador & Diseñador de Redes Cisco</title>
+  <meta name="description" content="Simulador de redes Cisco Packet Tracer mejorado con interfaz hiperrealista, dock de dispositivos oficial, herramientas PDU, consolas IOS y escritorio virtual completo.">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/main.css?v=1794500000000">
+  <link rel="stylesheet" href="css/components.css?v=1794500000000">
+  <link rel="stylesheet" href="css/suite.css?v=1794500000000">
+  <link rel="stylesheet" href="css/responsive.css?v=1794500000000">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="theme-dark mode-realtime in-hub">
+  <!-- PANTALLA PRINCIPAL / HOME HUB GATEWAY -->
+  <div id="home-hub-view"></div>
+
+  <div id="app-container">
+    
+    <!-- 1. LATIA TOP MENU BAR & WORKSPACES -->
+    <div id="top-menu-bar">
+      <div class="menu-brand">
+        <div class="blender-brand-icon" title="Jaspe Packet Tracer - Latia 0.x Theme Edition">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2C8.5 2 5.5 4 4 7L10.5 10.8C10.9 9.8 11.9 9.2 13 9.2C14.7 9.2 16 10.5 16 12.2C16 13.9 14.7 15.2 13 15.2C11.9 15.2 10.9 14.6 10.5 13.6L4 17.4C5.5 20.4 8.5 22.4 12 22.4C17.7 22.4 22.4 17.7 22.4 12C22.4 6.3 17.7 2 12 2Z" fill="#EA7600"/>
+            <circle cx="13" cy="12.2" r="2.2" fill="#265787"/>
+          </svg>
+        </div>
+        <span class="menu-brand-title">Jaspe Packet Tracer <span class="badge-pt">LATIA 0.x</span></span>
+      </div>
+
+      <div class="menu-items">
+        <div class="menu-item-dropdown">
+          <span>Archivo</span>
+          <div class="menu-dropdown-content">
+            <a href="#" id="menu-new"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:6px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>Nuevo (Ctrl+N)</a>
+            <a href="#" id="menu-open"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:6px"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>Abrir... (Ctrl+O)</a>
+            <a href="#" id="menu-save"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:6px"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>Guardar (Ctrl+S)</a>
+            <hr>
+            <a href="#" id="menu-export-json"> Exportar a JSON</a>
+            <a href="#" id="menu-export-svg"> Exportar a Imagen SVG</a>
+            <a href="#" id="menu-export-ios"> Exportar Cisco IOS Config</a>
+          </div>
+        </div>
+        <div class="menu-item-dropdown">
+          <span>Editar</span>
+          <div class="menu-dropdown-content">
+            <a href="#" id="menu-undo">↩ Deshacer (Undo - Ctrl+Z)</a>
+            <a href="#" id="menu-redo">↪ Rehacer (Redo - Ctrl+Y)</a>
+            <hr>
+            <a href="#" id="menu-select-all"> Seleccionar Todo (Ctrl+A)</a>
+            <a href="#" id="menu-copy">Copiar Selección (Ctrl+C)</a>
+            <a href="#" id="menu-paste"> Pegar Selección (Ctrl+V)</a>
+            <a href="#" id="menu-duplicate"> Duplicar (Ctrl+D)</a>
+            <a href="#" id="menu-delete"> Eliminar Selección (Del)</a>
+            <hr>
+            <a href="#" id="menu-clear"> Limpiar Escena</a>
+          </div>
+        </div>
+        <div class="menu-item-dropdown">
+          <span>Opciones</span>
+          <div class="menu-dropdown-content">
+            <a href="#" id="menu-subnet-calc">Calculadora de Subredes Visual</a>
+            <a href="#" id="menu-guided-labs">Prácticas Guiadas para Estudiantes</a>
+            <a href="#" id="menu-sound-toggle">Efectos de Sonido WebAudio (Activo)</a>
+            <hr>
+            <a href="#" id="menu-pref">Preferencias</a>
+            <a href="#" id="menu-suite-hub">Hub Principal de Inicio</a>
+            <a href="#" id="menu-collab-opt">Colaboración en Tiempo Real y Amigos</a>
+            <a href="#" id="menu-audit-opt">Historial de Auditoría & Cambios</a>
+            <a href="#" id="menu-ai-assistant">Asistente IA</a>
+            <a href="#" id="menu-mcp-server">Servidor MCP</a>
+            <a href="#" id="menu-wireshark-opt">Analizador Wireshark</a>
+            <a href="#" id="menu-flow-graph">Diagrama de Secuencia Wireshark</a>
+            <a href="#" id="menu-nmap-scanner">Escáner de Red & Puertos Nmap</a>
+            <a href="#" id="menu-diagnostics-opt">Diagnóstico en Tiempo Real</a>
+          </div>
+        </div>
+        <div class="menu-item-dropdown">
+          <span>Ver</span>
+          <div class="menu-dropdown-content">
+            <a href="#" id="menu-zoom-in">+ Acercar (Zoom In)</a>
+            <a href="#" id="menu-zoom-out">- Alejar (Zoom Out)</a>
+            <a href="#" id="menu-zoom-fit">Ajustar a Pantalla</a>
+            <a href="#" id="menu-toggle-grid">Alternar Cuadrícula 3D</a>
+            <hr>
+            <a href="#" id="menu-toggle-sidebar">Mostrar/Ocultar Panel Lateral (N)</a>
+          </div>
+        </div>
+        <div class="menu-item-dropdown">
+          <span>Plantillas</span>
+          <div class="menu-dropdown-content">
+            <a href="#" data-template="hardware-showcase"> Galería de Hardware Real (Cisco, IoT & Servidores)</a>
+            <a href="#" data-template="beginner-star"> Estrella Básica (PC + Switch + Servidor)</a>
+            <a href="#" data-template="enterprise-ospf"> Red OSPF Empresarial (2 Routers + L3 Switch)</a>
+            <a href="#" data-template="vlan-department"> Segmentación VLAN 10 / VLAN 20</a>
+            <a href="#" data-template="stp-loop"> Prueba de Bucle Spanning Tree (STP)</a>
+          </div>
+        </div>
+        <div class="menu-item-dropdown">
+          <span>Ayuda</span>
+          <div class="menu-dropdown-content">
+            <a href="#" id="menu-help-labs">Prácticas y Retos Guiados</a>
+            <a href="#" id="menu-help-subnet">Asistente de Direccionamiento IP</a>
+            <hr>
+            <a href="#" id="menu-help-guide"> Guía Didáctica Principiante</a>
+            <a href="#" id="menu-help-onboarding">✦ Tour Didáctico & Práctica Guiada</a>
+            <a href="#" id="menu-help-shortcuts">Atajos de Teclado</a>
+            <a href="#" id="menu-about">Acerca de Jaspe Packet Tracer GOD EDITION</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Latia Workspace Tabs -->
+      <nav class="blender-workspaces" id="blender-workspaces-bar">
+        <button class="blender-ws-tab" data-ws="wireshark" id="ws-tab-wireshark">🦈 Wireshark</button>
+        <button class="blender-ws-tab" data-ws="labs" id="ws-tab-labs">🎒 Prácticas</button>
+        <button class="blender-ws-tab" data-ws="subnet" id="ws-tab-subnet">Subredes</button>
+        <button class="blender-ws-tab" data-ws="ai" id="ws-tab-ai">Asistente IA</button>
+        <button class="blender-ws-tab" data-ws="mcp" id="ws-tab-mcp">Servidor MCP</button>
+        <button class="blender-ws-tab-add" id="btn-ws-add" title="Nuevo Espacio de Trabajo">+</button>
+      </nav>
+
+      <!-- Top Right Scene Stats, Hub Navigation & User Profile -->
+      <div class="top-menu-right">
+        <div class="blender-scene-stats">
+          <span>Nodos: <strong id="stat-nodes-count">4</strong></span>
+          <span>|</span>
+          <span>Enlaces: <strong id="stat-links-count">3</strong></span>
+          <span>|</span>
+          <span>Sim: <strong id="stat-sim-status" style="color:var(--blender-green)">Activa</strong></span>
+        </div>
+
+        <button id="btn-nav-home-hub" title="Regresar al Hub Principal">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+          Hub Principal
+        </button>
+
+        <div id="user-profile-header-slot"></div>
+      </div>
+    </div>
+
+    <!-- 2. LATIA 3D VIEWPORT HEADER & TOOLBAR -->
+    <header id="main-toolbar">
+      <div class="toolbar-group">
+        <div class="segmented-control toolbar-segmented" id="dimension-toggle-group" title="Alternar Vista de Topología 2D / 3D">
+          <button class="segmented-btn toolbar-seg-btn active" id="btn-dimension-2d" title="Modo 2D: Tarjetas didácticas de red (Topología Principal)">
+            <span class="mode-dot" style="background:#22c55e"></span>
+            <span>2D</span>
+          </button>
+          <button class="segmented-btn toolbar-seg-btn" id="btn-dimension-3d" title="Modo 3D: Modelos realistas de hardware Cisco">
+            <span class="mode-dot" style="background:var(--blender-orange)"></span>
+            <span>3D</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="toolbar-separator"></div>
+
+      <div class="toolbar-group">
+        <button class="tb-btn" id="tb-undo" title="Deshacer acción (Ctrl+Z)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+        </button>
+        <button class="tb-btn" id="tb-redo" title="Rehacer acción (Ctrl+Y)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"></path><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"></path></svg>
+        </button>
+      </div>
+
+      <div class="toolbar-separator"></div>
+
+      <div class="toolbar-group">
+        <button class="tb-btn" id="tb-new" title="Nuevo Archivo (Ctrl+N)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+        </button>
+        <button class="tb-btn" id="tb-open" title="Abrir Topología (Ctrl+O)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path><polygon points="22 19 22 10 9 10 5 19 22 19" fill="rgba(234,118,0,0.18)"></polygon></svg>
+        </button>
+        <button class="tb-btn" id="tb-save" title="Guardar Topología (Ctrl+S)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        </button>
+        <button class="tb-btn" id="tb-upload-blueprint" title="Subir Plano Arquitectónico (PDF, PNG, JPG, WEBP, SVG)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          <span style="margin-left:4px">Subir Plano</span>
+        </button>
+        <input type="file" id="blueprint-quick-file-input" accept=".pdf,image/png,image/jpeg,image/webp,image/svg+xml" style="display:none">
+      </div>
+
+      <div class="toolbar-separator"></div>
+
+      <div class="toolbar-group">
+        <button class="tb-btn" id="tb-zoom-in" title="Acercar (Zoom In)">+</button>
+        <button class="tb-btn" id="tb-zoom-reset" title="Restablecer Zoom (1:1)">1:1</button>
+        <button class="tb-btn" id="tb-zoom-out" title="Alejar (Zoom Out)">-</button>
+        <button class="tb-btn" id="tb-toggle-side-panel" title="Mostrar/Ocultar Panel Lateral (N)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      </div>
+
+      <div class="toolbar-separator"></div>
+
+
+
+      <!-- Segmented View Toggle: Lógica / Racks 19" -->
+      <div class="toolbar-group">
+        <div class="segmented-control toolbar-segmented" id="view-toggle-group" title="Alternar Vista Lógica / Racks 19''">
+          <button class="segmented-btn toolbar-seg-btn active" id="btn-view-logical" title="Vista Lógica (Diagrama de Red)">
+            <span class="mode-dot" style="background:#22c55e"></span>
+            <span>Lógica</span>
+          </button>
+          <button class="segmented-btn toolbar-seg-btn" id="btn-view-physical" title="Vista Física (Racks 19'' y Cableado Real)">
+            <span class="mode-dot" style="background:var(--blender-orange)"></span>
+            <span>Racks 19"</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="toolbar-separator"></div>
+
+      <!-- CAD Architecture, RF Simulation & BOM Budget -->
+      <div class="toolbar-group">
+        <button class="tb-btn" id="tb-blueprint" title="Cargar Plano Arquitectónico (PDF/IMG) y Calibrar Escala">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+          <span style="margin-left:4px">Plano</span>
+        </button>
+        <button class="tb-btn" id="tb-wifi-coverage" title="Simulación de Cobertura Inalámbrica Wi-Fi (Propagación y Atenuación)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+          <span style="margin-left:4px">Wi-Fi RF</span>
+        </button>
+        <button class="tb-btn" id="tb-budget" title="Análisis de Componentes, Metraje y Presupuesto BOM con IA">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          <span style="margin-left:4px">Presupuesto</span>
+        </button>
+        <button class="tb-btn" id="tb-zone-export" title="Guardado e Impresión Segmentada por Zonas / Departamentos (PDF/PNG)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span style="margin-left:4px">Zonas CAD</span>
+        </button>
+        <button class="tb-btn" id="tb-flow-graph" title="Diagrama de Secuencia Wireshark (Flow Graph)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+          <span style="margin-left:4px">Flujo Wireshark</span>
+        </button>
+        <button class="tb-btn" id="tb-nmap-scanner" title="Escáner de Seguridad de Red & Auditoría de Puertos Nmap">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="12 8 12 12 14 14"></polyline></svg>
+          <span style="margin-left:4px">Nmap</span>
+        </button>
+      </div>
+
+      <div class="toolbar-separator" id="teacher-broadcast-separator" style="display:none"></div>
+      <div class="toolbar-group" id="teacher-broadcast-group" style="display:none">
+        <button class="tb-btn" id="btn-broadcast-teacher-screen" style="border-color:#38bdf8;color:#38bdf8;background:rgba(56,189,248,0.12)" title="Transmitir mi topología y pantalla a todos los alumnos en vivo">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+          <span style="margin-left:4px;font-weight:700">📡 Transmitir Clase</span>
+        </button>
+      </div>
+
+    </header>
+
+    <!-- 3. MAIN WORKSPACE CONTAINER -->
+    <main id="workspace">
+      
+      <!-- LEFT WORKSPACE TOOLBAR (HERRAMIENTAS LATERALES CISCO PACKET TRACER) -->
+      <aside id="workspace-tools-bar">
+        <button class="ws-tool-btn active" id="tool-select" title="Seleccionar / Mover (Esc)">
+          <span class="tool-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M4 2l16 11.5-6.5 1.5 4.5 7.5-3 1.5-4.5-7.5-6.5 5.5V2z"/></svg>
+          </span>
+          <span class="tool-label">Seleccionar</span>
+        </button>
+        <button class="ws-tool-btn" id="tool-inspect" title="Inspeccionar Dispositivo (I)">
+          <span class="tool-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <span class="tool-label">Inspeccionar</span>
+        </button>
+        <button class="ws-tool-btn danger" id="tool-cut-link" title="Cortar / Desconectar Enlace (Simular Falla Física en Cable)">
+          <span class="tool-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2.2"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
+          </span>
+          <span class="tool-label">Falla Enlace</span>
+        </button>
+        <button class="ws-tool-btn danger" id="tool-delete" title="Eliminar Objeto (Del)">
+          <span class="tool-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          </span>
+          <span class="tool-label">Eliminar</span>
+        </button>
+        <button class="ws-tool-btn" id="tool-note" title="Agregar Nota / Etiqueta de Texto (N)">
+          <span class="tool-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+          </span>
+          <span class="tool-label">Nota</span>
+        </button>
+        <button class="ws-tool-btn success" id="tool-pdu-simple" title="Enviar PDU Simple (Ping Paquete ICMP - P)">
+          <span class="tool-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+          </span>
+          <span class="tool-label">PDU Ping</span>
+        </button>
+      </aside>
+
+      <!-- CANVAS / PHYSICAL VIEW AREA -->
+      <section id="canvas-wrapper">
+        
+        <div id="logical-view" class="view-panel active">
+          <!-- Latia Viewport HUD Overlays -->
+          <div class="viewport-hud-left">
+            <span class="hud-title">Jaspe Packet Tracer GOD Edition</span>
+            <span>Topología Lógica | 2D Ortho | Zoom: <strong id="hud-zoom-val">100%</strong></span>
+          </div>
+
+          <!-- PDU PING FLOATING MINI-WIDGET (DESPLAZABLE / NO REDIMENSIONABLE) -->
+          <div id="pdu-floating-mini-widget" class="pdu-floating-mini-widget hidden">
+            <div class="pdu-mini-header" title="Arrastrar para mover widget por el plano">
+              <div class="pdu-mini-title">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                <span>Registro PDU Ping (ICMP)</span>
+                <span class="pdu-drag-hint">✛ Arrastrar</span>
+              </div>
+              <div class="pdu-mini-actions">
+                <button id="btn-pdu-mini-wireshark" title="Ver en Wireshark completo" style="background:#1e293b;border:1px solid #334155;color:#38bdf8;padding:2px 7px;border-radius:3px;font-size:10.5px;cursor:pointer;font-weight:600">🦈 Wireshark</button>
+                <button id="btn-pdu-mini-close" title="Cerrar widget" style="background:#1e293b;border:1px solid #334155;color:#94a3b8;padding:2px 6px;border-radius:3px;font-size:12px;cursor:pointer">&times;</button>
+              </div>
+            </div>
+            <div class="pdu-mini-body">
+              <table class="pdu-mini-table">
+                <thead>
+                  <tr>
+                    <th style="width:60px">Tiempo</th>
+                    <th>Origen</th>
+                    <th>Destino</th>
+                    <th style="width:55px">Proto</th>
+                    <th>Operación / Detalle</th>
+                    <th style="width:68px">Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="pdu-mini-tbody">
+                  <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:12px">Haz clic en el primer dispositivo (origen) y luego en el segundo (destino) para enviar una PDU ICMP Ping.</td></tr>
+                </tbody>
+              </table>
+              <div id="pdu-mini-details-drawer" class="pdu-mini-details-drawer">
+                <div style="font-size:10.5px;font-weight:700;color:#38bdf8;margin-bottom:4px;display:flex;align-items:center;gap:6px">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                  <span>Explicación de Campos y Operación PDU</span>
+                </div>
+                <div id="pdu-drawer-content" style="font-size:11px;color:#cbd5e1;line-height:1.45">
+                  Selecciona cualquier evento de la tabla para ver el desglose de tiempo, punto de origen, punto de destino, protocolo y resultado.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <canvas id="network-canvas"></canvas>
+          
+          <div id="cable-status-banner" class="hidden">
+            <span>Conectando: <strong id="cable-type-name">Cable Directo</strong>. Haz clic en el <strong>primer dispositivo (origen)</strong>.</span>
+            <button class="btn-cancel-cable" id="btn-cancel-cable">Cancelar (Esc)</button>
+          </div>
+        </div>
+
+        <div id="physical-view" class="view-panel hidden">
+          <div class="physical-toolbar">
+            <div class="segmented-control small">
+              <button class="segmented-btn active" id="btn-phys-rack">Gabinete 2D</button>
+              <button class="segmented-btn" id="btn-phys-rack-3d" style="color:#38bdf8;font-weight:700">🧊 Visor 3D Interactivo</button>
+              <button class="segmented-btn" id="btn-phys-office">Plano de Planta</button>
+            </div>
+            <span class="physical-info">Distribución en Gabinetes de Telecomunicaciones y Cobertura Wi-Fi.</span>
+          </div>
+
+          <div id="physical-content-area">
+            <!-- Rendered via JS -->
+          </div>
+        </div>
+
+        <!-- DEDICATED FULL-SCREEN SUBREDES WORKSPACE VIEW -->
+        <div id="subnet-view" class="view-panel hidden">
+          <div class="physical-toolbar">
+            <div style="display:flex;align-items:center;gap:10px">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"></path></svg>
+              <strong style="color:#f8fafc;font-size:13px;letter-spacing:0.5px">CALCULADORA & PLANIFICADOR VISUAL DE SUBREDES IPv4</strong>
+              <span class="badge-pt" style="background:#ea7600;color:#fff">CCNA / DIDÁCTICO</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-size:11px;color:#94a3b8">Espacio de Trabajo Dedicado de Direccionamiento IP</span>
+              <button class="btn-secondary btn-xs" id="btn-subnet-back-logical" style="font-weight:600">
+                Volver a Topología Lógica
+              </button>
+            </div>
+          </div>
+
+          <div id="subnet-content-area" class="subnet-workspace-content">
+            <!-- Rendered via SubnetCalculator.renderUI() -->
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT SIDEBAR: BLENDER OUTLINER & PROPERTIES EDITOR -->
+      <aside id="side-panel" class="open">
+        <div class="side-panel-header">
+          <div class="side-panel-title-group">
+            <span style="color:var(--blender-orange)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+            <span id="side-panel-title">Dispositivos usados</span>
+          </div>
+          <button class="icon-btn-close" id="btn-close-side-panel" title="Ocultar Panel Lateral">&times;</button>
+        </div>
+
+        <div class="side-panel-content" id="side-panel-body">
+          <!-- TOP: BLENDER OUTLINER (SCENE COLLECTION TREE) -->
+          <div class="blender-outliner-section" id="blender-outliner-section">
+            <div class="outliner-header" style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#181818;border-bottom:1px solid #2d2d2d">
+              <span class="search-icon" style="color:#94a3b8;display:flex;align-items:center">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              </span>
+              <input type="text" id="outliner-search-input" class="outliner-search-input" placeholder="Buscar en dispositivos usados..." autocomplete="off" style="flex:1;background:transparent;border:none;outline:none;color:#f8fafc;font-size:11.5px;padding:3px 0;">
+            </div>
+            <div class="outliner-tree-container" id="outliner-tree-container">
+              <!-- Rendered dynamically via JS -->
+            </div>
+          </div>
+
+          <!-- BOTTOM: BLENDER PROPERTIES EDITOR (Covers sidebar when device is selected) -->
+          <div class="blender-properties-section" id="blender-properties-section" style="display:none">
+            <div class="blender-prop-nav-header" style="display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:#181818;border-bottom:1px solid #2d2d2d">
+              <button class="btn-prop-back" id="btn-close-properties" title="Volver a la lista completa de dispositivos" style="display:inline-flex;align-items:center;gap:6px;background:#242424;border:1px solid #383838;color:#f8fafc;border-radius:4px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;transition:all 0.15s ease">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                <span>← Volver a lista</span>
+              </button>
+              <span id="prop-nav-device-title" style="font-size:11px;font-weight:700;color:var(--blender-orange);max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Propiedades</span>
+            </div>
+            <div class="blender-prop-tabs">
+              <button class="blender-prop-tab-btn active" data-proptab="device" title="Propiedades del Dispositivo">Dispositivo</button>
+              <button class="blender-prop-tab-btn" data-proptab="network" title="Red & Interfaces IP">Red IP</button>
+              <button class="blender-prop-tab-btn" data-proptab="actions" title="Acciones Rápidas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
+            </div>
+
+            <div class="blender-prop-scroll-body" id="blender-prop-scroll-body">
+              <!-- When no node is selected, empty state; when selected, live property cards -->
+              <div class="empty-state-panel" id="prop-empty-state">
+                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <p>Selecciona un dispositivo para editar sus propiedades en tiempo real.</p>
+              </div>
+
+              <!-- Selected Node Live Properties Form -->
+              <div id="prop-active-node-container" class="hidden">
+
+                <!-- PANEL 2: DEVICE INFO & POWER -->
+                <div class="blender-panel-box" data-panel="device">
+                  <div class="blender-panel-header">
+                    <span><span class="chevron">▼</span>Dispositivo Cisco</span>
+                    <span id="prop-badge-model" style="font-size:9px;color:var(--blender-orange);font-weight:700">ISR</span>
+                  </div>
+                  <div class="blender-panel-body">
+                    <div class="blender-row">
+                      <span class="blender-label">Nombre:</span>
+                      <input type="text" id="prop-node-name" class="blender-input">
+                    </div>
+                    <div class="blender-row">
+                      <span class="blender-label">Hostname:</span>
+                      <input type="text" id="prop-node-hostname" class="blender-input">
+                    </div>
+                    <div class="blender-row">
+                      <span class="blender-label">Alimentación:</span>
+                      <button id="prop-btn-power" class="btn-power-toggle active" style="flex:1">ON / ENCENDIDO</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- PANEL 3: ACTIVE INTERFACES -->
+                <div class="blender-panel-box" data-panel="network">
+                  <div class="blender-panel-header">
+                    <span><span class="chevron">▼</span>Interfaces & Direcciones IP</span>
+                  </div>
+                  <div class="blender-panel-body">
+                    <div class="blender-row">
+                      <span class="blender-label">Puerto:</span>
+                      <select id="prop-select-interface" class="blender-input"></select>
+                    </div>
+                    <div class="blender-row">
+                      <span class="blender-label">Dirección IP:</span>
+                      <input type="text" id="prop-input-ip" class="blender-input blender-input-num" placeholder="192.168.1.1">
+                    </div>
+                    <div class="blender-row">
+                      <span class="blender-label">Máscara Subred:</span>
+                      <input type="text" id="prop-input-subnet" class="blender-input blender-input-num" value="255.255.255.0">
+                    </div>
+                    <div class="blender-row" style="margin-top:4px">
+                      <button id="prop-btn-apply-ip" class="btn-blender-action btn-blender-primary"> Guardar Config IP</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- PANEL 4: QUICK ACTIONS -->
+                <div class="blender-panel-box" data-panel="actions">
+                  <div class="blender-panel-header">
+                    <span><span class="chevron">▼</span>Acciones Rápidas</span>
+                  </div>
+                  <div class="blender-panel-body">
+                    <button id="prop-btn-open-dialog" class="btn-blender-action">
+                      <span> Abrir Ventana Cisco Completa</span>
+                    </button>
+                    <button id="prop-btn-open-cli" class="btn-blender-action">
+                      <span> Consola IOS Terminal</span>
+                    </button>
+                    <button id="prop-btn-delete" class="btn-blender-action" style="color:var(--blender-red);border-color:rgba(211,60,60,0.4)">
+                      <span> Eliminar Objeto (Del)</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+    </main>
+
+    <!-- 4. BOTTOM DEVICE SELECTION DOCK (CATEGORÍAS ARRIBA DE LOS COMPONENTES, SIMULACIÓN COLUMNA DERECHA) -->
+    <footer id="bottom-dock-container">
+      <div id="pt-device-dock">
+        <!-- SECCIÓN IZQUIERDA: CATEGORÍAS + BÚSQUEDA ARRIBA, MODELOS ABAJO -->
+        <div class="dock-left-panel">
+          <div class="dock-top-bar">
+            <div class="dock-categories-bar" id="dock-categories-bar">
+              <button class="dock-cat-btn active" data-dockcat="routers" title="Enrutadores Cisco ISR">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M8 12h8M12 8v8"/></svg>
+                </span>
+                <span class="dock-cat-title">Routers</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="switches" title="Conmutadores Cisco Catalyst">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="1.5"/><circle cx="6" cy="12" r="1" fill="currentColor"/><circle cx="10" cy="12" r="1" fill="currentColor"/><circle cx="14" cy="12" r="1" fill="currentColor"/><circle cx="18" cy="12" r="1" fill="currentColor"/></svg>
+                </span>
+                <span class="dock-cat-title">Switches</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="hosts" title="Dispositivos Finales (PCs, Laptops, Servidores)">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                </span>
+                <span class="dock-cat-title">Hosts / Finales</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="wireless" title="Dispositivos Inalámbricos & Wi-Fi">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>
+                </span>
+                <span class="dock-cat-title">Inalámbricos</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="iot" title="Domótica, Sensores, Actuadores y Microcontroladores MCU/SBC">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16.01"/><line x1="12" y1="16" x2="12" y2="16.01"/><line x1="16" y1="16" x2="16" y2="16.01"/></svg>
+                </span>
+                <span class="dock-cat-title">IoT / Domótica</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="security" title="Seguridad, Cortafuegos & Emulación WAN">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                </span>
+                <span class="dock-cat-title">Seguridad/WAN</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="conduits" title="Canalización, Tuberías EMT, Bandejas y Cajas de Pase">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="8" y1="4" x2="8" y2="20"/><line x1="16" y1="4" x2="16" y2="20"/></svg>
+                </span>
+                <span class="dock-cat-title">Canalización</span>
+              </button>
+              <button class="dock-cat-btn" data-dockcat="cables" title="Cables e Interconexiones Cisco">
+                <span class="dock-cat-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                </span>
+                <span class="dock-cat-title">Conexiones</span>
+              </button>
+            </div>
+
+            <!-- BARRA DE BÚSQUEDA AL LADO DE CATEGORÍAS -->
+            <div class="dock-search-wrap">
+              <div class="app-search-box">
+                <span class="search-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
+                <input type="text" id="dock-search-input" placeholder="Buscar dispositivo..." autocomplete="off">
+              </div>
+            </div>
+          </div>
+
+          <div class="dock-models-area">
+            <div class="dock-models-grid" id="dock-models-list">
+              <!-- Rendered dynamically via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- SECCIÓN DERECHA: PANEL DE CONTROL DE TIEMPO REAL & SIMULACIÓN (COLUMNA COMPLETA) -->
+        <div class="dock-mode-controller" id="dock-mode-controller">
+          <div class="simulation-toggle-tabs">
+            <button class="sim-tab active" id="tab-mode-realtime" title="Modo Tiempo Real (Tráfico continuo a velocidad normal)">
+              <span>Tiempo Real</span>
+            </button>
+            <button class="sim-tab" id="tab-mode-simulation" title="Modo Simulación (Inspección didáctica de tramas paso a paso)">
+              <span>⏱ Simulación</span>
+            </button>
+          </div>
+
+          <div class="sim-controls-compact timeline-transport-bar">
+            <button class="tb-transport-btn" id="btn-sim-reset" title="Restablecer simulación y cronómetro">⏮</button>
+            <button class="tb-transport-btn btn-play-orange" id="btn-sim-play" title="Play / Pausa Simulación">▶</button>
+            <button class="tb-transport-btn" id="btn-sim-step" title="Avanzar 1 Paso / Frame (⏭)">⏭</button>
+          </div>
+
+          <div class="sim-telemetry-row">
+            <div class="sim-digital-stopwatch" id="sim-stopwatch" title="Cronómetro / Tiempo transcurrido">
+              <span class="stopwatch-icon">⏱️</span>
+              <span class="stopwatch-digits" id="sim-stopwatch-display">00:00.00</span>
+            </div>
+            <span class="timeline-frame-counter" id="timeline-step-counter" title="Contador de Pasos / Frames">0001</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- DRAWER: CENTRO DE DIAGNÓSTICO DE RED EN TIEMPO REAL -->
+      <div id="dock-bottom-drawer" class="drawer-collapsed">
+        <div class="drawer-header">
+          <div class="drawer-tabs">
+            <button class="drawer-tab active" data-tab="diagnostics">
+              <span style="display:flex;align-items:center;gap:8px">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                <strong style="color:#f8fafc;font-size:12px">Diagnóstico de Red y Telemetría en Tiempo Real</strong>
+              </span>
+              <span class="badge-count danger-badge" id="error-count-badge">0</span>
+            </button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button id="btn-open-osi-inspector" class="drawer-action-btn" title="Inspeccionar trama en el Modelo OSI de 7 Capas">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+              <span>Modelo OSI</span>
+            </button>
+            <button id="btn-export-pcap" class="drawer-action-btn drawer-action-btn-pcap" title="Descargar captura binaria .PCAP para Wireshark">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <span>Descargar .PCAP</span>
+            </button>
+            <button id="btn-close-drawer-dock" class="btn-drawer-close" title="Ocultar panel">Ocultar</button>
+            <button class="icon-btn-sm" id="btn-toggle-drawer" title="Maximizar / Minimizar Diagnóstico"><svg class="drawer-chevron-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg></button>
+          </div>
+        </div>
+
+        <div class="drawer-body">
+          <div class="drawer-pane active" id="pane-diagnostics" style="display:block;height:100%;overflow-y:auto;padding:12px 16px;">
+            <div class="diagnostics-container">
+              <div class="diag-list" id="diagnostics-list">
+                <div class="diag-card success-card">
+                  <span class="diag-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg></span>
+                  <div class="diag-info">
+                    <strong>Red Saludable</strong>
+                    <p>No se han detectado anomalías en los dispositivos ni enlaces de la topología.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- MODAL 1: AUTHENTIC CISCO PACKET TRACER DEVICE CONFIG DIALOG (3 TABS) -->
+    <div id="modal-cisco-device" class="modal-overlay hidden">
+      <div class="modal-box device-dialog-box">
+        <div class="modal-header device-dialog-header">
+          <div class="device-dialog-title">
+            <span class="device-dialog-icon" id="device-dialog-icon"></span>
+            <h3 id="device-dialog-name">Cisco 2911 ISR - Router1</h3>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-popout" id="btn-popout-device-dialog" title="Desacoplar / Abrir en Ventana Externa">⧉</button>
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-device-dialog" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div class="device-dialog-tabs">
+          <button class="dev-dialog-tab active" data-devtab="physical">Physical (Hardware 3D)</button>
+          <button class="dev-dialog-tab" data-devtab="config">Config (Ajustes GUI)</button>
+          <button class="dev-dialog-tab" data-devtab="cli">CLI (Consola Cisco IOS)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-desktop" data-devtab="desktop">Desktop (Escritorio OS)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-services" data-devtab="services">Services (Servicios)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-gui" data-devtab="gui">GUI (Interfaz Web)</button>
+          <button class="dev-dialog-tab hidden" id="devtab-btn-iot" data-devtab="iot">IoT (Control & Sensores)</button>
+          <button class="dev-dialog-tab" id="devtab-btn-attributes" data-devtab="attributes">Attributes</button>
+        </div>
+
+        <div class="device-dialog-body">
+          
+          <!-- TAB 1: PHYSICAL HARDWARE FACEPLATE & POWER SWITCH -->
+          <div class="dev-dialog-pane active" id="devpane-physical">
+            <div class="hardware-view-container">
+              <div class="hardware-topbar">
+                <div class="power-switch-group">
+                  <span>Alimentación (Power Switch):</span>
+                  <button class="btn-power-toggle active" id="btn-hw-power-toggle">ON / ENCENDIDO</button>
+                </div>
+                <span class="hw-zoom-label">Zoom Faceplate: 100%</span>
+              </div>
+              <div class="hardware-faceplate" id="hw-faceplate-graphic">
+                <!-- Dynamically generated via JS -->
+              </div>
+              <div class="hardware-modules-list" id="hw-modules-list-container">
+                <!-- Dynamically generated via JS -->
+              </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: CONFIG GUI ADJUSTMENTS (FAITHFUL TO CISCO PACKET TRACER) -->
+          <div class="dev-dialog-pane" id="devpane-config" style="display: none; height: 100%; flex-direction: column; padding: 10px; box-sizing: border-box; overflow: hidden;">
+            <div style="display: flex; flex: 1; min-height: 0; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; background: #181d24;">
+              <!-- Left Cisco Navigation Column -->
+              <div style="width: 175px; min-width: 175px; background: #0f172a; border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; overflow-y: auto;">
+                <div style="padding: 8px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">GLOBAL</div>
+                <div class="cfg-nav-item active" data-cfgview="settings" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #f8fafc; background: rgba(56,189,248,0.2); border-left: 3px solid #38bdf8;">Settings</div>
+                <div class="cfg-nav-item" data-cfgview="algorithms" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">Algorithm Settings</div>
+
+                <!-- ROUTING SECTION (ROUTERS ONLY) -->
+                <div id="cfg-sec-routing" class="hidden">
+                  <div style="padding: 10px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">ROUTING</div>
+                  <div class="cfg-nav-item" data-cfgview="static" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">Static</div>
+                  <div class="cfg-nav-item" data-cfgview="rip" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">RIP</div>
+                </div>
+
+                <!-- SWITCHING SECTION (SWITCHES ONLY) -->
+                <div id="cfg-sec-switching" class="hidden">
+                  <div style="padding: 10px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">SWITCHING</div>
+                  <div class="cfg-nav-item" data-cfgview="vlan" style="padding: 6px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1; border-left: 3px solid transparent;">VLAN Database</div>
+                </div>
+
+                <!-- INTERFACE SECTION -->
+                <div id="cfg-sec-interfaces">
+                  <div style="padding: 10px 10px 4px; font-size: 10px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px;">INTERFACE</div>
+                  <div id="cfg-iface-nav-list" style="display: flex; flex-direction: column;">
+                    <!-- Interfaces populated dynamically -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Cisco Configuration Subview Area -->
+              <div style="flex: 1; padding: 12px 16px; overflow-y: auto; background: #1e293b;">
+                <!-- 1. GLOBAL SETTINGS SUBVIEW -->
+                <div class="cfg-subview" id="cfg-view-settings">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; text-align: center;">Global Settings</h4>
+                  
+                  <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Display Name</label>
+                      <input type="text" class="text-input" id="cfg-display-name" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Hostname</label>
+                      <input type="text" class="text-input" id="cfg-hostname" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Default Gateway</label>
+                      <input type="text" class="text-input" id="cfg-gateway" placeholder="192.168.1.1" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <label style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">DNS Server</label>
+                      <input type="text" class="text-input" id="cfg-dns-server" placeholder="192.168.1.100" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">NVRAM</span>
+                      <div style="display: flex; gap: 8px;">
+                        <button id="btn-cfg-erase-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Erase</button>
+                        <button id="btn-cfg-save-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Save</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Startup Config</span>
+                      <div style="display: flex; gap: 8px;">
+                        <button id="btn-cfg-load-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Load...</button>
+                        <button id="btn-cfg-export-startup" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Export...</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Running Config</span>
+                      <div style="display: flex; gap: 8px;">
+                        <button id="btn-show-runconfig-modal" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Export...</button>
+                        <button id="btn-cfg-merge-running" style="background: #1e293b; border: 1px solid #475569; padding: 4px 16px; color: #f8fafc; font-size: 11px; border-radius: 3px; cursor: pointer; font-weight: 600;">Merge...</button>
+                      </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="width: 140px; font-size: 11px; color: #cbd5e1; font-weight: 600;">Device Clock:</span>
+                      <input type="text" id="cfg-device-clock" readonly value="00:00:00 UTC" style="flex: 1; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #38bdf8; font-family: monospace; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button class="btn-primary" id="btn-save-cfg-gui" style="background: #ea7600; border: none; padding: 6px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Configuración Global</button>
+                  </div>
+                </div>
+
+                <!-- 1.1 ALGORITHM SETTINGS SUBVIEW (CISCO PT FIDELITY) -->
+                <div class="cfg-subview hidden" id="cfg-view-algorithms">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px; text-align: center;">Algorithm Settings</h4>
+                  
+                  <div style="background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <span style="font-size: 11px; color: #ea7600; font-weight: 700; display: block; margin-bottom: 8px;">HALF DUPLEX COLLISION & BACKOFF ALGORITHMS</span>
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 2px;">Backoff Algorithm:</label>
+                        <select id="algo-backoff-type" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="csma_cd">802.3 CSMA/CD Truncated Binary Exponential Backoff</option>
+                          <option value="custom_backoff">Modified Exponential Backoff (Cisco Optimized)</option>
+                          <option value="linear">Linear Backoff Algorithm</option>
+                        </select>
+                      </div>
+                      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                          <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Max Collision Retries:</label>
+                          <input type="number" id="algo-max-retries" value="16" min="1" max="64" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        </div>
+                        <div>
+                          <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Slot Time (bit times):</label>
+                          <input type="number" id="algo-slot-time" value="512" min="64" max="4096" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <span style="font-size: 11px; color: #ea7600; font-weight: 700; display: block; margin-bottom: 8px;">SWITCHING & PROTOCOL AGING TIMEOUTS</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">MAC Address Aging Time (seg):</label>
+                        <input type="number" id="algo-mac-aging" value="300" min="10" max="100000" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">ARP Table Timeout (seg):</label>
+                        <input type="number" id="algo-arp-timeout" value="14400" min="60" max="86400" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button id="btn-save-algo-settings" style="background: #22c55e; border: none; padding: 6px 16px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Algoritmos</button>
+                  </div>
+                </div>
+
+                <!-- 2. STATIC ROUTING SUBVIEW (ROUTERS) -->
+                <div class="cfg-subview hidden" id="cfg-view-static">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">Static Routes</h4>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: flex-end; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Network:</label>
+                      <input type="text" id="cfg-static-net" placeholder="192.168.2.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Mask:</label>
+                      <input type="text" id="cfg-static-mask" placeholder="255.255.255.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Next Hop:</label>
+                      <input type="text" id="cfg-static-nexthop" placeholder="10.0.0.2" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-static-route" style="background: #22c55e; border: none; padding: 5px 12px; color: #fff; font-weight: 700; border-radius: 3px; cursor: pointer; font-size: 11px; height: 26px;">Añadir Ruta</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">Network</th><th style="padding: 6px 8px;">Mask</th><th style="padding: 6px 8px;">Next Hop</th><th style="padding: 6px 8px;">Acción</th></tr></thead>
+                      <tbody id="cfg-static-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 3. RIP ROUTING SUBVIEW (ROUTERS) -->
+                <div class="cfg-subview hidden" id="cfg-view-rip">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">RIP Routing (Routing Information Protocol)</h4>
+                  <div style="display: flex; gap: 10px; align-items: flex-end; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <div style="flex: 1;">
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Network Address:</label>
+                      <input type="text" id="cfg-rip-net" placeholder="192.168.1.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-rip-net" style="background: #22c55e; border: none; padding: 5px 14px; color: #fff; font-weight: 700; border-radius: 3px; cursor: pointer; font-size: 11px; height: 26px;">Añadir Red</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">Red RIP Configurada</th><th style="padding: 6px 8px; width: 80px;">Acción</th></tr></thead>
+                      <tbody id="cfg-rip-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 4. VLAN DATABASE SUBVIEW (SWITCHES) -->
+                <div class="cfg-subview hidden" id="cfg-view-vlan">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 12px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">VLAN Database</h4>
+                  <div style="display: grid; grid-template-columns: 120px 1fr auto; gap: 8px; align-items: flex-end; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">VLAN Number:</label>
+                      <input type="number" id="cfg-vlan-num" placeholder="10" min="1" max="4094" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">VLAN Name:</label>
+                      <input type="text" id="cfg-vlan-name" placeholder="VLAN0010" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-vlan" style="background: #22c55e; border: none; padding: 5px 14px; color: #fff; font-weight: 700; border-radius: 3px; cursor: pointer; font-size: 11px; height: 26px;">Añadir VLAN</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">VLAN ID</th><th style="padding: 6px 8px;">VLAN Name</th><th style="padding: 6px 8px;">Status</th><th style="padding: 6px 8px;">Acción</th></tr></thead>
+                      <tbody id="cfg-vlan-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- 5. INTERFACE CONFIGURATION SUBVIEW (FULL CISCO PT FIDELITY) -->
+                <div class="cfg-subview hidden" id="cfg-view-interface">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">
+                    <h4 id="cfg-iface-current-title" style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">GigabitEthernet0/0/0</h4>
+                    <select id="cfg-interface-select" style="display:none;"></select>
+                    <label class="switch-inline" style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer;">
+                      <input type="checkbox" id="cfg-port-status-toggle" checked>
+                      <span id="cfg-port-status-label" style="color: #22c55e; font-weight: 700;">Port Status: On</span>
+                    </label>
+                  </div>
+
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">MAC Address:</label>
+                      <input type="text" id="cfg-iface-mac" readonly value="0001.C7D4.1A01" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; font-family: monospace; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Bandwidth & Duplex:</label>
+                      <div style="display: flex; gap: 6px;">
+                        <select id="cfg-iface-bandwidth" style="flex: 1; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="auto">Auto</option>
+                          <option value="10">10 Mbps</option>
+                          <option value="100">100 Mbps</option>
+                          <option value="1000">1000 Mbps (1 Gbps)</option>
+                        </select>
+                        <select id="cfg-iface-duplex" style="flex: 1; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="auto">Auto</option>
+                          <option value="full">Full Duplex</option>
+                          <option value="half">Half Duplex</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- IPv4 Configuration Section -->
+                  <div id="cfg-iface-ip-section" style="background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700;">IP CONFIGURATION (IPv4)</span>
+                      <div style="display: flex; gap: 12px; font-size: 10.5px; color: #cbd5e1;">
+                        <label><input type="radio" name="cfg-iface-ip-mode" value="static" checked> Static</label>
+                        <label><input type="radio" name="cfg-iface-ip-mode" value="dhcp"> DHCP</label>
+                      </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">IP Address:</label>
+                        <input type="text" class="text-input" id="cfg-ip-address" placeholder="192.168.1.1" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Subnet Mask:</label>
+                        <input type="text" class="text-input" id="cfg-subnet-mask" placeholder="255.255.255.0" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- IPv6 Configuration Section (Cisco PT Fidelity) -->
+                  <div id="cfg-iface-ipv6-section" style="background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700;">IPv6 CONFIGURATION</span>
+                      <label style="font-size: 10px; color: #cbd5e1; display: flex; align-items: center; gap: 4px;">
+                        <input type="checkbox" id="cfg-ipv6-autoconfig"> Auto Config
+                      </label>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 90px; gap: 8px; margin-bottom: 6px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">IPv6 Address:</label>
+                        <input type="text" class="text-input" id="cfg-ipv6-address" placeholder="2001:db8:acad::1" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Prefix Length:</label>
+                        <input type="text" class="text-input" id="cfg-ipv6-prefix" placeholder="64" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 100px; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Link Local Address:</label>
+                        <input type="text" class="text-input" id="cfg-ipv6-linklocal" placeholder="FE80::1" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #94a3b8; font-size: 11px; border-radius: 3px;">
+                      </div>
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Tx Ring Limit:</label>
+                        <input type="number" id="cfg-iface-txring" value="10" min="1" max="1024" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Switchport Section (for Switches) -->
+                  <div id="cfg-iface-switchport-section" class="hidden" style="background: #0f172a; padding: 8px 10px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 10px;">
+                    <span style="font-size: 10.5px; color: #38bdf8; font-weight: 700; display: block; margin-bottom: 6px;">SWITCHPORT CONFIGURATION</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                      <div>
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Switchport Mode:</label>
+                        <select id="cfg-switchport-mode" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                          <option value="access">Access</option>
+                          <option value="trunk">Trunk</option>
+                        </select>
+                      </div>
+                      <div id="cfg-wrap-access-vlan">
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Access VLAN:</label>
+                        <select id="cfg-switchport-vlan" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"></select>
+                      </div>
+                      <div id="cfg-wrap-trunk-native" class="hidden">
+                        <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Trunk Native VLAN:</label>
+                        <select id="cfg-trunk-native-vlan" style="width: 100%; padding: 3px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"></select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end;">
+                    <button id="btn-save-cfg-iface" style="background: #22c55e; border: none; padding: 6px 16px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Cambios de Interfaz</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOTTOM SUBWINDOW: EQUIVALENT CISCO IOS COMMANDS (EXACT CISCO PACKET TRACER FIDELITY) -->
+            <div style="margin-top: 8px; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; background: #0b0f19; display: flex; flex-direction: column;">
+              <div style="background: #111827; padding: 4px 10px; font-size: 10px; font-weight: 700; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <span style="display: flex; align-items: center; gap: 6px;">
+                  <span style="color: #ea7600;">❯_</span> Equivalent IOS Commands
+                </span>
+                <button id="btn-cfg-copy-ios" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer;">Copiar Comandos</button>
+              </div>
+              <pre id="cfg-ios-commands-output" style="margin: 0; padding: 6px 10px; height: 75px; max-height: 90px; overflow-y: auto; font-family: 'Consolas', 'Fira Code', monospace; font-size: 10.5px; line-height: 1.4; color: #38bdf8; background: #070a12; white-space: pre-wrap; word-break: break-all;">! Configuración Cisco IOS en tiempo real
+Router(config)#</pre>
+              <div style="background: #0d1320; padding: 3px 10px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-size: 10px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+                  <input type="checkbox" id="cfg-chk-always-on-top">
+                  <span>Top (Ventana Siempre al Frente)</span>
+                </label>
+                <span style="font-size: 9.5px; color: #64748b;">Traducción GUI ⮂ Cisco IOS CLI sincronizada</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: CLI CISCO IOS TERMINAL -->
+          <div class="dev-dialog-pane" id="devpane-cli">
+            <div class="cli-container">
+              <div class="cli-topbar">
+                <span>Cisco IOS Software (C2900-UNIVERSALK9-M)</span>
+                <button class="btn-xs" id="btn-dialog-cli-clear">Limpiar Pantalla</button>
+              </div>
+              <div class="cli-output" id="dialog-cli-screen">
+                <div class="cli-line sys-msg">Jaspe Packet Tracer [Versión 2026.1 - Professional Cisco CLI Engine]</div>
+              </div>
+              <div class="cli-input-row">
+                <span class="cli-prompt" id="dialog-cli-prompt">Router></span>
+                <input type="text" id="dialog-cli-input" placeholder="Escribe comando Cisco IOS (ej: enable, conf t, show ip int br)..." autocomplete="off" spellcheck="false">
+                <button class="btn-cli-send" id="btn-dialog-cli-send">Enviar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: DESKTOP (FOR HOSTS ONLY) -->
+          <div class="dev-dialog-pane" id="devpane-desktop">
+            <div class="desktop-app-icons" id="desktop-icons-container">
+              <div class="app-icon-item" id="app-icon-ipconfig" title="Configuración de IP, Subred, Gateway y DNS">
+                <div class="app-icon-img"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
+                <span>Configuración IP</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-cmd" title="Línea de Comandos: ipconfig, ping, tracert">
+                <div class="app-icon-img"></div>
+                <span>Command Prompt (CMD)</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-browser" title="Navegador Web para Servidores HTTP de la Red">
+                <div class="app-icon-img"></div>
+                <span>Navegador Web</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-terminal" title="Consola Terminal Serie a Routers y Switches">
+                <div class="app-icon-img"></div>
+                <span>Terminal Serie</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-editor" title="Editor de Texto / Bloc de Notas">
+                <div class="app-icon-img"></div>
+                <span>Editor de Texto</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-email" title="Cliente de Correo Electrónico">
+                <div class="app-icon-img"></div>
+                <span>Email Client</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-wifi" title="Configurador de Tarjeta Inalámbrica Wi-Fi">
+                <div class="app-icon-img"></div>
+                <span>Wi-Fi Config</span>
+              </div>
+              <div class="app-icon-item" id="app-icon-iot" title="Monitor de Dispositivos Inteligentes IoT">
+                <div class="app-icon-img"></div>
+                <span>IoT Monitor</span>
+              </div>
+            </div>
+
+            <!-- Dynamic Subwindow Container for Opened Desktop Apps -->
+            <div id="desktop-app-window-container" class="hidden"></div>
+          </div>
+
+          <!-- TAB 5: SERVICES (FOR SERVERS - HTTP, DHCP, DNS, EMAIL, FTP) -->
+          <div class="dev-dialog-pane" id="devpane-services">
+            <div style="display: flex; height: 100%; border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; background: #181d24;">
+              <!-- Left Services Sidebar -->
+              <div style="width: 160px; background: #0f172a; border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column;">
+                <div style="padding: 8px 10px 4px; font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">SERVICIOS</div>
+                <div class="srv-nav-item active" data-srv="http" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #f8fafc; background: rgba(56,189,248,0.2); border-left: 3px solid #38bdf8;">HTTP / HTTPS</div>
+                <div class="srv-nav-item" data-srv="dhcp" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">DHCP</div>
+                <div class="srv-nav-item" data-srv="dns" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">DNS</div>
+                <div class="srv-nav-item" data-srv="email" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">EMAIL</div>
+                <div class="srv-nav-item" data-srv="ftp" style="padding: 7px 14px; font-size: 11px; cursor: pointer; color: #cbd5e1;">FTP</div>
+              </div>
+
+              <!-- Right Service Content Panel -->
+              <div style="flex: 1; padding: 14px 18px; overflow-y: auto; background: #1e293b;">
+                <!-- HTTP Service -->
+                <div class="srv-subview" id="srv-view-http">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                    <h4 style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">Servicio Servidor Web (HTTP / HTTPS)</h4>
+                    <div style="display: flex; gap: 14px; font-size: 11px; color: #e2e8f0;">
+                      <label><input type="radio" name="srv-http-toggle" value="on" checked> HTTP On</label>
+                      <label><input type="radio" name="srv-http-toggle" value="off"> Off</label>
+                    </div>
+                  </div>
+                  <div style="margin-bottom: 10px;">
+                    <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 4px;">Página Principal Servida (index.html):</label>
+                    <textarea id="srv-http-content" style="width: 100%; height: 160px; font-family: monospace; font-size: 11px; background: #0f172a; border: 1px solid #334155; color: #38bdf8; padding: 8px; border-radius: 4px; resize: none;"><!DOCTYPE html>
+<html>
+<head><title>Portal Cisco Packet Tracer</title></head>
+<body style="background:#0f172a;color:#fff;font-family:sans-serif;padding:20px;text-align:center">
+  <h1 style="color:#ea7600">Bienvenido al Servidor Web Corporativo</h1>
+  <p>Servidor activo en Jaspe Packet Tracer God Edition.</p>
+</body>
+</html></textarea>
+                  </div>
+                  <button id="btn-save-srv-http" style="background: #22c55e; border: none; padding: 6px 14px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Archivo Web</button>
+                </div>
+
+                <!-- DHCP Service -->
+                <div class="srv-subview hidden" id="srv-view-dhcp">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                    <h4 style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">Servicio DHCP Server</h4>
+                    <div style="display: flex; gap: 14px; font-size: 11px; color: #e2e8f0;">
+                      <label><input type="radio" name="srv-dhcp-toggle" value="on" checked> Service On</label>
+                      <label><input type="radio" name="srv-dhcp-toggle" value="off"> Off</label>
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Pool Name:</label>
+                      <input type="text" id="srv-dhcp-pool" value="serverPool" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Default Gateway:</label>
+                      <input type="text" id="srv-dhcp-gateway" value="192.168.1.1" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">DNS Server:</label>
+                      <input type="text" id="srv-dhcp-dns" value="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Start IP Address:</label>
+                      <input type="text" id="srv-dhcp-start" value="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Subnet Mask:</label>
+                      <input type="text" id="srv-dhcp-mask" value="255.255.255.0" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Maximum Users:</label>
+                      <input type="number" id="srv-dhcp-max" value="50" style="width: 100%; padding: 4px 8px; background: #0f172a; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+                  <button id="btn-save-srv-dhcp" style="background: #22c55e; border: none; padding: 6px 14px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Pool DHCP</button>
+
+                  <!-- DHCP Active Client Leases Table -->
+                  <div style="margin-top: 14px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                      <h5 style="margin:0;font-size:11px;color:#38bdf8;font-weight:700">Concesiones Activas DHCP (Client Leases):</h5>
+                      <button id="btn-refresh-srv-dhcp-leases" style="background:#1e293b;border:1px solid #334155;color:#94a3b8;font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer">Actualizar</button>
+                    </div>
+                    <div style="max-height:120px;overflow-y:auto;border:1px solid #334155;border-radius:4px">
+                      <table style="width:100%;border-collapse:collapse;font-size:10px;font-family:monospace">
+                        <thead style="background:#0f172a;color:#94a3b8;text-align:left">
+                          <tr>
+                            <th style="padding:4px 6px">IP Asignada</th>
+                            <th style="padding:4px 6px">Dirección MAC</th>
+                            <th style="padding:4px 6px">Hostname</th>
+                            <th style="padding:4px 6px">Tiempo Restante</th>
+                            <th style="padding:4px 6px">Acción</th>
+                          </tr>
+                        </thead>
+                        <tbody id="srv-dhcp-leases-tbody">
+                          <tr><td colspan="5" style="padding:8px;text-align:center;color:#64748b">No hay concesiones activas actualmente</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- DNS Service -->
+                <div class="srv-subview hidden" id="srv-view-dns">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                    <h4 style="font-size: 12px; color: #38bdf8; margin: 0; font-weight: 700;">Servicio de Nombres de Dominio (DNS)</h4>
+                    <div style="display: flex; gap: 14px; font-size: 11px; color: #e2e8f0;">
+                      <label><input type="radio" name="srv-dns-toggle" value="on" checked> Service On</label>
+                      <label><input type="radio" name="srv-dns-toggle" value="off"> Off</label>
+                    </div>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 100px 1fr auto; gap: 8px; align-items: flex-end; margin-bottom: 12px; background: #0f172a; padding: 10px; border-radius: 4px; border: 1px solid #334155;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Nombre de Dominio:</label>
+                      <input type="text" id="srv-dns-name" placeholder="cisco.com" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Tipo:</label>
+                      <select id="srv-dns-type" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"><option value="A">A Record</option><option value="CNAME">CNAME</option></select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Dirección IP:</label>
+                      <input type="text" id="srv-dns-ip" placeholder="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <button id="btn-add-srv-dns" style="background: #22c55e; border: none; padding: 5px 12px; color: #fff; border-radius: 3px; font-weight: 700; cursor: pointer; font-size: 11px; height: 26px;">Añadir</button>
+                  </div>
+                  <div style="border: 1px solid #334155; border-radius: 4px; overflow: hidden;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 11px; text-align: left;">
+                      <thead style="background: #0f172a; color: #94a3b8;"><tr><th style="padding: 6px 8px;">Nombre Dominio</th><th style="padding: 6px 8px;">Tipo</th><th style="padding: 6px 8px;">Dirección / Host</th><th style="padding: 6px 8px;">Acción</th></tr></thead>
+                      <tbody id="srv-dns-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- EMAIL & FTP Services -->
+                <div class="srv-subview hidden" id="srv-view-email">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Servicio de Correo Electrónico (SMTP / POP3)</h4>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 12px;">
+                    <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 4px;">Dominio de Correo (Domain Name):</label>
+                    <input type="text" id="srv-email-domain" value="cisco.com" style="width: 240px; padding: 5px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                  </div>
+                  <span style="font-size: 11px; color: #22c55e;">● Servicios SMTP (Puerto 25) y POP3 (Puerto 110) en ejecución activa.</span>
+                </div>
+
+                <div class="srv-subview hidden" id="srv-view-ftp">
+                  <h4 style="font-size: 12px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Servidor de Archivos FTP (Puerto 21)</h4>
+                  <span style="font-size: 11px; color: #22c55e;">● Servicio FTP Activo. Usuarios predeterminados: cisco / cisco (Permisos de Lectura, Escritura y Borrado habilitados).</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 6: GUI (FOR WIRELESS ROUTERS & HOME GATEWAYS - CISCO LINKSYS WEB ADMIN) -->
+          <div class="dev-dialog-pane" id="devpane-gui" style="display: none; width: 100%; height: 100%; flex-direction: column; padding: 12px; box-sizing: border-box;">
+            <div style="display: flex; flex-direction: column; width: 100%; height: 100%; flex: 1; min-width: 0; box-sizing: border-box; border: 1px solid #334155; border-radius: 4px; overflow: hidden; background: #181d24;">
+              <!-- Linksys Header -->
+              <div style="background: #092f62; border-bottom: 2px solid #ea7600; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 14px; font-weight: 800; color: #ffffff; letter-spacing: 0.5px;">CISCO LINKSYS <span style="font-size: 11px; font-weight: 400; color: #ea7600;">Broadband Router Web Utility</span></span>
+                <span id="gui-router-model-badge" style="font-size: 10.5px; color: #cbd5e1; font-family: monospace;">Wi-Fi 6 Router</span>
+              </div>
+              <!-- Linksys Sub-tabs -->
+              <div style="display: flex; background: #132f59; border-bottom: 1px solid #334155;">
+                <button class="gui-tab-btn active" data-guitab="setup" style="padding: 6px 16px; background: #ea7600; color: #fff; border: none; font-size: 11px; font-weight: 700; cursor: pointer;">Setup</button>
+                <button class="gui-tab-btn" data-guitab="wireless" style="padding: 6px 16px; background: transparent; color: #cbd5e1; border: none; font-size: 11px; font-weight: 600; cursor: pointer;">Wireless</button>
+                <button class="gui-tab-btn" data-guitab="security" style="padding: 6px 16px; background: transparent; color: #cbd5e1; border: none; font-size: 11px; font-weight: 600; cursor: pointer;">Security</button>
+                <button class="gui-tab-btn" data-guitab="status" style="padding: 6px 16px; background: transparent; color: #cbd5e1; border: none; font-size: 11px; font-weight: 600; cursor: pointer;">Status</button>
+              </div>
+
+              <!-- GUI Content -->
+              <div style="flex: 1; padding: 14px 18px; overflow-y: auto; background: #1e293b; width: 100%; box-sizing: border-box;">
+                <!-- Setup Tab -->
+                <div class="gui-subview" id="gui-view-setup" style="width: 100%;">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Internet Setup (WAN)</h4>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Internet Connection Type:</label>
+                      <select id="gui-wan-type" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        <option value="dhcp">Automatic Configuration - DHCP</option>
+                        <option value="static">Static IP</option>
+                        <option value="pppoe">PPPoE</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Internet IP Address:</label>
+                      <input type="text" id="gui-wan-ip" placeholder="10.0.0.1" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Network Setup (Router LAN IP)</h4>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">IP Address:</label>
+                      <input type="text" id="gui-lan-ip" value="192.168.1.1" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Subnet Mask:</label>
+                      <input type="text" id="gui-lan-mask" value="255.255.255.0" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">DHCP Server Setting</h4>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">DHCP Server:</label>
+                      <select id="gui-dhcp-enabled" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;"><option value="1">Enabled</option><option value="0">Disabled</option></select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Start IP Address:</label>
+                      <input type="text" id="gui-dhcp-start" value="192.168.1.100" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Max Users:</label>
+                      <input type="number" id="gui-dhcp-max" value="50" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <button id="btn-save-gui-setup" style="background: #ea7600; border: none; padding: 7px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Configuración (Save Settings)</button>
+                </div>
+
+                <!-- Wireless Tab -->
+                <div class="gui-subview hidden" id="gui-view-wireless" style="width: 100%;">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Basic Wireless Settings</h4>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Network Name (SSID):</label>
+                      <input type="text" id="gui-wifi-ssid" value="Jaspe_WiFi6" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Canal de Radiofrecuencia:</label>
+                      <select id="gui-wifi-channel" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        <option value="6">Canal 6 - 2.437 GHz (Recomendado)</option>
+                        <option value="1">Canal 1 - 2.412 GHz</option>
+                        <option value="11">Canal 11 - 2.462 GHz</option>
+                        <option value="36">Canal 36 - 5.180 GHz (Wi-Fi 6 AX)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Wireless Security</h4>
+                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; background: #0f172a; padding: 10px 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px;">
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Security Mode:</label>
+                      <select id="gui-wifi-security" style="width: 100%; padding: 4px 6px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                        <option value="wpa2">WPA2-Personal (AES)</option>
+                        <option value="wpa3">WPA3-Personal (SAE)</option>
+                        <option value="none">Deshabilitada (Red Abierta)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style="font-size: 10px; color: #94a3b8; display: block; margin-bottom: 2px;">Contraseña / Pre-shared Key:</label>
+                      <input type="password" id="gui-wifi-pass" value="cisco123" style="width: 100%; padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px;">
+                    </div>
+                  </div>
+
+                  <button id="btn-save-gui-wireless" style="background: #ea7600; border: none; padding: 7px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Configuración Inalámbrica</button>
+                </div>
+
+                <!-- Security Tab (Firewall SPI / Filter) -->
+                <div class="gui-subview hidden" id="gui-view-security" style="width: 100%;">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Firewall Protection & Stateful Inspection (SPI)</h4>
+                  <div style="background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px;">
+                    <label style="font-size: 11px; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+                      <input type="checkbox" id="gui-fw-spi" checked>
+                      <span>SPI Firewall Protection (Inspección de Estado de Conexiones Activa)</span>
+                    </label>
+                    <label style="font-size: 11px; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+                      <input type="checkbox" id="gui-fw-block-anon" checked>
+                      <span>Bloquear Peticiones de Internet Anónimas (Block Anonymous Internet Requests)</span>
+                    </label>
+                    <label style="font-size: 11px; color: #e2e8f0; display: flex; align-items: center; gap: 8px;">
+                      <input type="checkbox" id="gui-fw-filter-multicast">
+                      <span>Filtrar Multicast (Filter Multicast Streams)</span>
+                    </label>
+                  </div>
+                  <button id="btn-save-gui-security" style="background: #ea7600; border: none; padding: 7px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Políticas de Seguridad</button>
+                </div>
+
+                <!-- Status Tab -->
+                <div class="gui-subview hidden" id="gui-view-status" style="width: 100%;">
+                  <h4 style="font-size: 11.5px; color: #38bdf8; margin: 0 0 10px; font-weight: 700;">Router Status & Specifications</h4>
+                  <div id="gui-status-info" style="font-family: monospace; font-size: 11px; color: #cbd5e1; background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; line-height: 1.6; width: 100%; box-sizing: border-box;">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 7: IOT (FOR SENSORS AND ACTUATORS - REAL-TIME CONTROL & TELEMETRY) -->
+          <div class="dev-dialog-pane" id="devpane-iot">
+            <div style="padding: 16px; background: #181d24; border: 1px solid #334155; border-radius: 4px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+                <div>
+                  <h4 id="iot-dev-title" style="font-size: 13px; color: #ea7600; margin: 0; font-weight: 700;">Dispositivo IoT Inteligente</h4>
+                  <span style="font-size: 10.5px; color: #94a3b8;">Cisco IoT Smart Device Environment Controller</span>
+                </div>
+                <div id="iot-status-indicator" style="display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #22c55e;">
+                  <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block;"></span>
+                  <span>ONLINE</span>
+                </div>
+              </div>
+
+              <!-- Actuator Section -->
+              <div id="iot-actuator-section" style="background: #0f172a; padding: 14px; border-radius: 4px; border: 1px solid #334155;">
+                <h5 style="font-size: 11px; color: #38bdf8; margin: 0 0 10px; font-weight: 700; text-transform: uppercase;">Control de Actuador (Relé / Sirena / Conmutador)</h5>
+                <div style="display: flex; gap: 16px; align-items: center;">
+                  <button id="btn-iot-toggle-state" style="background: #22c55e; border: none; padding: 8px 22px; border-radius: 4px; color: #fff; font-weight: 800; cursor: pointer; font-size: 12px;">ACTIVAR (ON)</button>
+                  <div style="font-size: 11px; color: #cbd5e1;">
+                    Estado Actual: <strong id="iot-actuator-state-label" style="color: #22c55e;">DESACTIVADO / ABIERTO</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Sensor Section -->
+              <div id="iot-sensor-section" style="background: #0f172a; padding: 14px; border-radius: 4px; border: 1px solid #334155;">
+                <h5 style="font-size: 11px; color: #38bdf8; margin: 0 0 10px; font-weight: 700; text-transform: uppercase;">Telemetría y Simulación de Sensor de Ambiente</h5>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                  <div>
+                    <label style="font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between; margin-bottom: 4px;">
+                      <span>Temperatura:</span>
+                      <strong id="iot-temp-val" style="color: #f59e0b;">24.5 °C</strong>
+                    </label>
+                    <input type="range" id="iot-temp-slider" min="-10" max="50" step="0.5" value="24.5" style="width: 100%; accent-color: #f59e0b; cursor: pointer;">
+                  </div>
+                  <div>
+                    <label style="font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between; margin-bottom: 4px;">
+                      <span>Humedad Relativa:</span>
+                      <strong id="iot-humidity-val" style="color: #38bdf8;">50 %</strong>
+                    </label>
+                    <input type="range" id="iot-humidity-slider" min="0" max="100" step="1" value="50" style="width: 100%; accent-color: #38bdf8; cursor: pointer;">
+                  </div>
+                </div>
+              </div>
+
+              <!-- IoT Server Association -->
+              <div style="background: #0f172a; padding: 12px; border-radius: 4px; border: 1px solid #334155; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                  <span style="font-size: 10.5px; color: #94a3b8; display: block;">Servidor IoT de Registro:</span>
+                  <select id="iot-server-type" style="padding: 4px 8px; background: #1e293b; border: 1px solid #334155; color: #fff; font-size: 11px; border-radius: 3px; margin-top: 3px;">
+                    <option value="home_gateway">Home Gateway (Inalámbrico)</option>
+                    <option value="remote_server">Servidor Remoto (IP Dedicada)</option>
+                    <option value="none">Ninguno (Autónomo)</option>
+                  </select>
+                </div>
+                <button id="btn-save-iot-cfg" style="background: #ea7600; border: none; padding: 6px 14px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar IoT</button>
+              </div>
+            </div>
+          </div>
+
+
+
+        
+
+          <!-- TAB 8: ATTRIBUTES (HARDWARE SPECIFICATIONS & CORPORATE INVENTORY) -->
+          <div class="dev-dialog-pane" id="devpane-attributes" style="display: none; width: 100%; height: 100%; overflow-y: auto; padding: 16px; box-sizing: border-box;">
+            <div class="attributes-card-wrapper" style="width: 100%; box-sizing: border-box; padding: 16px 20px; background: #141a24; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; display: flex; flex-direction: column; gap: 14px;">
+              <div style="border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+                <h4 style="font-size: 13px; color: #38bdf8; margin: 0 0 4px; font-weight: 700;">Atributos del Dispositivo (Attributes & Hardware Specs)</h4>
+                <span style="font-size: 10.5px; color: #94a3b8;">Inventario físico, especificaciones técnicas, firmware Cisco IOS y seguimiento de activos.</span>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;" id="attributes-grid-fields">
+                <!-- Dynamically populated via JS -->
+              </div>
+              <div>
+                <label style="font-size: 10.5px; color: #94a3b8; display: block; margin-bottom: 4px; font-weight: 600;">Notas Administrativas / Descripción Técnica:</label>
+                <textarea id="attr-device-notes" placeholder="Notas sobre el emplazamiento en rack, propósito del equipo, VLANs configuradas o mantenimiento preventivo..." style="width: 100%; height: 80px; padding: 8px; background: #0f172a; border: 1px solid #334155; color: #f8fafc; font-size: 11px; border-radius: 4px; resize: none;"></textarea>
+              </div>
+              <div style="display: flex; justify-content: flex-end;">
+                <button id="btn-save-attributes" style="background: #ea7600; border: none; padding: 6px 18px; border-radius: 4px; color: #fff; font-weight: 700; cursor: pointer; font-size: 11px;">Guardar Atributos</button>
+              </div>
+            </div>
+          </div>
+
+          </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: PORT SELECTOR -->
+    <div id="modal-port-select" class="modal-overlay hidden">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3>Conectar Interfaces</h3>
+          <button class="modal-close" id="btn-close-port-modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="connection-grid">
+            <div class="conn-box">
+              <h4 id="modal-src-name">PC1</h4>
+              <select id="modal-src-port" class="select-input"></select>
+            </div>
+            <div class="conn-arrow"></div>
+            <div class="conn-box">
+              <h4 id="modal-dst-name">Switch1</h4>
+              <select id="modal-dst-port" class="select-input"></select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="btn-cancel-conn">Cancelar</button>
+          <button class="btn-primary" id="btn-confirm-conn">Establecer Enlace</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: EXPORT / IMPORT -->
+    <div id="modal-export" class="modal-overlay hidden">
+      <div class="modal-box modal-lg">
+        <div class="modal-header">
+          <h3>Exportar / Importar Topología</h3>
+          <button class="modal-close" id="btn-close-export-modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="export-tabs">
+            <button class="tab-btn active" data-export="json">JSON Topología</button>
+            <button class="tab-btn" data-export="yaml">YAML Config</button>
+            <button class="tab-btn" data-export="svg">Diagrama SVG</button>
+            <button class="tab-btn" data-export="ios">Cisco IOS Config</button>
+          </div>
+          <div id="export-ios-toolbar" class="hidden" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f172a;padding:8px 12px;border-radius:4px;border:1px solid #1e293b">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:11px;color:#94a3b8;font-weight:700">Dispositivo a Generar:</span>
+              <select id="export-ios-device-select" style="background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:4px 8px;border-radius:4px;font-size:11px">
+                <option value="all">⚡ TODAS LAS CONFIGURACIONES CONSOLIDADAS (Batch Deployment)</option>
+              </select>
+            </div>
+            <span style="font-size:10px;color:#22c55e">✓ Compatible 100% con Cisco Hardware & Packet Tracer</span>
+          </div>
+          <div class="export-code-area">
+            <textarea id="export-code-text" readonly></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="btn-copy-export">Copiar al Portapapeles</button>
+          <button class="btn-primary" id="btn-download-export">Descargar Archivo</button>
+        </div>
+      </div>
+    </div>
+
+        <!-- MODAL 4A: ASISTENTE IA (INSTRUCTOR & AUDITOR CCIE) -->
+    <!-- MODAL 4A: ASISTENTE IA (ESTILO CHATGPT / GEMINI) -->
+    <div id="modal-asistente-ia" class="modal-overlay hidden">
+      <div class="modal-box modal-lg ai-gemini-box">
+        <!-- Header estilo Gemini -->
+        <div class="ai-chat-header">
+          <div class="ai-header-left">
+            <div class="ai-sparkle-avatar">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="url(#sparkle-grad)"/>
+                <defs>
+                  <linearGradient id="sparkle-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#38bdf8"/>
+                    <stop offset="0.5" stop-color="#818cf8"/>
+                    <stop offset="1" stop-color="#c084fc"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+            <div>
+              <div class="ai-title-row">
+                <h3 class="ai-title">Asistente IA • Cisco Network Architect</h3>
+                <span class="ai-model-tag">Gemini CCIE Brain</span>
+              </div>
+              <div class="ai-status-row">
+                <span class="ai-status-dot"></span>
+                <span>Motor autónomo activo • Auditoría Capa 1 a 4 • Control en tiempo real</span>
+              </div>
+            </div>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-ai-modal" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div class="ai-chat-body">
+          <!-- Suggestion Chips estilo ChatGPT/Gemini -->
+          <div class="ai-suggestions-bar">
+            <button class="ai-chip-pill" data-prompt="Revisa la red y dime qué le falta o qué errores hay">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg> Auditar red y salud L1-L4
+            </button>
+            <button class="ai-chip-pill" data-prompt="¿Por qué no hay comunicación o ping entre los dispositivos?">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg> ¿Por qué no hay ping?
+            </button>
+            <button class="ai-chip-pill" data-prompt="Agrega una Laptop y conéctala al Switch">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="2" y1="20" x2="22" y2="20"></line></svg> Agregar Laptop al Switch
+            </button>
+            <button class="ai-chip-pill" data-prompt="Agrega un Router y un Switch y conéctalos">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line></svg> Crear Router + Switch
+            </button>
+            <button class="ai-chip-pill" data-prompt="Explícame cómo configurar OSPF paso a paso">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:4px"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg> Configuración OSPF
+            </button>
+          </div>
+
+          <!-- Chat Conversation Scroll Area -->
+          <div class="ai-chat-thread" id="ai-chat-history">
+            <div class="ai-msg ai-msg-assistant">
+              <div class="ai-msg-avatar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" fill="#38bdf8"/>
+                </svg>
+              </div>
+              <div class="ai-msg-bubble">
+                <div class="ai-msg-name">Asistente IA</div>
+                <div class="ai-msg-text">
+                  ¡Hola! Soy tu <strong>Asistente de Redes Cisco</strong>. Estoy conectado directamente a la topología y puedo auditar configuraciones, explicar conceptos CCNA/CCNP, o ejecutar cambios en el lienzo como agregar dispositivos, crear enlaces o ajustar puertos.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Input Bar estilo Gemini/ChatGPT -->
+          <div class="ai-chat-input-bar">
+            <div class="ai-input-wrapper">
+              <input type="text" id="ai-user-input" placeholder="Pregunta algo o pide una acción (ej: 'Agrega una laptop al switch')..." autocomplete="off">
+              <button class="ai-send-btn" id="btn-ai-send" title="Enviar mensaje">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 4B: SERVIDOR MCP (MODEL CONTEXT PROTOCOL) & GUÍA DE CONEXIÓN -->
+    <div id="modal-mcp-console" class="modal-overlay hidden">
+      <div class="modal-box modal-lg mcp-modal-box">
+        <div class="modal-header mcp-header">
+          <div class="mcp-title-info">
+            <div class="mcp-avatar-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg></div>
+            <div>
+              <h3 class="mcp-title">Servidor MCP (Model Context Protocol)</h3>
+              <div class="mcp-subtitle">
+                <span class="mcp-live-dot"></span>
+                <span>Servidor Local Activo • Protocolo RFC JSON-RPC 2.0 • 43 Herramientas</span>
+              </div>
+            </div>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-mcp-console-modal" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <!-- Pestañas internas de la ventana MCP -->
+        <div class="mcp-tabs-nav">
+          <button class="mcp-nav-tab active" data-mcptab="guide">Guía de Conexión Externa</button>
+          <button class="mcp-nav-tab" data-mcptab="console">Consola JSON-RPC & Herramientas</button>
+        </div>
+
+        <div class="modal-body mcp-modal-content">
+          <!-- PANE 1: GUÍA DE CONEXIÓN CON PROGRAMAS EXTERNOS -->
+          <div class="mcp-tab-pane active" id="pane-mcp-guide">
+            <div class="mcp-guide-banner">
+              <strong>Conecta este simulador con cualquier cliente MCP de Inteligencia Artificial:</strong>
+              <p>El servidor expone el control completo de la topología Cisco para que asistentes externos puedan consultar el estado de la red, crear topologías y ejecutar pruebas.</p>
+            </div>
+
+            <!-- Selector de Clientes -->
+            <div class="mcp-client-tabs">
+              <button class="mcp-client-btn active" data-client="antigravity">Antigravity IDE</button>
+              <button class="mcp-client-btn" data-client="claude">Claude Desktop</button>
+              <button class="mcp-client-btn" data-client="opencode">OpenCode / Windsurf</button>
+              <button class="mcp-client-btn" data-client="cursor">Cursor</button>
+              <button class="mcp-client-btn" data-client="cli">DeepSeek / CLI (curl)</button>
+            </div>
+
+            <!-- Snippets de Configuración -->
+            <div class="mcp-client-view" id="client-view-antigravity">
+              <div class="mcp-code-header">
+                <span>Configuración para Antigravity IDE (<code>mcp_config.json</code>)</span>
+                <button class="btn-xs btn-copy-code" data-target="code-antigravity">Copiar JSON</button>
+              </div>
+              <pre class="mcp-code-block" id="code-antigravity">{
+  "mcpServers": {
+    "cisco-packet-tracer": {
+      "command": "node",
+      "args": [
+        "c:/Users/User/Desktop/Jaspe Packet Tracer God Edition Pro Plus Extra Con Salsa de Queso/mcp-server/index.js"
+      ],
+      "env": {
+        "PORT": "54321"
+      }
+    }
+  }
+}</pre>
+              <div class="mcp-step-desc">
+                Coloca este bloque en tu archivo <code>.gemini/antigravity-ide/mcp_config.json</code> o en el workspace root. Antigravity IDE detectará inmediatamente las herramientas <code>pt_add_device</code>, <code>pt_add_link</code>, <code>pt_query_topology</code> y <code>pt_health_check</code>.
+              </div>
+            </div>
+
+            <div class="mcp-client-view hidden" id="client-view-claude">
+              <div class="mcp-code-header">
+                <span>Configuración Claude Desktop (<code>claude_desktop_config.json</code>)</span>
+                <button class="btn-xs btn-copy-code" data-target="code-claude">Copiar JSON</button>
+              </div>
+              <pre class="mcp-code-block" id="code-claude">{
+  "mcpServers": {
+    "packet-tracer": {
+      "command": "node",
+      "args": [
+        "c:/Users/User/Desktop/Jaspe Packet Tracer God Edition Pro Plus Extra Con Salsa de Queso/mcp-server/index.js"
+      ]
+    }
+  }
+}</pre>
+              <div class="mcp-step-desc">
+                En Windows, abre <code>%APPDATA%\Claude\claude_desktop_config.json</code>, pega esta sección bajo <code>mcpServers</code> y reinicia Claude Desktop para tener control directo de tu topología Cisco.
+              </div>
+            </div>
+
+            <div class="mcp-client-view hidden" id="client-view-opencode">
+              <div class="mcp-code-header">
+                <span>Configuración OpenCode / Windsurf (<code>mcp_config.json</code>)</span>
+                <button class="btn-xs btn-copy-code" data-target="code-opencode">Copiar JSON</button>
+              </div>
+              <pre class="mcp-code-block" id="code-opencode">{
+  "mcpServers": {
+    "packet-tracer": {
+      "command": "node",
+      "args": [
+        "c:/Users/User/Desktop/Jaspe Packet Tracer God Edition Pro Plus Extra Con Salsa de Queso/mcp-server/index.js"
+      ]
+    }
+  }
+}</pre>
+            </div>
+
+            <div class="mcp-client-view hidden" id="client-view-cursor">
+              <div class="mcp-code-header">
+                <span>Cursor Settings &gt; Features &gt; MCP</span>
+                <button class="btn-xs btn-copy-code" data-target="code-cursor">Copiar Config</button>
+              </div>
+              <pre class="mcp-code-block" id="code-cursor">Name: Cisco Packet Tracer MCP
+Type: command
+Command: node "c:/Users/User/Desktop/Jaspe Packet Tracer God Edition Pro Plus Extra Con Salsa de Queso/mcp-server/index.js"</pre>
+            </div>
+
+            <div class="mcp-client-view hidden" id="client-view-cli">
+              <div class="mcp-code-header">
+                <span>Llamada Directa CLI / DeepSeek / cURL (JSON-RPC 2.0)</span>
+                <button class="btn-xs btn-copy-code" data-target="code-cli">Copiar Comando</button>
+              </div>
+              <pre class="mcp-code-block" id="code-cli">curl -X POST http://localhost:54321/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "pt_health_check", "arguments": {}}, "id": 1}'</pre>
+            </div>
+          </div>
+
+          <!-- PANE 2: CONSOLA INTERACTIVA & HERRAMIENTAS DIRECTAS -->
+          <div class="mcp-tab-pane hidden" id="pane-mcp-console">
+            <!-- Quick Tools Bar -->
+            <div class="mcp-tools-label">HERRAMIENTAS MCP DE ACCIÓN INMEDIATA:</div>
+            <div class="mcp-quick-tools-bar">
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_health_check">pt_health_check</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_query_topology">pt_query_topology</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_list_devices">pt_list_devices</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_list_templates">pt_list_templates</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_full_build_campus">Red Enterprise Campus</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_full_build_ospf">Red OSPF Multi-Salto</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_apply_hardening">pt_apply_hardening</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_generate_configs">Exportar running-configs</button>
+              <button class="btn-xs mcp-console-tool-btn" data-tool="pt_clear_topology">Limpiar Topología</button>
+            </div>
+
+            <!-- Console Output Log -->
+            <div id="mcp-console-history" class="mcp-log-console">
+              <div style="color:#94a3b8">// Servidor MCP Packet Tracer inicializado correctamente en :54321</div>
+              <div style="color:#22c55e">// 43 herramientas de simulación Cisco registradas.</div>
+              <div style="color:#eab308;margin-top:4px">// Envía peticiones JSON-RPC 2.0 (tools/list, tools/call) o pulsa un botón arriba.</div>
+            </div>
+
+            <!-- JSON-RPC Input Bar -->
+            <div class="mcp-rpc-input-bar">
+              <input type="text" id="mcp-console-input" placeholder='{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "pt_health_check", "arguments": {}}, "id": 1}' autocomplete="off">
+              <button class="btn-primary" id="btn-mcp-console-send">Ejecutar RPC</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 5: OPEN / IMPORT TOPOLOGY -->
+    <div id="modal-open-topology" class="modal-overlay hidden">
+      <div class="modal-box modal-lg">
+        <div class="modal-header">
+          <h3> Abrir / Cargar Topología</h3>
+          <button class="modal-close" id="btn-close-open-modal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">
+            Selecciona un archivo JSON de topología guardada previamente o pega el contenido JSON directamente:
+          </p>
+          <div style="margin-bottom:12px">
+            <button class="btn-primary" id="btn-pick-file-open"> Seleccionar Archivo .JSON desde el Equipo</button>
+          </div>
+          <div class="form-group">
+            <label style="font-size:11px;color:var(--text-muted)">O pega el código JSON de la red aquí:</label>
+            <textarea id="import-json-textarea" style="width:100%;height:160px;background:var(--blender-dark-900);border:1px solid var(--blender-border-dark);color:#38bdf8;font-family:var(--font-mono);font-size:11px;padding:8px;border-radius:4px" placeholder='{"nodes": [...], "links": [...]}'></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="btn-cancel-open-modal">Cancelar</button>
+          <button class="btn-primary" id="btn-confirm-import-json">Cargar Topología</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 6: PREFERENCIAS (PREFERENCES) -->
+    <div id="modal-pref" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:99999">
+      <div class="modal-box" style="width:480px;max-width:92vw;background:#0d121c;border:1px solid #1e293b;border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,0.85)">
+        <div class="modal-header" style="background:#090d14;border-bottom:1px solid #1e293b;padding:12px 16px;display:flex;justify-content:space-between;align-items:center">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:16px">⚙️</span>
+            <h3 style="margin:0;font-size:14px;color:#f8fafc">Preferencias del Programa</h3>
+          </div>
+          <button class="modal-close" id="btn-close-pref-modal" style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer">&times;</button>
+        </div>
+        <div class="modal-body" style="padding:16px;display:flex;flex-direction:column;gap:14px">
+          <div class="form-group">
+            <label class="switch-inline" style="display:flex;align-items:center;gap:10px;font-size:12.5px;color:#cbd5e1;cursor:pointer">
+              <input type="checkbox" id="pref-show-port-labels" checked style="accent-color:#ea7600">
+              <span>Mostrar nombres de puertos en enlaces (Fa0/1, Gi0/0)</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="switch-inline" style="display:flex;align-items:center;gap:10px;font-size:12.5px;color:#cbd5e1;cursor:pointer">
+              <input type="checkbox" id="pref-show-grid" checked style="accent-color:#ea7600">
+              <span>Mostrar cuadrícula 3D Latia en el lienzo</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:4px">Velocidad de Simulación:</label>
+            <select id="pref-sim-speed" class="select-input" style="width:100%;background:#090d16;color:#f8fafc;border:1px solid #334155;padding:7px;border-radius:4px">
+              <option value="0.5">0.5x (Lento didáctico)</option>
+              <option value="1.0" selected>1.0x (Normal)</option>
+              <option value="2.0">2.0x (Rápido)</option>
+              <option value="4.0">4.0x (Ultra rápido)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:4px">Tema Visual de la Aplicación:</label>
+            <select id="pref-theme-select" class="select-input" style="width:100%;background:#090d16;color:#f8fafc;border:1px solid #334155;padding:7px;border-radius:4px">
+              <option value="blender-dark">Blender Dark (Original)</option>
+              <option value="obsidian-slate">Obsidian Slate (Pixelz Minimalista)</option>
+              <option value="engine-graph">Engine Graph (Blueprint Visual)</option>
+              <option value="cyber-abyss">Cyber Abyss / APDO (Deep Marine)</option>
+              <option value="monokai">Monokai Pro</option>
+              <option value="one-dark">One Dark Pro</option>
+              <option value="dracula">Dracula Official</option>
+              <option value="tokyo-night">Tokyo Night</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer" style="background:#090d14;border-top:1px solid #1e293b;padding:12px 16px;display:flex;justify-content:space-between;align-items:center">
+          <button class="hub-section-action-btn" id="btn-open-advanced-discord-settings" style="font-size:11px;padding:6px 12px;border-color:#38bdf8;color:#38bdf8">
+            ⚙️ Ajustes Completos & Atajos
+          </button>
+          <button class="btn-primary" id="btn-save-pref" style="background:#ea7600;color:#fff;border:none;border-radius:4px;padding:7px 18px;font-weight:700;cursor:pointer">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 7: GUÍA DIDÁCTICA PRINCIPIANTE -->
+    <div id="modal-help-guide" class="modal-overlay hidden">
+      <div class="modal-box modal-lg">
+        <div class="modal-header">
+          <h3> Guía Didáctica - Cómo Usar Jaspe Packet Tracer</h3>
+          <button class="modal-close" id="btn-close-help-modal">&times;</button>
+        </div>
+        <div class="modal-body" style="line-height:1.6;font-size:12px;color:#cbd5e1">
+          <h4 style="color:var(--blender-orange);margin-bottom:6px">1. Añadir Equipos de Red</h4>
+          <p>En el dock inferior haz clic sobre cualquier categoría (Routers, Switches, Hosts, etc.) y pulsa sobre un modelo para colocarlo automáticamente en el área de trabajo.</p>
+
+          <h4 style="color:var(--blender-orange);margin-top:12px;margin-bottom:6px">2. Interconectar Dispositivos</h4>
+          <p>En la categoría <strong>Conexiones</strong> del dock, elige un tipo de cable (Cobre Directo para PC a Switch, Cruzado para Switch a Switch). Luego haz clic en el equipo origen y en el equipo destino para seleccionar los puertos.</p>
+
+          <h4 style="color:var(--blender-orange);margin-top:12px;margin-bottom:6px">3. Configurar Direcciones IP</h4>
+          <p>Haz doble clic en una PC o Router para abrir la ventana Cisco. Ve a la pestaña <strong>Config</strong> o en las PCs a <strong>Desktop  Configuración IP</strong> para asignar IP estática o solicitar IP por DHCP.</p>
+
+          <h4 style="color:var(--blender-orange);margin-top:12px;margin-bottom:6px">4. Probar la Red (Ping ICMP)</h4>
+          <p>Selecciona la herramienta <strong>PDU Ping</strong> en la barra lateral izquierda. Haz clic en el host origen y luego en el host destino. Verás los paquetes animados viajando en tiempo real y podrás inspeccionarlos en el cajón inferior (Wireshark).</p>
+
+          <h4 style="color:var(--blender-orange);margin-top:12px;margin-bottom:6px">5. Consola Cisco IOS Terminal</h4>
+          <p>Haz doble clic en cualquier Router o Switch y ve a la pestaña <strong>CLI</strong> para ejecutar comandos Cisco reales: <code>enable</code>, <code>configure terminal</code>, <code>show ip int brief</code>, etc.</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-primary" id="btn-ok-help-modal">¡Entendido!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 7.5: ATAJOS DE TECLADO (SHORTCUTS) -->
+    <div id="modal-help-shortcuts" class="modal-overlay hidden">
+      <div class="modal-box modal-lg">
+        <div class="modal-header">
+          <h3>Atajos de Teclado - Latia 0.x & Cisco Packet Tracer</h3>
+          <button class="modal-close" id="btn-close-shortcuts-modal">&times;</button>
+        </div>
+        <div class="modal-body" style="font-size:12px;color:#cbd5e1">
+          <table style="width:100%;border-collapse:collapse;margin-top:6px">
+            <thead>
+              <tr style="border-bottom:1px solid #334155;color:var(--blender-orange);text-align:left">
+                <th style="padding:6px">Atajo</th><th style="padding:6px">Acción</th><th style="padding:6px">Descripción</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + S</kbd></td><td style="padding:6px;font-weight:bold">Guardar</td><td style="padding:6px">Descarga la topología actual en formato .JSON</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + O</kbd></td><td style="padding:6px;font-weight:bold">Abrir</td><td style="padding:6px">Carga una topología desde archivo o texto JSON</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + N</kbd></td><td style="padding:6px;font-weight:bold">Nuevo</td><td style="padding:6px">Limpia y crea una nueva topología en blanco</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + Z</kbd></td><td style="padding:6px;font-weight:bold">Deshacer</td><td style="padding:6px">Revierte la última acción en el lienzo</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + Y</kbd></td><td style="padding:6px;font-weight:bold">Rehacer</td><td style="padding:6px">Reaplica la acción deshecha</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + A</kbd></td><td style="padding:6px;font-weight:bold">Seleccionar Todo</td><td style="padding:6px">Selecciona todos los dispositivos de la red</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Ctrl + C / V</kbd></td><td style="padding:6px;font-weight:bold">Copiar / Pegar</td><td style="padding:6px">Duplica y traslada los equipos seleccionados</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Del / X</kbd></td><td style="padding:6px;font-weight:bold">Eliminar</td><td style="padding:6px">Elimina el o los nodos seleccionados</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">N</kbd></td><td style="padding:6px;font-weight:bold">Panel Lateral</td><td style="padding:6px">Alterna la visibilidad del Outliner y Propiedades</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">P</kbd></td><td style="padding:6px;font-weight:bold">PDU Ping</td><td style="padding:6px">Activa la herramienta de envío de ping ICMP</td></tr>
+              <tr style="border-bottom:1px solid #1e293b"><td style="padding:6px"><kbd class="shortcut-badge">Esc</kbd></td><td style="padding:6px;font-weight:bold">Escape</td><td style="padding:6px">Cancela trazado de cables y regresa a selección</td></tr>
+              <tr><td style="padding:6px"><kbd class="shortcut-badge">RMB (Clic Der.)</kbd></td><td style="padding:6px;font-weight:bold">Menú Contextual</td><td style="padding:6px">Acciones rápidas Cisco en el punto del cursor</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-primary" id="btn-ok-shortcuts-modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 8: ACERCA DE (ABOUT) -->
+    <div id="modal-about" class="modal-overlay hidden">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3>ℹ Acerca de Jaspe Packet Tracer</h3>
+          <button class="modal-close" id="btn-close-about-modal">&times;</button>
+        </div>
+        <div class="modal-body" style="text-align:center;padding:20px">
+          <div style="margin-bottom:8px"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+          <h3 style="color:#ffffff;margin-bottom:4px">Jaspe Packet Tracer GOD EDITION</h3>
+          <div style="font-size:11px;color:var(--blender-orange);font-weight:700;margin-bottom:12px">Latia 0.x Theme Pro Plus Extra Con Salsa de Queso v8.5 LTS</div>
+          <p style="font-size:12px;color:#94a3b8;line-height:1.5">
+            Simulador y diseñador de redes completo con dock de hardware oficial Cisco, enrutamiento multi-salto con detección de rutas BFS, analizador de tramas Wireshark, consola Cisco IOS auténtica, escritorio virtual de estaciones de trabajo y asistente IA integrado con protocolo MCP.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-primary" id="btn-ok-about-modal">Aceptar</button>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- MODAL 9: PRÁCTICAS GUIADAS PARA ESTUDIANTES -->
+    <div id="modal-guided-labs" class="modal-overlay hidden">
+      <div class="modal-box modal-xl lab-modal-box">
+        <div class="modal-header">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:20px">🎒</span>
+            <h3 style="margin:0">Laboratorio de Prácticas Cisco Didácticas</h3>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-labs-modal" title="Cerrar">&times;</button>
+          </div>
+        </div>
+        <div class="modal-body lab-modal-body" id="lab-modal-body">
+          <!-- Rendered dynamically by GuidedLabs.renderUI() -->
+        </div>
+      </div>
+    </div>
+
+    
+    <!-- MODAL 11: ESCÁNER DE SEGURIDAD NMAP (NETWORK MAPPER) -->
+    <div id="modal-nmap-scanner" class="modal-overlay hidden">
+      <div class="modal-box modal-lg" style="width:720px;max-width:92vw;background:#0f172a;border:1px solid #38bdf8;box-shadow:0 16px 40px rgba(0,0,0,0.85);">
+        <div class="modal-header" style="background:#090d16;border-bottom:1px solid #1e293b;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:8px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>
+            <h3 style="margin:0;font-size:14px;color:#f8fafc">Escáner de Red & Auditoría de Puertos Nmap</h3>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-close" id="btn-close-nmap-modal" title="Cerrar">&times;</button>
+          </div>
+        </div>
+        <div class="modal-body" style="padding:16px;display:flex;flex-direction:column;gap:12px;background:#0b0f19;">
+          
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;background:#131b2e;padding:12px;border:1px solid #1e293b;border-radius:6px">
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#38bdf8;display:block;margin-bottom:4px">HOST ORIGEN (SCANNER):</label>
+              <select id="nmap-source-select" style="width:100%;font-size:11.5px;padding:6px;background:#090d16;border:1px solid #334155;color:#f8fafc;border-radius:4px"></select>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#38bdf8;display:block;margin-bottom:4px">OBJETIVO (TARGET IP):</label>
+              <input type="text" id="nmap-target-input" value="192.168.1.1" placeholder="Ej: 192.168.1.1 o 192.168.1.0/24" style="width:100%;font-size:12px;font-family:monospace;padding:6px;background:#090d16;border:1px solid #334155;color:#f8fafc;border-radius:4px">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:700;color:#38bdf8;display:block;margin-bottom:4px">PERFIL DE ESCANEO:</label>
+              <select id="nmap-profile-select" style="width:100%;font-size:11.5px;padding:6px;background:#090d16;border:1px solid #334155;color:#f8fafc;border-radius:4px">
+                <option value="quick">Quick Scan (nmap -T4 -F)</option>
+                <option value="syn" selected>SYN Stealth Scan (nmap -sS)</option>
+                <option value="service">Service & Version Detection (nmap -sV)</option>
+                <option value="intense">Intense Scan (nmap -T4 -A -v)</option>
+                <option value="ping">Ping Sweep (nmap -sn)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="font-size:11px;color:#94a3b8">
+              Comando CLI: <code id="nmap-cmd-preview" style="color:#38bdf8;font-family:monospace">nmap -sS 192.168.1.1</code>
+            </div>
+            <button id="btn-run-nmap-scan" style="padding:7px 20px;background:#0284c7;color:#fff;border:none;border-radius:4px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px">
+              <span>⚡ Iniciar Escaneo Nmap</span>
+            </button>
+          </div>
+
+          <div style="display:flex;gap:4px;border-bottom:1px solid #1e293b;padding-bottom:2px">
+            <button class="nmap-tab-btn active" data-tab="terminal" style="padding:5px 12px;background:#1e293b;color:#38bdf8;border:1px solid #334155;border-bottom:none;border-radius:4px 4px 0 0;font-size:11px;font-weight:700;cursor:pointer">Terminal Nmap</button>
+            <button class="nmap-tab-btn" data-tab="matrix" style="padding:5px 12px;background:#0f172a;color:#94a3b8;border:1px solid #1e293b;border-bottom:none;border-radius:4px 4px 0 0;font-size:11px;font-weight:700;cursor:pointer">Matriz de Puertos & Servicios</button>
+          </div>
+
+          <div id="nmap-view-terminal" style="background:#030712;border:1px solid #1e293b;border-radius:4px;padding:12px;font-family:monospace;font-size:11.5px;color:#22c55e;height:240px;overflow-y:auto;line-height:1.45;white-space:pre-wrap">
+Starting Nmap 7.94 ( https://nmap.org ) at 2026-11-06 00:00 EST
+Nmap scan report ready. Configure target IP and press 'Iniciar Escaneo Nmap'.
+          </div>
+
+          <div id="nmap-view-matrix" class="hidden" style="background:#030712;border:1px solid #1e293b;border-radius:4px;padding:12px;height:240px;overflow-y:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:11px;font-family:monospace">
+              <thead>
+                <tr style="background:#0f172a;color:#94a3b8;text-align:left;">
+                  <th style="padding:6px;border:1px solid #1e293b">Puerto</th>
+                  <th style="padding:6px;border:1px solid #1e293b">Estado</th>
+                  <th style="padding:6px;border:1px solid #1e293b">Servicio</th>
+                  <th style="padding:6px;border:1px solid #1e293b">Versión / Banner</th>
+                  <th style="padding:6px;border:1px solid #1e293b">Riesgo</th>
+                </tr>
+              </thead>
+              <tbody id="nmap-matrix-tbody">
+                <tr><td colspan="5" style="text-align:center;padding:16px;color:#64748b">Ejecute un escaneo para mapear los puertos abiertos.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 10: CALCULADORA DE SUBREDES VISUAL -->
+    <div id="modal-subnet-calc" class="modal-overlay hidden">
+      <div class="modal-box modal-lg subnet-modal-box">
+        <div class="modal-header">
+          <div style="display:flex;align-items:center;gap:8px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><path d="M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"></path></svg>
+            <h3 style="margin:0">Calculadora & Asistente Visual de Subredes IPv4</h3>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-subnet-modal" title="Cerrar">&times;</button>
+          </div>
+        </div>
+        <div class="modal-body subnet-modal-body" id="subnet-modal-body">
+          <!-- Rendered dynamically by SubnetCalculator.renderUI() -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. LATIA BOTTOM STATUS BAR -->
+    <div id="blender-status-bar">
+      <div class="status-bar-shortcuts">
+        <div class="shortcut-item"><span class="shortcut-badge">LMB</span> Seleccionar / Mover</div>
+        <div class="shortcut-item"><span class="shortcut-badge">MMB / Rueda</span> Zoom & Pan</div>
+        <div class="shortcut-item"><span class="shortcut-badge">RMB</span> Menú Contextual</div>
+        <div class="shortcut-item"><span class="shortcut-badge">P</span> PDU Ping ICMP</div>
+        <div class="shortcut-item"><span class="shortcut-badge">N</span> Nota</div>
+        <div class="shortcut-item"><span class="shortcut-badge">Del / X</span> Eliminar</div>
+      </div>
+      <div class="status-bar-info">
+        <span>Jaspe PT God Edition</span>
+        <span>|</span>
+        <span style="color:var(--blender-orange)">Latia 0.x Dark Theme</span>
+        <span>|</span>
+        <span>v8.5 LTS</span>
+      </div>
+    </div>
+
+  </div>
+
+  
+    <!-- MODAL: WIRESHARK FLOW GRAPH / SEQUENCE DIAGRAM WINDOW (VENTANA FLOTANTE SUPERIOR) -->
+    <div id="modal-flow-graph" class="modal-overlay hidden">
+      <div class="modal-box" style="width: 1020px; max-width: 95vw; height: 720px; max-height: 92vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid #334155; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.85); overflow: hidden;">
+        <div class="modal-header" style="background: #0f172a; padding: 12px 18px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center;">
+          <div style="display:flex;align-items:center;gap:8px">
+            
+            <h3 style="margin:0;font-size:14px;color:#f8fafc;font-weight:700">Diagrama de Secuencia Wireshark • Flujo Temporal de Tramas</h3>
+            <span style="background:rgba(192,132,252,0.15);color:#c084fc;border:1px solid rgba(192,132,252,0.4);padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700">Sequence Diagram</span>
+          </div>
+          
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" id="btn-min-flow-graph" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" id="btn-max-flow-graph" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-flow-graph" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div style="background:#0f172a;padding:10px 18px;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:11px;font-weight:700;color:#94a3b8">Filtrar Protocolo:</span>
+            <select id="flow-graph-filter" style="background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:5px 10px;border-radius:4px;font-size:11px">
+              <option value="all">Todos los Protocolos (All Flows)</option>
+              <option value="TCP">Solo TCP / HTTP (3-Way Handshake)</option>
+              <option value="ICMP">Solo ICMP (Ping Echo/Reply)</option>
+              <option value="ARP">Solo ARP (Address Resolution)</option>
+              <option value="DHCP">Solo DHCP (DORA Cycle)</option>
+              <option value="DNS">Solo DNS (Queries & Answers)</option>
+              <option value="STP">Solo Spanning-Tree (BPDUs)</option>
+            </select>
+            <button id="btn-refresh-flow-graph" style="background:#1e293b;border:1px solid #0284c7;color:#38bdf8;padding:5px 12px;border-radius:4px;font-size:11px;cursor:pointer;font-weight:700">Actualizar</button>
+            <button id="btn-clear-flow-graph" style="background:#1e293b;border:1px solid #334155;color:#94a3b8;padding:5px 12px;border-radius:4px;font-size:11px;cursor:pointer">Limpiar Búfer</button>
+          </div>
+          <span style="font-size:11px;color:#94a3b8">Haz clic en cualquier flecha de trama para ver detalles en el inspector</span>
+        </div>
+
+        <div id="flow-graph-viewport" style="flex:1;overflow:auto;padding:16px;background:#030712;position:relative">
+          <div id="flow-graph-svg-container" style="min-width:650px"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- MODAL: DEDICATED CISCO IOS BATCH & DEVICE PROVISIONING EXPORTER -->
+    <div id="modal-cisco-provisioning" class="modal-overlay hidden">
+      <div class="modal-box modal-lg" style="width: 900px; max-width: 95vw; height: 700px; max-height: 92vh; display: flex; flex-direction: column; background: #0f172a; border: 1px solid #334155; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.85); overflow: hidden;">
+        <div class="modal-header" style="background: #1e293b; padding: 12px 18px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center;">
+          <div style="display:flex;align-items:center;gap:8px">
+            
+            <h3 style="margin:0;font-size:14px;color:#f8fafc;font-weight:700">Exportador y Aprovisionamiento Cisco IOS (Hardware Real & Packet Tracer)</h3>
+          </div>
+          
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" id="btn-min-cisco-prov" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" id="btn-max-cisco-prov" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-cisco-prov" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div style="background:#0f172a;padding:10px 18px;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:11px;font-weight:700;color:#94a3b8">Dispositivo a Exportar:</span>
+            <select id="cisco-prov-dev-select" style="background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:5px 12px;border-radius:4px;font-size:11px;font-weight:600">
+              <option value="all">⚡ TODAS LAS CONFIGURACIONES CONSOLIDADAS (Batch Deployment Package)</option>
+            </select>
+          </div>
+          <span style="font-size:11px;color:#22c55e;font-weight:600">✓ Sintaxis 100% oficial Cisco IOS v15.x</span>
+        </div>
+
+        <div style="flex:1;overflow:hidden;padding:14px;background:#030712;display:flex;flex-direction:column">
+          <textarea id="cisco-prov-text" readonly style="flex:1;background:#090d16;border:1px solid #1e293b;border-radius:4px;color:#22c55e;font-family:Consolas,monospace;font-size:12px;padding:12px;resize:none;line-height:1.45;white-space:pre"></textarea>
+        </div>
+
+        <div class="modal-footer" style="background:#0f172a;padding:12px 18px;border-top:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center">
+          <div style="font-size:11px;color:#94a3b8">Listo para pegar directamente en consolas PuTTY / TeraTerm / Telnet.</div>
+          <div style="display:flex;gap:10px">
+            <button class="btn-secondary" id="btn-copy-cisco-prov" style="background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:6px 14px;border-radius:4px;font-size:11px;cursor:pointer">Copiar al Portapapeles</button>
+            <button class="btn-primary" id="btn-download-cisco-prov" style="background:#0284c7;border:none;color:#fff;padding:6px 16px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer">Descargar Archivo (.txt / .cfg)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  <!-- RIGHT-CLICK CONTEXT MENU -->
+  
+  <!-- FLOATING GUIDED LAB OBJECTIVES HUD (Global Fixed Viewport Overlay) -->
+  <div id="active-lab-hud" class="active-lab-hud hidden">
+    <div class="active-lab-hud-header" id="active-lab-hud-drag-handle" title="Arrastra para mover la ventana por toda la pantalla">
+      <strong id="active-lab-hud-title">Práctica Activa</strong>
+      <span id="active-lab-hud-badge" class="badge-pt" style="background:#ea7600;color:#fff">0%</span>
+    </div>
+    <div id="active-lab-hud-task" class="active-lab-hud-task">
+      Paso 1: Agrega las computadoras al lienzo
+    </div>
+    <div class="active-lab-hud-progress">
+      <div id="active-lab-hud-bar" class="active-lab-hud-bar-fill" style="width: 0%"></div>
+    </div>
+    <div class="active-lab-hud-actions">
+      <button class="btn-xs btn-primary" id="btn-hud-lab-check" style="background:#2563eb;color:#ffffff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-weight:600">Comprobar</button>
+      <button class="btn-xs btn-secondary" id="btn-hud-lab-guide" style="background:#1e293b;color:#94a3b8;border:1px solid #334155;padding:5px 10px;border-radius:4px;cursor:pointer;font-weight:600">Guía Completa</button>
+      <button class="btn-xs btn-danger" id="btn-hud-lab-close" style="background:#dc2626;color:#ffffff;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-weight:700">Salir de Tutorial</button>
+    </div>
+  </div>
+
+  <div id="canvas-context-menu" class="hidden">
+    <div class="ctx-menu-header">Jaspe PT - Menú Contextual</div>
+    <button class="ctx-menu-item ctx-requires-node" id="ctx-open-dialog">
+      <span class="ctx-icon"></span> Abrir Ventana Cisco
+    </button>
+    <button class="ctx-menu-item ctx-requires-node" id="ctx-open-cli">
+      <span class="ctx-icon"></span> Consola IOS Terminal
+    </button>
+    <button class="ctx-menu-item ctx-requires-node" id="ctx-open-nmap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        <span>Escanear con Nmap</span>
+      </button>
+      <button class="ctx-menu-item" id="ctx-toggle-fault">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2.2"><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><line x1="20" y1="4" x2="8.12" y2="15.88"></line><line x1="14.47" y1="14.48" x2="20" y2="20"></line><line x1="8.12" y1="8.12" x2="12" y2="12"></line></svg>
+        <span id="ctx-toggle-fault-text">Simular Falla / Cortar Enlace</span>
+      </button>
+      <button class="ctx-menu-item ctx-requires-node" id="ctx-auto-ip">
+      <span class="ctx-icon"></span> Auto-Asignar IP
+    </button>
+    <div class="ctx-menu-separator"></div>
+    <button class="ctx-menu-item ctx-requires-node" id="ctx-copy">
+      <span class="ctx-icon"></span> Copiar (Ctrl+C)
+    </button>
+    <button class="ctx-menu-item" id="ctx-paste">
+      <span class="ctx-icon"></span> Pegar (Ctrl+V)
+    </button>
+    <button class="ctx-menu-item ctx-requires-node" id="ctx-duplicate">
+      <span class="ctx-icon"></span> Duplicar (Ctrl+D)
+    </button>
+    <div class="ctx-menu-separator"></div>
+    <button class="ctx-menu-item" id="ctx-add-note">
+      <span class="ctx-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></span> Agregar Nota Aquí (N)
+    </button>
+    <button class="ctx-menu-item" id="ctx-select-all">
+      <span class="ctx-icon"></span> Seleccionar Todo (Ctrl+A)
+    </button>
+    <button class="ctx-menu-item" id="ctx-clear-all">
+      <span class="ctx-icon"></span> Limpiar Escena
+    </button>
+    <button class="ctx-menu-item ctx-requires-node danger" id="ctx-delete">
+      <span class="ctx-icon"></span> Eliminar Selección (Del)
+    </button>
+  </div>
+
+  
+    <!-- MODAL INSPECTOR DIDÁCTICO MODELO OSI (7 CAPAS) -->
+    <div id="modal-osi-inspector" class="modal-overlay hidden">
+      <div class="modal-box" style="width: 900px; max-width: 95vw; height: 690px; max-height: 92vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid #334155; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.85); overflow: hidden; resize: both;">
+        <div class="modal-header" style="background: #0f172a; padding: 12px 18px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; cursor: move;">
+          <div style="display:flex;align-items:center;gap:10px">
+            
+            <h3 id="osi-modal-title" style="margin:0;font-size:14px;color:#f8fafc;font-weight:700">Información de PDU • Modelo OSI (7 Capas)</h3>
+            <span id="osi-modal-device-badge" style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.3);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">Dispositivo: Enrutador</span>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" id="btn-min-osi-inspector" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" id="btn-max-osi-inspector" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-osi-inspector" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div style="background:#090d16;padding:8px 14px;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:8px">
+          <button class="osi-nav-tab active" id="osi-tab-btn-layers" style="background:#0284c7;border:none;border-radius:4px;padding:6px 14px;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer">
+            Modelo OSI (Capas 1 a 7)
+          </button>
+          <button class="osi-nav-tab" id="osi-tab-btn-inbound" style="background:#1e293b;border:none;border-radius:4px;padding:6px 14px;color:#94a3b8;font-size:11.5px;font-weight:700;cursor:pointer">
+            Detalles de PDU Entrante
+          </button>
+          <button class="osi-nav-tab" id="osi-tab-btn-outbound" style="background:#1e293b;border:none;border-radius:4px;padding:6px 14px;color:#94a3b8;font-size:11.5px;font-weight:700;cursor:pointer">
+            Detalles de PDU Saliente
+          </button>
+        </div>
+
+        <div id="osi-tab-content" style="flex:1;overflow-y:auto;padding:16px;background:#030712"></div>
+
+        <div class="modal-footer" style="background:#0f172a;padding:10px 18px;border-top:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center">
+          <div id="osi-footer-summary" style="font-size:11px;color:#94a3b8">
+            ✓ Inspección de cabeceras en tiempo real procesada por el motor de red Jaspe.
+          </div>
+          <button id="btn-osi-close-footer" style="background:#334155;border:none;border-radius:4px;padding:6px 14px;color:#f8fafc;font-size:11.5px;cursor:pointer">
+            Cerrar Inspector
+          </button>
+        </div>
+      </div>
+    </div>
+
+    
+    <!-- MODAL GESTOR DE CANALIZACIONES Y CABLEADO ESTRUCTURADO (ANSI/TIA-569) -->
+    <div id="modal-conduit-manager" class="modal-overlay hidden">
+      <div class="modal-box" style="width: 860px; max-width: 95vw; height: 680px; max-height: 90vh; display: flex; flex-direction: column; background: #0b1120; border: 1px solid #334155; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.85); overflow: hidden; resize: both;">
+        <div class="modal-header" style="background: #0f172a; padding: 12px 18px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; cursor: move;">
+          <div style="display:flex;align-items:center;gap:10px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ea7600" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="8" y1="4" x2="8" y2="20"/><line x1="16" y1="4" x2="16" y2="20"/></svg>
+            <h3 id="conduit-modal-title" style="margin:0;font-size:14px;color:#f8fafc;font-weight:700">Canaleta PVC 40x25mm • Tendido de Cableado Estructurado</h3>
+            <span id="conduit-modal-badge" style="background:rgba(234,118,0,0.15);color:#ea7600;border:1px solid rgba(234,118,0,0.3);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">ANSI/TIA-569</span>
+          </div>
+          <div class="window-controls">
+            <button class="win-btn win-btn-min" title="Minimizar">_</button>
+            <button class="win-btn win-btn-max" title="Maximizar / Restaurar">□</button>
+            <button class="win-btn win-btn-close" id="btn-close-conduit-modal" title="Cerrar">&times;</button>
+          </div>
+        </div>
+
+        <div style="background:#090d16;padding:10px 18px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center">
+          <div id="conduit-info-summary" style="font-size:11.5px;color:#cbd5e1">
+            Longitud: <strong id="conduit-length-display" style="color:#38bdf8">0.0 m</strong> | Capacidad: <strong id="conduit-fill-display" style="color:#22c55e">0 / 10 cables ocupados (Factor de llenado: 0%)</strong>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button id="btn-delete-conduit" class="tb-btn" style="background:#7f1d1d;color:#fca5a5;border:1px solid #ef4444;padding:4px 10px;font-weight:700" title="Eliminar este tramo de canaleta">Eliminar Canaleta</button>
+          </div>
+        </div>
+
+        <div id="conduit-slots-container" style="flex:1;overflow-y:auto;padding:16px;background:#030712;display:flex;flex-direction:column;gap:10px">
+          <!-- 10 slots rendered dynamically with scroll -->
+        </div>
+
+        <div class="modal-footer" style="background:#0f172a;padding:10px 18px;border-top:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:11px;color:#94a3b8">Los cables asignados quedan contenidos y protegidos dentro de esta infraestructura física horizontal.</span>
+          <button id="btn-close-conduit-footer" class="tb-btn" style="padding:5px 14px;font-weight:600">Listo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL FLOTANTE INDEPENDIENTE: ANALIZADOR DE PROTOCOLOS WIRESHARK -->
+    <!-- ========================================================================= -->
+    <div id="modal-wireshark" class="modal-overlay hidden" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:transparent !important;pointer-events:none;z-index:99990;display:none;align-items:center;justify-content:center;">
+      <div class="modal-box ws-dialog-box" style="pointer-events:auto;width:1150px;max-width:96vw;height:720px;max-height:92vh;background:#0b0f19;border:1px solid #334155;border-radius:8px;box-shadow:0 24px 60px rgba(0,0,0,0.92);display:flex;flex-direction:column;overflow:hidden;position:relative;resize:both;">
+        <!-- Modal Header with Draggable Handle and Window Controls -->
+        <div class="modal-header" style="background:#0f172a;border-bottom:1px solid #334155;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;cursor:move;user-select:none;">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="font-size:20px">🦈</span>
+            <div>
+              <h3 style="font-size:13.5px;font-weight:700;color:#f8fafc;margin:0">Analizador de Protocolos Wireshark (Captura de Paquetes en Vivo)</h3>
+              <span style="font-size:10.5px;color:#94a3b8">Inspección de tramas, decodificación por capas OSI y análisis de seguridad</span>
+            </div>
+          </div>
+          <div class="window-controls" style="display:flex;align-items:center;gap:6px">
+            <button class="win-btn win-btn-min" id="btn-min-wireshark" title="Minimizar a barra inferior" style="background:#1e293b;border:1px solid #334155;color:#94a3b8;border-radius:3px;width:24px;height:24px;cursor:pointer;font-size:12px;font-weight:bold">—</button>
+            <button class="win-btn win-btn-max" id="btn-max-wireshark" title="Maximizar / Restaurar" style="background:#1e293b;border:1px solid #334155;color:#94a3b8;border-radius:3px;width:24px;height:24px;cursor:pointer;font-size:11px">▢</button>
+            <button class="win-btn win-btn-close" id="btn-close-wireshark" title="Cerrar ventana" style="background:#1e293b;border:1px solid #334155;color:#ef4444;border-radius:3px;width:24px;height:24px;cursor:pointer;font-size:16px;font-weight:bold">&times;</button>
+          </div>
+        </div>
+
+        <!-- Wireshark Filter Toolbar -->
+        <div class="wireshark-filter-bar" style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:#0f172a;border-bottom:1px solid #1e293b;flex-shrink:0">
+          <span style="font-family:monospace;font-size:11.5px;font-weight:700;color:#38bdf8;display:flex;align-items:center;gap:5px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+            Filtro Wireshark:
+          </span>
+          <input type="text" id="packet-filter-input" placeholder="Aplicar filtro de visualización (ej: ip.src == 192.168.1.1, icmp, arp, dhcp, emi)..." style="flex:1;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:5px 10px;font-family:monospace;font-size:11.5px;outline:none">
+          <button id="btn-apply-pkt-filter" style="background:#0284c7;color:#fff;border:none;border-radius:4px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer">Aplicar</button>
+          <button id="btn-clear-pkt-filter" style="background:#334155;color:#94a3b8;border:none;border-radius:4px;padding:5px 10px;font-size:11.5px;cursor:pointer">Limpiar</button>
+          <div style="display:flex;gap:4px;margin-left:8px">
+            <button class="pkt-preset-btn active" data-filter="" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:3px;padding:3px 8px;font-size:10.5px;cursor:pointer">Todos</button>
+            <button class="pkt-preset-btn" data-filter="icmp" style="background:#1e293b;color:#38bdf8;border:1px solid #0284c7;border-radius:3px;padding:3px 8px;font-size:10.5px;cursor:pointer">ICMP</button>
+            <button class="pkt-preset-btn" data-filter="arp" style="background:#1e293b;color:#f59e0b;border:1px solid #d97706;border-radius:3px;padding:3px 8px;font-size:10.5px;cursor:pointer">ARP</button>
+            <button class="pkt-preset-btn" data-filter="dhcp" style="background:#1e293b;color:#60a5fa;border:1px solid #2563eb;border-radius:3px;padding:3px 8px;font-size:10.5px;cursor:pointer">DHCP</button>
+            <button class="pkt-preset-btn" data-filter="emi" style="background:#1e293b;color:#ef4444;border:1px solid #dc2626;border-radius:3px;padding:3px 8px;font-size:10.5px;cursor:pointer">⚠️ EMI/Alertas</button>
+          </div>
+        </div>
+
+        <div id="packet-security-alerts" class="hidden" style="padding:8px 16px;background:#450a0a;border-bottom:1px solid #dc2626;color:#fca5a5;font-size:11.5px;display:flex;align-items:center;gap:8px">
+        </div>
+
+        <!-- Split View: Table on Left/Top and Decoded OSI / Hex on Right/Bottom -->
+        <div class="inspector-layout" style="flex:1;display:flex;overflow:hidden;min-height:0">
+          <div class="inspector-table-wrapper" style="flex:3;overflow-y:auto;border-right:1px solid #1e293b">
+            <table class="inspector-table" style="width:100%;border-collapse:collapse;font-size:11px;font-family:monospace">
+              <thead style="position:sticky;top:0;background:#0f172a;z-index:2">
+                <tr>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">No.</th>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">Tiempo</th>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">Origen</th>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">Destino</th>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">Protocolo</th>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">Capa OSI</th>
+                  <th style="padding:6px 8px;text-align:left;color:#94a3b8;border-bottom:1px solid #334155">Info Paquete</th>
+                </tr>
+              </thead>
+              <tbody id="packet-log-tbody">
+                <tr><td colspan="7" class="empty-msg" style="text-align:center;padding:30px;color:#64748b">No hay captura de paquetes activa. Genere tráfico con Ping, DHCP o simulación.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="inspector-details-view" id="packet-detail-view" style="flex:2;overflow-y:auto;padding:14px;background:#070b14;display:flex;flex-direction:column;gap:10px">
+            <h4 style="color:#f8fafc;font-size:12px;margin:0;border-bottom:1px solid #1e293b;padding-bottom:6px">Detalle de Tramas por Capa OSI</h4>
+            <div class="empty-details" style="color:#64748b;font-size:11px;font-style:italic">Selecciona un paquete en la tabla para inspeccionar sus encabezados de Capa 2, 3 y 4.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  <script src="assets/vendor/pdf.min.js"></script>
+  <script src="js/blueprintManager.js?v=1794467000000"></script>
+  <script src="js/wifiCoverageEngine.js?v=1794467000000"></script>
+  <script src="js/budgetAndZones.js?v=1794467000000"></script>
+  <script src="js/deviceModel.js?v=1794467000000"></script>
+  <script src="js/networkEngine.js?v=1794467000000"></script>
+  <script src="js/canvas.js?v=1794467000000"></script>
+  <script src="js/cliEngine.js?v=1794467000000"></script>
+  <script src="js/physicalView.js?v=1794500000000"></script>
+  <script src="js/templates.js?v=1794467000000"></script>
+  <script src="js/exportImport.js?v=1794467000000"></script>
+  <script src="js/soundEngine.js?v=1794467000000"></script>
+  <script src="js/subnetCalc.js?v=1794467000000"></script>
+  <script src="js/guidedLabs.js?v=1794467000000"></script>
+  <script src="js/mcpBundle.js?v=1794467000000"></script>
+  <script src="js/ciscoDeviceDialogManager.js?v=1794467000000"></script>
+  <script src="js/networkConfig.js?v=1795600000000"></script>
+  <script src="js/authManager.js?v=1795600000000"></script>
+  <script src="js/homeHub.js?v=1795500000000"></script>
+  <script src="js/onboardingTutorial.js?v=1795500000000"></script>
+  <script src="js/collaborationEngine.js?v=1795500000000"></script>
+  <script src="js/classroomManager.js?v=1795500000000"></script>
+  <script src="js/auditLogger.js?v=1795500000000"></script>
+  <script src="js/app.js?v=1795500000000"></script>
+
+  <!-- MODAL: DIAGNOSTIC LEVEL TEST (UNA SOLA VEZ POR DISPOSITIVO) -->
+  <div id="modal-diagnostic-test" class="modal-dialog-backdrop" style="display:none"></div>
+
+  <!-- MODAL: PROGRAM PREFERENCES & VISUAL THEMES (ESTILO DISCORD) -->
+  <div id="modal-app-preferences" class="modal-dialog-backdrop" style="display:none"></div>
+
+  <!-- DOCK BAR FOR MINIMIZED WINDOWS & MODALS (TASKBAR HORIZONTAL) -->
+  <div id="minimized-windows-dock" class="minimized-windows-dock"></div>
+</body>
+</html>
