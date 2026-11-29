@@ -247,8 +247,13 @@
       this._suppressOutboundSync = true;
       try {
         const jsonStr = typeof topologyData === 'string' ? topologyData : JSON.stringify(topologyData);
+        const prevSelId = window.app.selectedNode?.id || null;
         if (typeof ExportImportManager !== 'undefined' && ExportImportManager.importFromJSON) {
           ExportImportManager.importFromJSON(window.app.engine, jsonStr);
+        }
+        if (prevSelId) {
+          window.app.selectedNode = window.app.engine.nodes.get(prevSelId) || null;
+          window.app.updatePropertiesUI?.(window.app.selectedNode);
         }
         window.app.updateOutlinerUI?.();
         window.app.updateSceneStats?.();
@@ -464,6 +469,11 @@
           break;
         }
 
+        case 'TEACHER_UI_STATE_LIVE': {
+          this._applyTeacherUiStateLive(msg);
+          break;
+        }
+
         // ONLINE P2P COLLABORATIVE ROOMS
         case 'COLLAB_ROOM_JOINED': {
           this.activeCollabRoom = msg.room.id;
@@ -557,6 +567,7 @@
         type: 'TEACHER_BROADCAST_START',
         topology: topo
       });
+      this._startTeacherUiStreaming();
 
       this.showToast('📡 Transmitiendo tu lienzo en vivo de forma obligatoria a las pantallas de los estudiantes.', 'success');
     }
@@ -564,9 +575,160 @@
     stopTeacherBroadcast() {
       if (!this.isBroadcastingClass) return;
       this.isBroadcastingClass = false;
+      this._stopTeacherUiStreaming();
       this.updateTeacherBroadcastButtonState();
       this.sendRaw({ type: 'TEACHER_BROADCAST_STOP' });
       this.showToast('Transmisión de clase en vivo finalizada. Los estudiantes recuperaron sus lienzos.', 'info');
+    }
+
+    _captureTeacherUiSnapshot(cursorCoords = null) {
+      const is3D = Boolean(document.getElementById('btn-dimension-3d')?.classList.contains('active'));
+      const isPhysical = Boolean(document.getElementById('btn-view-physical')?.classList.contains('active'));
+
+      // Detect any open Cisco Device Dialog (Router/Switch/PC/Server/IoT)
+      let openDevice = null;
+      const openWin = Array.from(document.querySelectorAll('.cisco-device-window, .device-dialog-window')).find(el => {
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.visibility !== 'hidden';
+      });
+      if (openWin) {
+        const titleEl = openWin.querySelector('.cisco-win-title, .device-win-title, h3, .title');
+        const activeTabEl = openWin.querySelector('.cisco-tab-btn.active, .tab-btn.active');
+        const cliOut = openWin.querySelector('.cli-output, pre.terminal-output, .ios-terminal-output');
+        const cliIn = openWin.querySelector('.cli-input, input.ios-cli-input');
+        openDevice = {
+          title: titleEl ? titleEl.innerText.trim() : 'Dispositivo en Configuración',
+          tab: activeTabEl ? activeTabEl.innerText.trim() : 'Configuración',
+          cliTail: cliOut ? cliOut.innerText.slice(-900) : '',
+          cliDraft: cliIn ? (cliIn.value || '') : ''
+        };
+      }
+
+      // Detect any open program modal/panel (Wireshark, Subnets, Labs, Nmap, Budget, etc.)
+      let openPanel = null;
+      const modalChecks = [
+        { id: 'wireshark-floating-window', name: '🦈 Analizador Wireshark en Vivo' },
+        { id: 'modal-guided-labs', name: '🎒 Prácticas Guiadas Cisco' },
+        { id: 'modal-subnet-calc', name: '🧮 Calculadora de Subredes VLSM' },
+        { id: 'modal-nmap-scanner', name: '🛡️ Escáner de Puertos Nmap' },
+        { id: 'modal-flow-graph', name: '📈 Diagrama de Flujo Wireshark' },
+        { id: 'modal-budget-bom', name: '💲 Presupuesto y Materiales (BOM)' },
+        { id: 'modal-blueprint-calibrate', name: '📐 Plano de Planta Arquitectónico' }
+      ];
+      for (const m of modalChecks) {
+        const el = document.getElementById(m.id);
+        if (el && window.getComputedStyle(el).display !== 'none') {
+          openPanel = { id: m.id, name: m.name };
+          break;
+        }
+      }
+
+      return {
+        cursor: cursorCoords || this._lastTeacherCursor || null,
+        viewMode: { dim: is3D ? '3d' : '2d', view: isPhysical ? 'physical' : 'logical' },
+        openDevice,
+        openPanel
+      };
+    }
+
+    _startTeacherUiStreaming() {
+      this._stopTeacherUiStreaming();
+      let lastCursorSent = 0;
+      this._teacherMouseHandler = (e) => {
+        if (!this.isBroadcastingClass) return;
+        const now = Date.now();
+        this._lastTeacherCursor = {
+          nx: Math.max(0, Math.min(1, e.clientX / Math.max(1, window.innerWidth))),
+          ny: Math.max(0, Math.min(1, e.clientY / Math.max(1, window.innerHeight)))
+        };
+        if (now - lastCursorSent < 70) return;
+        lastCursorSent = now;
+        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot(this._lastTeacherCursor) });
+      };
+      document.addEventListener('mousemove', this._teacherMouseHandler, { passive: true });
+      this._teacherUiTimer = setInterval(() => {
+        if (!this.isBroadcastingClass) return;
+        this.sendRaw({ type: 'TEACHER_UI_STATE', ...this._captureTeacherUiSnapshot() });
+      }, 300);
+    }
+
+    _stopTeacherUiStreaming() {
+      if (this._teacherMouseHandler) {
+        document.removeEventListener('mousemove', this._teacherMouseHandler);
+        this._teacherMouseHandler = null;
+      }
+      if (this._teacherUiTimer) {
+        clearInterval(this._teacherUiTimer);
+        this._teacherUiTimer = null;
+      }
+    }
+
+    _applyTeacherUiStateLive(msg) {
+      if (!this.isReceivingTeacherBroadcast) return;
+      if (document.body.classList.contains('in-hub')) return;
+
+      // 1. Live Teacher Cursor
+      if (msg.cursor && typeof msg.cursor.nx === 'number' && typeof msg.cursor.ny === 'number') {
+        let cur = document.getElementById('teacher-remote-cursor');
+        if (!cur) {
+          cur = document.createElement('div');
+          cur.id = 'teacher-remote-cursor';
+          cur.style.cssText = 'position:fixed;pointer-events:none;z-index:99997;transition:left 65ms linear,top 65ms linear;display:flex;align-items:flex-start;gap:4px';
+          cur.innerHTML = `
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#38bdf8" stroke="#0f172a" stroke-width="1.8" style="filter:drop-shadow(0 2px 4px rgba(0,0,0,0.8))">
+              <polygon points="3 2 20 12 12 14 9 21 3 2"></polygon>
+            </svg>
+            <span style="background:#0284c7;color:#fff;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.6)">${this._esc(msg.teacherName || 'Docente')}</span>
+          `;
+          document.body.appendChild(cur);
+        }
+        cur.style.display = 'flex';
+        cur.style.left = Math.round(msg.cursor.nx * window.innerWidth) + 'px';
+        cur.style.top = Math.round(msg.cursor.ny * window.innerHeight) + 'px';
+      }
+
+      // 2. Sync 2D/3D and Lógica/Racks view
+      if (msg.viewMode) {
+        if (msg.viewMode.dim === '3d' && !document.getElementById('btn-dimension-3d')?.classList.contains('active')) {
+          document.getElementById('btn-dimension-3d')?.click();
+        } else if (msg.viewMode.dim === '2d' && !document.getElementById('btn-dimension-2d')?.classList.contains('active')) {
+          document.getElementById('btn-dimension-2d')?.click();
+        }
+        if (msg.viewMode.view === 'physical' && !document.getElementById('btn-view-physical')?.classList.contains('active')) {
+          document.getElementById('btn-view-physical')?.click();
+        } else if (msg.viewMode.view === 'logical' && !document.getElementById('btn-view-logical')?.classList.contains('active')) {
+          document.getElementById('btn-view-logical')?.click();
+        }
+      }
+
+      // 3. Mirror open Device Config / CLI or Program Panel (Read-Only spectator overlay)
+      let overlay = document.getElementById('student-mirror-overlay');
+      if (msg.openDevice || msg.openPanel) {
+        if (!overlay) {
+          overlay = document.createElement('div');
+          overlay.id = 'student-mirror-overlay';
+          overlay.style.cssText = 'position:fixed;bottom:24px;right:24px;width:430px;max-width:92vw;background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;border-radius:10px;padding:12px 14px;z-index:99996;color:#f8fafc;box-shadow:0 12px 36px rgba(0,0,0,0.8);pointer-events:none';
+          document.body.appendChild(overlay);
+        }
+        if (msg.openDevice) {
+          overlay.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span style="font-size:11.5px;font-weight:700;color:#38bdf8">🖥️ ${this._esc(msg.openDevice.title)}</span>
+              <span style="font-size:10px;background:#1e293b;color:#7dd3fc;padding:2px 7px;border-radius:8px">${this._esc(msg.openDevice.tab)}</span>
+            </div>
+            ${msg.openDevice.cliTail ? `
+              <pre style="margin:0;background:#020617;border:1px solid #1e293b;border-radius:6px;padding:8px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#4ade80;max-height:190px;overflow:hidden;white-space:pre-wrap">${this._esc(msg.openDevice.cliTail)}${msg.openDevice.cliDraft ? '\n> ' + this._esc(msg.openDevice.cliDraft) + '▌' : ''}</pre>
+            ` : `<div style="font-size:11px;color:#94a3b8">El docente está inspeccionando/configurando la pestaña <strong>${this._esc(msg.openDevice.tab)}</strong> en vivo.</div>`}
+          `;
+        } else if (msg.openPanel) {
+          overlay.innerHTML = `
+            <div style="font-size:12px;font-weight:700;color:#38bdf8">🪟 Herramienta abierta por el Docente</div>
+            <div style="font-size:12.5px;color:#ffffff;margin-top:4px">${this._esc(msg.openPanel.name)}</div>
+          `;
+        }
+      } else if (overlay) {
+        overlay.remove();
+      }
     }
 
     updateTeacherBroadcastButtonState() {
@@ -594,6 +756,9 @@
       const isTeacher = u.role === 'docente' || u.isMasterStation || window.authManager?.isThisStationPermanentMaster();
       if (isTeacher) return;
 
+      this.isReceivingTeacherBroadcast = true;
+      this._activeTeacherName = msg.teacherName || 'Docente';
+
       // Backup student's own topology the first moment broadcast begins
       if (this._studentSavedTopologyBeforeBroadcast === null) {
         this._studentSavedTopologyBeforeBroadcast = this.serializeCurrentTopology();
@@ -616,6 +781,23 @@
         window.app.canvasRenderer.cancelCableMode?.();
       }
 
+      // Full-screen interactive lockout shield (student cannot click simulator buttons/dialogs; only Hub Principal)
+      let shield = document.getElementById('student-broadcast-lock-shield');
+      if (!shield) {
+        shield = document.createElement('div');
+        shield.id = 'student-broadcast-lock-shield';
+        shield.style.cssText = 'position:fixed;inset:0;z-index:99990;background:transparent;cursor:not-allowed;pointer-events:auto';
+        shield.title = 'Modo Espectador: viendo clase en vivo del docente (usa Hub Principal para salir)';
+        document.body.appendChild(shield);
+      }
+      shield.style.display = document.body.classList.contains('in-hub') ? 'none' : 'block';
+
+      const hubBtn = document.getElementById('btn-nav-home-hub');
+      if (hubBtn) {
+        hubBtn.style.position = 'relative';
+        hubBtn.style.zIndex = '99998';
+      }
+
       if (msg.topology) {
         this.applyRemoteTopologySilently(msg.topology);
       }
@@ -627,15 +809,29 @@
         banner.style.cssText = 'position:fixed;top:38px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.96);border:1.5px solid #38bdf8;color:#f8fafc;padding:7px 20px;border-radius:24px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:10px;z-index:99999;box-shadow:0 8px 28px rgba(0,0,0,0.75);pointer-events:auto';
         document.body.appendChild(banner);
       }
+      banner.style.display = document.body.classList.contains('in-hub') ? 'none' : 'flex';
       banner.innerHTML = `
         <span style="width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444;display:inline-block"></span>
         <span style="color:#38bdf8">CLASE EXPLICATIVA EN VIVO:</span>
-        <span>Viendo pantalla de <strong>${this._esc(msg.teacherName || 'Docente')}</strong> en tiempo real (Solo Observación)</span>
+        <span>Viendo pantalla de <strong>${this._esc(msg.teacherName || 'Docente')}</strong> (Solo Observación)</span>
+        <button id="btn-broadcast-goto-hub" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:12px;padding:3px 10px;font-size:11px;cursor:pointer">🏠 Hub Principal</button>
       `;
+      const goHub = banner.querySelector('#btn-broadcast-goto-hub');
+      if (goHub) goHub.onclick = () => window.homeHub?.show?.();
     }
 
     _releaseMandatoryTeacherBroadcast() {
+      this.isReceivingTeacherBroadcast = false;
+      this._activeTeacherName = null;
       document.getElementById('student-teacher-broadcast-banner')?.remove();
+      document.getElementById('student-broadcast-lock-shield')?.remove();
+      document.getElementById('teacher-remote-cursor')?.remove();
+      document.getElementById('student-mirror-overlay')?.remove();
+      const hubBtn = document.getElementById('btn-nav-home-hub');
+      if (hubBtn) {
+        hubBtn.style.position = '';
+        hubBtn.style.zIndex = '';
+      }
       if (window.app && window.app.canvasRenderer) {
         window.app.canvasRenderer.isReadOnly = false;
         window.app.canvasRenderer.isLockedByBroadcast = false;
@@ -643,6 +839,9 @@
       if (this._studentSavedTopologyBeforeBroadcast !== null) {
         this.applyRemoteTopologySilently(this._studentSavedTopologyBeforeBroadcast);
         this._studentSavedTopologyBeforeBroadcast = null;
+      }
+      if (document.body.classList.contains('in-hub')) {
+        window.homeHub?.render?.();
       }
       this.showToast('La transmisión explicativa del docente finalizó. Tu proyecto ha sido restaurado.', 'info');
     }

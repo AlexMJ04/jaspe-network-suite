@@ -569,6 +569,28 @@ function handleWsMessage(sock, msg) {
       break;
     }
 
+    case 'TEACHER_UI_STATE': {
+      const uiPayload = {
+        type: 'TEACHER_UI_STATE_LIVE',
+        teacherUser: m.username || 'docente',
+        teacherName: m.fullName || m.username || 'Docente',
+        cursor: msg.cursor || null,
+        viewMode: msg.viewMode || null,
+        openDevice: msg.openDevice || null,
+        openPanel: msg.openPanel || null,
+        timestamp: Date.now()
+      };
+      if (m.isLanMode && (m.isMasterStation || m.role === 'docente')) {
+        wsBroadcast(uiPayload, (s) => s !== sock && s.meta && s.meta.isLanMode && !s.meta.isMasterStation);
+      } else if (!m.isLanMode && m.role === 'docente') {
+        const targetClasses = db.classrooms.filter(c => c.teacher === m.username && (!msg.classId || c.id === msg.classId));
+        const allowedStudents = new Set();
+        targetClasses.forEach(c => (c.students || []).forEach(st => allowedStudents.add(st.username)));
+        wsBroadcast(uiPayload, (s) => s !== sock && s.meta && !s.meta.isLanMode && allowedStudents.has(s.meta.username));
+      }
+      break;
+    }
+
     case 'TEACHER_BROADCAST_STOP': {
       if (m.isLanMode) {
         lanBroadcastState = { active: false, teacherUser: null, teacherName: null, topology: null, timestamp: Date.now() };

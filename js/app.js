@@ -9323,6 +9323,7 @@ class App {
       this.engine.updateLinkStatuses();
       this.updateDiagnosticsUI();
       this.canvasRenderer?.render();
+      window.collaborationEngine?.pushLocalTopologyChange?.(true);
       this._showToast(`🔌 ${node.name} apagado (Power OFF)`, 'warning');
       return;
     }
@@ -9345,12 +9346,13 @@ class App {
     if (isRouter) bootDuration = 65000; // Routers Cisco ISR: ~65s (POST, ROMmon, descompresión IOS DRAM, NVRAM)
     else if (isSwitch) bootDuration = 48000; // Switches Cisco Catalyst: ~48s (POST ASIC, prueba memoria, STP init)
     else if (isServer) bootDuration = 52000; // Servidores: ~52s (POST, RAID init, demonios)
-    else if (isModem || isAP) bootDuration = 22000; // Módems / APs: ~22s (DOCSIS / RF sync)
     else if (isAP) bootDuration = 9000; // Puntos de Acceso: 9.0s (Calibración de radio 2.4/5GHz y firmware)
+    else if (isModem) bootDuration = 22000; // Módems: ~22s (DOCSIS / RF sync)
 
     this._syncPowerUI(node);
     this.engine.updateLinkStatuses();
     this.canvasRenderer?.render();
+    window.collaborationEngine?.pushLocalTopologyChange?.(true);
     this._showToast(`⏳ ${node.name}: Ejecutando POST de hardware e inicializando sistema...`, 'info');
 
     // 3 Dots Animation loop
@@ -9375,6 +9377,7 @@ class App {
       this.engine.updateLinkStatuses();
       this.updateDiagnosticsUI();
       this.canvasRenderer?.render();
+      window.collaborationEngine?.pushLocalTopologyChange?.(true);
       try { this.soundEngine?.playPingSuccess?.(); } catch (e) {}
       this._showToast(`⚡ ${node.name} encendido y operativo (POST OK).`, 'success');
     }, bootDuration);

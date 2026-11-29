@@ -88,6 +88,12 @@
 
     show() {
       document.body.classList.add('in-hub');
+      const shield = document.getElementById('student-broadcast-lock-shield');
+      if (shield) shield.style.display = 'none';
+      const banner = document.getElementById('student-teacher-broadcast-banner');
+      if (banner) banner.style.display = 'none';
+      const cursor = document.getElementById('teacher-remote-cursor');
+      if (cursor) cursor.style.display = 'none';
       this.render();
     }
 
@@ -95,6 +101,12 @@
       document.body.classList.remove('in-hub');
       const hubEl = document.getElementById('home-hub-view');
       if (hubEl) hubEl.style.display = '';
+      if (window.collaborationEngine?.isReceivingTeacherBroadcast) {
+        const shield = document.getElementById('student-broadcast-lock-shield');
+        if (shield) shield.style.display = 'block';
+        const banner = document.getElementById('student-teacher-broadcast-banner');
+        if (banner) banner.style.display = 'flex';
+      }
       if (window.app && window.app.canvasRenderer) {
         setTimeout(() => {
           window.app.canvasRenderer.resizeCanvas();
@@ -771,6 +783,20 @@
         </header>
 
         <main class="hub-main-container">
+          ${window.collaborationEngine?.isReceivingTeacherBroadcast ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(14,165,233,0.14);border:1.5px solid #38bdf8;border-radius:8px;padding:12px 16px;margin-bottom:14px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:10px">
+                <span style="width:10px;height:10px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444;display:inline-block"></span>
+                <div>
+                  <div style="font-size:13px;font-weight:700;color:#ffffff">📡 Clase Explicativa en Vivo Activa</div>
+                  <div style="font-size:11.5px;color:#bae6fd">El docente <strong>${this.escapeHtml(window.collaborationEngine._activeTeacherName || 'Docente')}</strong> está transmitiendo su pantalla en este momento.</div>
+                </div>
+              </div>
+              <button class="hub-btn-open-proj" id="btn-hub-return-to-class" style="background:#0284c7;padding:8px 16px;font-size:12px;font-weight:700">
+                📺 Volver a la Clase en Vivo
+              </button>
+            </div>
+          ` : ''}
           <div class="hub-hero-banner">
             <div>
               <h2 class="hub-greeting-title">${t.hubWelcome || 'Bienvenido'}, ${this.escapeHtml(u.fullName || u.username)}</h2>
@@ -871,6 +897,9 @@
 
       const btnGo = hubEl.querySelector('#hub-btn-goto-canvas');
       if (btnGo) btnGo.onclick = () => this.hide();
+
+      const btnReturnClass = hubEl.querySelector('#btn-hub-return-to-class');
+      if (btnReturnClass) btnReturnClass.onclick = () => this.hide();
 
       const btnLogoutAlt = hubEl.querySelector('#hub-btn-logout-alt');
       if (btnLogoutAlt) {
