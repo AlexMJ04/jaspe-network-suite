@@ -4,13 +4,19 @@
 
 class ExportImportManager {
   static exportToJSON(engine) {
+    const bpMgr = window.app?.canvasRenderer?.blueprintManager;
+    const bzMgr = window.app?.budgetAndZones || window.budgetAndZones;
     const data = {
       version: '2026.1',
       app: 'Jaspe Packet Tracer God Edition',
       timestamp: new Date().toISOString(),
       nodes: Array.from(engine.nodes.values()),
       links: engine.links,
-      conduits: engine.conduits ? Array.from(engine.conduits.values()) : []
+      conduits: engine.conduits ? Array.from(engine.conduits.values()) : [],
+      notes: Array.isArray(engine.notes) ? engine.notes : [],
+      emiSources: engine.emiSources ? Array.from(engine.emiSources.values()) : [],
+      blueprint: bpMgr?.serializeForSync ? bpMgr.serializeForSync() : null,
+      cadZones: Array.isArray(bzMgr?.zones) ? bzMgr.zones : []
     };
     return JSON.stringify(data, null, 2);
   }
@@ -79,6 +85,29 @@ class ExportImportManager {
 
       if (data.notes && Array.isArray(data.notes)) {
         engine.notes = data.notes;
+      }
+
+      if (data.conduits && Array.isArray(data.conduits) && engine.conduits) {
+        data.conduits.forEach(c => {
+          if (c && c.id) engine.conduits.set(c.id, c);
+        });
+      }
+
+      if (data.emiSources && Array.isArray(data.emiSources) && engine.emiSources) {
+        engine.emiSources.clear();
+        data.emiSources.forEach(e => {
+          if (e && e.id) engine.emiSources.set(e.id, e);
+        });
+      }
+
+      const bpMgr = window.app?.canvasRenderer?.blueprintManager;
+      if (bpMgr && typeof bpMgr.applySyncedState === 'function') {
+        bpMgr.applySyncedState(data.blueprint || null);
+      }
+
+      const bzMgr = window.app?.budgetAndZones || window.budgetAndZones;
+      if (bzMgr && Array.isArray(data.cadZones)) {
+        bzMgr.zones = data.cadZones;
       }
 
       engine.runDiagnostics();

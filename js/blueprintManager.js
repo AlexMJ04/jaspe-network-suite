@@ -43,6 +43,7 @@ class BlueprintManager {
     if (pxPerMeter > 1 && pxPerMeter < 500) {
       this.pxPerMeter = Number(pxPerMeter);
       if (this.canvasRenderer) this.canvasRenderer.render();
+      window.collaborationEngine?.pushLocalTopologyChange?.(true);
     }
   }
 
@@ -86,7 +87,10 @@ class BlueprintManager {
           this.visible = true;
           this.vectorizedPath = null;
           this.isVectorized = false;
+          this._cachedSyncSrc = null;
+          this._cachedSyncDataUrl = null;
           if (this.canvasRenderer) this.canvasRenderer.render();
+          window.collaborationEngine?.pushLocalTopologyChange?.(true);
           resolve(true);
         };
         img.onerror = reject;
@@ -124,7 +128,10 @@ class BlueprintManager {
         this.x = -this.width / 2;
         this.y = -this.height / 2;
         this.visible = true;
+        this._cachedSyncSrc = null;
+        this._cachedSyncDataUrl = null;
         if (this.canvasRenderer) this.canvasRenderer.render();
+        window.collaborationEngine?.pushLocalTopologyChange?.(true);
       };
       img.src = dataUrl;
       return true;
@@ -134,6 +141,88 @@ class BlueprintManager {
     }
   }
 
+  // Serialize blueprint (compressed & cached) for live sync / supervision / save
+  serializeForSync() {
+    if (!this.image || !this.image.src) return null;
+    try {
+      let dataUrl = this._cachedSyncDataUrl;
+      if (!dataUrl || this._cachedSyncSrc !== this.image.src) {
+        const maxDim = 1400;
+        const w = this.image.naturalWidth || this.width || 800;
+        const h = this.image.naturalHeight || this.height || 600;
+        const ratio = Math.min(1, maxDim / Math.max(w, h, 1));
+        const cw = Math.max(1, Math.round(w * ratio));
+        const ch = Math.max(1, Math.round(h * ratio));
+        const off = document.createElement('canvas');
+        off.width = cw;
+        off.height = ch;
+        const ctx = off.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(this.image, 0, 0, cw, ch);
+        dataUrl = off.toDataURL('image/jpeg', 0.80);
+        this._cachedSyncSrc = this.image.src;
+        this._cachedSyncDataUrl = dataUrl;
+      }
+      return {
+        fileName: this.fileName || 'Plano',
+        x: this.x,
+        y: this.y,
+        scale: this.scale,
+        opacity: this.opacity,
+        visible: this.visible,
+        width: this.width,
+        height: this.height,
+        pxPerMeter: this.pxPerMeter,
+        showGrid: this.showGrid,
+        dataUrl
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // Apply remote blueprint state (broadcast / supervision / project load)
+  applySyncedState(bpData) {
+    if (!bpData || !bpData.dataUrl) {
+      if (this.image) {
+        this.image = null;
+        this.fileName = '';
+        this.width = 0;
+        this.height = 0;
+        this.visible = false;
+        this._lastAppliedDataUrl = null;
+        if (this.canvasRenderer) this.canvasRenderer.render();
+      }
+      return;
+    }
+    this.fileName = bpData.fileName || 'Plano';
+    this.x = Number(bpData.x || 0);
+    this.y = Number(bpData.y || 0);
+    this.scale = Number(bpData.scale || 1.0);
+    this.opacity = typeof bpData.opacity === 'number' ? bpData.opacity : 0.70;
+    this.visible = bpData.visible !== false;
+    this.width = Number(bpData.width || 0);
+    this.height = Number(bpData.height || 0);
+    if (bpData.pxPerMeter) this.pxPerMeter = Number(bpData.pxPerMeter);
+    if (typeof bpData.showGrid === 'boolean') this.showGrid = bpData.showGrid;
+
+    if (this._lastAppliedDataUrl === bpData.dataUrl && this.image) {
+      if (this.canvasRenderer) this.canvasRenderer.render();
+      return;
+    }
+    this._lastAppliedDataUrl = bpData.dataUrl;
+    const img = new Image();
+    img.onload = () => {
+      this.image = img;
+      if (!this.width) this.width = img.naturalWidth || img.width;
+      if (!this.height) this.height = img.naturalHeight || img.height;
+      this.crispCanvas = null;
+      if (this.canvasRenderer) this.canvasRenderer.render();
+    };
+    img.src = bpData.dataUrl;
+  }
+
   // Clear current blueprint completely from canvas
   clearBlueprint() {
     this.image = null;
@@ -141,6 +230,9 @@ class BlueprintManager {
     this.vectorizedPath = null;
     this.isVectorized = false;
     this.crispCanvas = null;
+    this._cachedSyncSrc = null;
+    this._cachedSyncDataUrl = null;
+    this._lastAppliedDataUrl = null;
     this.width = 0;
     this.height = 0;
     this.visible = false;
@@ -154,6 +246,7 @@ class BlueprintManager {
       if (this.canvasRenderer.blueprint) this.canvasRenderer.blueprint = null;
       this.canvasRenderer.render();
     }
+    window.collaborationEngine?.pushLocalTopologyChange?.(true);
     if (window.app?._showToast) {
       window.app._showToast('Plano arquitectónico retirado completamente del lienzo.', 'info');
     }

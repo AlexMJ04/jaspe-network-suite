@@ -211,6 +211,7 @@ class BudgetAndZoneManager {
   _saveZones() {
     try {
       localStorage.setItem('jaspe_cad_zones', JSON.stringify(this.zones));
+      window.collaborationEngine?.pushLocalTopologyChange?.(true);
     } catch (e) {
       console.warn('Error saving CAD zones:', e);
     }
