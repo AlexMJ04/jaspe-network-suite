@@ -16,7 +16,9 @@ class ExportImportManager {
       notes: Array.isArray(engine.notes) ? engine.notes : [],
       emiSources: engine.emiSources ? Array.from(engine.emiSources.values()) : [],
       blueprint: bpMgr?.serializeForSync ? bpMgr.serializeForSync() : null,
-      cadZones: Array.isArray(bzMgr?.zones) ? bzMgr.zones : []
+      cadZones: Array.isArray(bzMgr?.zones) ? bzMgr.zones : [],
+      canvasTexts: window.canvasTextAndTables?.texts || [],
+      canvasTables: window.canvasTextAndTables?.tables || []
     };
     return JSON.stringify(data, null, 2);
   }
@@ -108,6 +110,10 @@ class ExportImportManager {
       const bzMgr = window.app?.budgetAndZones || window.budgetAndZones;
       if (bzMgr && Array.isArray(data.cadZones)) {
         bzMgr.zones = data.cadZones;
+      }
+
+      if (window.canvasTextAndTables && typeof window.canvasTextAndTables.applySynced === 'function') {
+        window.canvasTextAndTables.applySynced(data.canvasTexts || [], data.canvasTables || []);
       }
 
       engine.runDiagnostics();

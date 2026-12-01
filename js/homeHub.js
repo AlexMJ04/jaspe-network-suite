@@ -203,6 +203,11 @@
       const proj = this.getProjects().find(p => p.id === id);
       if (!proj) return;
 
+      // Local device projects are 100% detached from Cloud Rooms (never alter cloud state)
+      if (window.collaborationEngine?.activeCollabRoom) {
+        window.collaborationEngine.leaveOnlineRoom(true);
+      }
+
       this.hide();
       if (window.app && window.app.engine && proj.data) {
         if (typeof ExportImportManager !== 'undefined' && ExportImportManager.importFromJSON) {

@@ -1,0 +1,431 @@
+/**
+ * ============================================================================
+ * JASPE NETWORK SUITE — UNIVERSAL FLOATING CHANGE HISTORY MANAGER
+ * Non-blocking draggable/resizable/minimizable/maximizable floating window.
+ * Works in ALL modes: Guest, Local, LAN, Online Collab, Student, Teacher Supervision.
+ * ============================================================================
+ */
+(function (window) {
+  'use strict';
+
+  class ChangeHistoryManager {
+    constructor() {
+      this.entries = []; // [{ id, actorUser, actorName, action, category, timestamp, snapshot }]
+      this.activeFilter = 'all';
+      this.isOpen = false;
+      this.isMinimized = false;
+      this.isMaximized = false;
+      this._savedRect = null;
+      this._hooksInstalled = false;
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => this.init());
+      } else {
+        this.init();
+      }
+    }
+
+    init() {
+      this._injectToolbarButton();
+      setTimeout(() => this._installAppHooks(), 800);
+    }
+
+    _esc(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    _injectToolbarButton() {
+      if (document.getElementById('btn-open-change-history')) return;
+      const nmapBtn = document.getElementById('tb-nmap-scanner');
+      const toolbarGroup = nmapBtn ? nmapBtn.parentElement : document.getElementById('main-toolbar');
+      if (!toolbarGroup) return;
+
+      const btn = document.createElement('button');
+      btn.id = 'btn-open-change-history';
+      btn.className = 'tb-btn';
+      btn.title = 'Historial de Cambios (Ver actividad y restaurar versiones)';
+      // Classic Google-style History icon (counter-clockwise arrow around clock) adapted to suite palette
+      btn.innerHTML = `
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ff9d33">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+          <path d="M12 7v5l3 2"></path>
+        </svg>
+        <span style="margin-left:4px">Historial</span>
+      `;
+      btn.onclick = () => this.toggleWindow();
+      toolbarGroup.appendChild(btn);
+    }
+
+    _installAppHooks() {
+      if (this._hooksInstalled || !window.app || !window.app.engine) return;
+      this._hooksInstalled = true;
+
+      const app = window.app;
+      const eng = app.engine;
+
+      // 1. Hook node spawn
+      if (typeof app.spawnNodeAt === 'function' && !app._histWrappedSpawn) {
+        app._histWrappedSpawn = true;
+        const origSpawn = app.spawnNodeAt.bind(app);
+        app.spawnNodeAt = (...args) => {
+          const res = origSpawn(...args);
+          if (res && !window.collaborationEngine?._suppressOutboundSync) {
+            this.record(`Colocó ${res.name || args[0]}`, 'nodes', true);
+          }
+          return res;
+        };
+      }
+
+      // 2. Hook node delete
+      if (typeof app.deleteNode === 'function' && !app._histWrappedDelete) {
+        app._histWrappedDelete = true;
+        const origDel = app.deleteNode.bind(app);
+        app.deleteNode = (nodeId) => {
+          const node = eng.nodes.get(nodeId);
+          const beforeSnap = node ? window.collaborationEngine?.serializeCurrentTopology?.() : null;
+          const res = origDel(nodeId);
+          if (node && !eng.nodes.has(nodeId) && !window.collaborationEngine?._suppressOutboundSync) {
+            this.record(`Eliminó ${node.name || nodeId}`, 'nodes', false, beforeSnap);
+          }
+          return res;
+        };
+      }
+
+      // 3. Hook power toggle
+      if (typeof app.toggleNodePower === 'function' && !app._histWrappedPower) {
+        app._histWrappedPower = true;
+        const origPow = app.toggleNodePower.bind(app);
+        app.toggleNodePower = (node) => {
+          const wasOn = Boolean(node?.powerOn || node?.bootState === 'booting');
+          const res = origPow(node);
+          if (node && !window.collaborationEngine?._suppressOutboundSync) {
+            this.record(`${wasOn ? 'Apagó' : 'Encendió'} ${node.name}`, 'config', false);
+          }
+          return res;
+        };
+      }
+
+      // 4. Hook cable connect & disconnect
+      if (typeof eng.connectPorts === 'function' && !eng._histWrappedConnect) {
+        eng._histWrappedConnect = true;
+        const origConn = eng.connectPorts.bind(eng);
+        eng.connectPorts = (srcId, srcPort, dstId, dstPort, cableType, waypoints) => {
+          const ok = origConn(srcId, srcPort, dstId, dstPort, cableType, waypoints);
+          if (ok && cableType !== 'wireless' && !window.collaborationEngine?._suppressOutboundSync) {
+            const s = eng.nodes.get(srcId)?.name || srcId;
+            const d = eng.nodes.get(dstId)?.name || dstId;
+            this.record(`Conectó ${s} (${srcPort}) ↔ ${d} (${dstPort})`, 'cables', true);
+          }
+          return ok;
+        };
+      }
+
+      if (typeof eng.disconnectLink === 'function' && !eng._histWrappedDisconnect) {
+        eng._histWrappedDisconnect = true;
+        const origDisc = eng.disconnectLink.bind(eng);
+        eng.disconnectLink = (nodeId, portName) => {
+          const n = eng.nodes.get(nodeId);
+          const hadLink = Boolean(n?.interfaces?.[portName]?.connectedTo);
+          const beforeSnap = hadLink ? window.collaborationEngine?.serializeCurrentTopology?.() : null;
+          const res = origDisc(nodeId, portName);
+          if (hadLink && !window.collaborationEngine?._suppressOutboundSync) {
+            this.record(`Desconectó cable en ${n?.name || nodeId} (${portName})`, 'cables', false, beforeSnap);
+          }
+          return res;
+        };
+      }
+    }
+
+    record(action, category = 'general', captureCurrentSnapshot = false, customSnapshot = null) {
+      if (window.app?.canvasRenderer?.isLockedByBroadcast) return;
+      const u = window.authManager?.getCurrentUser();
+      const actorUser = u ? (u.username || u.stationId || 'local') : 'invitado';
+      const actorName = u ? (u.fullName || u.username || 'Usuario') : 'Invitado';
+      const snapshot = customSnapshot || (captureCurrentSnapshot ? window.collaborationEngine?.serializeCurrentTopology?.() : null);
+
+      const entry = {
+        id: 'hist_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        actorUser,
+        actorName,
+        action: String(action || 'Cambio realizado').slice(0, 180),
+        category,
+        timestamp: new Date().toISOString(),
+        snapshot
+      };
+
+      this.entries.unshift(entry);
+      if (this.entries.length > 120) this.entries.length = 120;
+
+      // Sync to server if in Cloud Room, LAN Group, or Student session
+      const ce = window.collaborationEngine;
+      if (ce && u && !u.isGuest) {
+        ce.sendRaw({
+          type: 'HISTORY_ENTRY_ADD',
+          id: entry.id,
+          action: entry.action,
+          category: entry.category,
+          timestamp: entry.timestamp,
+          snapshot: entry.snapshot,
+          roomId: ce.activeCollabRoom || null,
+          groupId: ce.activeGroupId || null
+        });
+      }
+
+      if (this.isOpen) this.renderList();
+    }
+
+    onRemoteHistoryEntry(entry) {
+      if (!entry || !entry.id) return;
+      if (this.entries.some(e => e.id === entry.id)) return;
+      this.entries.unshift(entry);
+      if (this.entries.length > 120) this.entries.length = 120;
+      if (this.isOpen) this.renderList();
+    }
+
+    async loadRemoteHistory(scope, scopeId) {
+      if (!scope || !scopeId || !window.collaborationEngine) return;
+      try {
+        const base = window.collaborationEngine.getApiBase();
+        const resp = await fetch(`${base}/api/history?scope=${encodeURIComponent(scope)}&id=${encodeURIComponent(scopeId)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data.entries)) {
+            this.entries = data.entries;
+            if (this.isOpen) this.renderList();
+          }
+        }
+      } catch (e) { }
+    }
+
+    clearLocalHistory() {
+      this.entries = [];
+      if (this.isOpen) this.renderList();
+    }
+
+    toggleWindow() {
+      if (this.isOpen) {
+        this.closeWindow();
+      } else {
+        this.openWindow();
+      }
+    }
+
+    openWindow() {
+      this.isOpen = true;
+      this.isMinimized = false;
+
+      // Refresh remote history if in room, group, or supervising a student
+      const ce = window.collaborationEngine;
+      const cm = window.classroomManager;
+      if (cm?.isObservingStudent && cm.observedTargetKey) {
+        this.loadRemoteHistory('student', cm.observedTargetKey);
+      } else if (ce?.activeCollabRoom) {
+        this.loadRemoteHistory('room', ce.activeCollabRoom);
+      } else if (ce?.activeGroupId) {
+        this.loadRemoteHistory('group', ce.activeGroupId);
+      }
+
+      let win = document.getElementById('floating-change-history-window');
+      if (!win) {
+        win = document.createElement('div');
+        win.id = 'floating-change-history-window';
+        win.style.cssText = 'position:fixed;top:86px;right:24px;width:390px;height:470px;min-width:290px;min-height:230px;max-width:96vw;max-height:88vh;resize:both;overflow:hidden;background:#161920;border:1px solid #334155;border-radius:10px;box-shadow:0 16px 42px rgba(0,0,0,0.72);z-index:99980;display:flex;flex-direction:column;color:#f1f5f9;font-family:Inter,system-ui,sans-serif';
+        document.body.appendChild(win);
+      }
+      win.style.display = 'flex';
+      document.getElementById('floating-history-minimized-pill')?.remove();
+
+      win.innerHTML = `
+        <div id="hist-win-drag-header" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e2430;border-bottom:1px solid #2e3748;cursor:move;user-select:none">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#ffffff">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9d33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path>
+            </svg>
+            <span>Historial de Cambios</span>
+            <span id="hist-scope-badge" style="font-size:10px;background:rgba(234,118,0,0.16);color:#ffaa55;border:1px solid rgba(234,118,0,0.4);padding:1px 7px;border-radius:10px"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px">
+            <button id="hist-btn-min" title="Minimizar" style="background:#262f3f;border:1px solid #3b475e;color:#cbd5e1;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:12px;line-height:1">—</button>
+            <button id="hist-btn-max" title="Expandir / Restaurar tamaño" style="background:#262f3f;border:1px solid #3b475e;color:#cbd5e1;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:11px;line-height:1">▢</button>
+            <button id="hist-btn-close" title="Cerrar" style="background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:13px;line-height:1">×</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;padding:7px 10px;background:#12151b;border-bottom:1px solid #262e3d;flex-wrap:wrap">
+          <button class="hist-filter-btn" data-filter="all" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #EA7600;background:rgba(234,118,0,0.2);color:#ffaa55;cursor:pointer">Todos</button>
+          <button class="hist-filter-btn" data-filter="nodes" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Equipos</button>
+          <button class="hist-filter-btn" data-filter="cables" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Cables</button>
+          <button class="hist-filter-btn" data-filter="config" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Config/CLI</button>
+          <button class="hist-filter-btn" data-filter="notes" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Textos/Tablas</button>
+        </div>
+        <div id="hist-entries-list" style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px"></div>
+        <div style="padding:6px 10px;background:#12151b;border-top:1px solid #262e3d;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#64748b">
+          <span>Puedes mover y redimensionar esta ventana libremente</span>
+          <span id="hist-count-label">0 cambios</span>
+        </div>
+      `;
+
+      this._bindWindowControls(win);
+      this.renderList();
+    }
+
+    _bindWindowControls(win) {
+      const header = win.querySelector('#hist-win-drag-header');
+      let dragging = false, offX = 0, offY = 0;
+      header.onmousedown = (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        const r = win.getBoundingClientRect();
+        offX = e.clientX - r.left;
+        offY = e.clientY - r.top;
+        win.style.right = 'auto';
+        win.style.left = r.left + 'px';
+        win.style.top = r.top + 'px';
+      };
+      const onMove = (e) => {
+        if (!dragging) return;
+        win.style.left = Math.max(4, Math.min(window.innerWidth - 100, e.clientX - offX)) + 'px';
+        win.style.top = Math.max(4, Math.min(window.innerHeight - 60, e.clientY - offY)) + 'px';
+      };
+      const onUp = () => { dragging = false; };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+
+      win.querySelector('#hist-btn-close').onclick = () => this.closeWindow();
+      win.querySelector('#hist-btn-min').onclick = () => this.minimizeWindow();
+      win.querySelector('#hist-btn-max').onclick = () => this.toggleMaximizeWindow();
+
+      win.querySelectorAll('.hist-filter-btn').forEach(btn => {
+        btn.onclick = () => {
+          this.activeFilter = btn.dataset.filter;
+          win.querySelectorAll('.hist-filter-btn').forEach(b => {
+            const active = b.dataset.filter === this.activeFilter;
+            b.style.borderColor = active ? '#EA7600' : '#334155';
+            b.style.background = active ? 'rgba(234,118,0,0.2)' : '#1e2430';
+            b.style.color = active ? '#ffaa55' : '#94a3b8';
+          });
+          this.renderList();
+        };
+      });
+    }
+
+    minimizeWindow() {
+      const win = document.getElementById('floating-change-history-window');
+      if (win) win.style.display = 'none';
+      this.isMinimized = true;
+      let pill = document.getElementById('floating-history-minimized-pill');
+      if (!pill) {
+        pill = document.createElement('button');
+        pill.id = 'floating-history-minimized-pill';
+        pill.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99980;background:#1e2430;border:1px solid #EA7600;color:#ffaa55;padding:7px 14px;border-radius:20px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.7);display:flex;align-items:center;gap:6px';
+        pill.innerHTML = '🕒 Historial de Cambios (Restaurar)';
+        pill.onclick = () => this.openWindow();
+        document.body.appendChild(pill);
+      }
+    }
+
+    toggleMaximizeWindow() {
+      const win = document.getElementById('floating-change-history-window');
+      if (!win) return;
+      if (!this.isMaximized) {
+        const r = win.getBoundingClientRect();
+        this._savedRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+        win.style.left = '36px';
+        win.style.top = '52px';
+        win.style.right = 'auto';
+        win.style.width = 'calc(100vw - 72px)';
+        win.style.height = 'calc(100vh - 96px)';
+        this.isMaximized = true;
+      } else {
+        if (this._savedRect) {
+          win.style.left = this._savedRect.left + 'px';
+          win.style.top = this._savedRect.top + 'px';
+          win.style.width = this._savedRect.width + 'px';
+          win.style.height = this._savedRect.height + 'px';
+        }
+        this.isMaximized = false;
+      }
+    }
+
+    closeWindow() {
+      this.isOpen = false;
+      this.isMinimized = false;
+      const win = document.getElementById('floating-change-history-window');
+      if (win) win.style.display = 'none';
+      document.getElementById('floating-history-minimized-pill')?.remove();
+    }
+
+    renderList() {
+      const listEl = document.getElementById('hist-entries-list');
+      const countEl = document.getElementById('hist-count-label');
+      const scopeEl = document.getElementById('hist-scope-badge');
+      if (!listEl) return;
+
+      const ce = window.collaborationEngine;
+      const cm = window.classroomManager;
+      const u = window.authManager?.getCurrentUser();
+      const myUser = (u?.username || '').toLowerCase();
+      const canRestore = !window.app?.canvasRenderer?.isReadOnly &&
+        !window.app?.canvasRenderer?.isLockedByBroadcast &&
+        (!ce?.activeCollabRoom || (ce.activeRoomMeta && (ce.activeRoomMeta.owner || '').toLowerCase() === myUser));
+
+      if (scopeEl) {
+        if (cm?.isObservingStudent) scopeEl.textContent = `Supervisando: ${cm.observedLabel || 'Alumno'}`;
+        else if (ce?.activeCollabRoom) scopeEl.textContent = `Nube: ${ce.activeRoomMeta?.name || ce.activeCollabRoom}`;
+        else if (ce?.activeGroupId) scopeEl.textContent = `Grupo: ${ce.activeGroupName || 'Equipo'}`;
+        else scopeEl.textContent = 'Sesión Local';
+      }
+
+      const filtered = this.activeFilter === 'all'
+        ? this.entries
+        : this.entries.filter(e => e.category === this.activeFilter);
+
+      if (countEl) countEl.textContent = `${filtered.length} cambios`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div style="text-align:center;padding:32px 16px;color:#64748b;font-size:12px">
+            No hay cambios registrados en esta categoría todavía.<br>Cada equipo, cable, configuración o nota que modifiques aparecerá aquí.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(e => {
+        const isMe = myUser && (e.actorUser || '').toLowerCase() === myUser;
+        const timeStr = new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return `
+          <div style="background:#1c212c;border:1px solid #2b3446;border-left:3px solid ${isMe ? '#EA7600' : '#38bdf8'};border-radius:6px;padding:8px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:#94a3b8;margin-bottom:3px">
+                <strong style="color:${isMe ? '#ffaa55' : '#7dd3fc'}">${isMe ? 'Tú' : this._esc(e.actorName || e.actorUser)}</strong>
+                <span>•</span>
+                <span>${timeStr}</span>
+              </div>
+              <div style="font-size:12px;color:#f1f5f9;word-break:break-word">${this._esc(e.action)}</div>
+            </div>
+            ${(canRestore && e.snapshot) ? `
+              <button class="btn-restore-history" data-entry-id="${this._esc(e.id)}" title="Restaurar topología a este momento" style="background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;font-size:10px;padding:3px 7px;border-radius:4px;cursor:pointer;white-space:nowrap">↩ Restaurar</button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('.btn-restore-history').forEach(btn => {
+        btn.onclick = () => {
+          const entry = this.entries.find(it => it.id === btn.dataset.entryId);
+          if (!entry || !entry.snapshot) return;
+          if (!confirm(`¿Restaurar la topología al estado de: "${entry.action}"?`)) return;
+          window.collaborationEngine?.applyRemoteTopologySilently?.(entry.snapshot);
+          window.collaborationEngine?.pushLocalTopologyChange?.(true);
+          this.record(`Restauró versión: ${entry.action}`, 'general', false);
+          window.app?._showToast?.('Topología restaurada desde el historial.', 'success');
+        };
+      });
+    }
+  }
+
+  window.changeHistoryManager = new ChangeHistoryManager();
+})(window);

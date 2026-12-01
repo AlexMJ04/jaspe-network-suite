@@ -548,14 +548,27 @@
           break;
         }
 
+        case 'HISTORY_ENTRY_LIVE': {
+          if (msg.entry) {
+            window.changeHistoryManager?.onRemoteHistoryEntry?.(msg.entry);
+          }
+          break;
+        }
+
         // ONLINE P2P COLLABORATIVE ROOMS
         case 'COLLAB_ROOM_JOINED': {
           this.activeCollabRoom = msg.room.id;
           this.activeRoomMeta = msg.room;
           this.activeRoomPeers = msg.peers || [];
           const u = window.authManager?.getCurrentUser();
-          const isOwner = u && msg.room.owner === u.username;
-          this.enforcedRoomPermissions = isOwner ? null : (msg.room.permissions || this.defaultPermissions);
+          const myKey = (u?.username || '').toLowerCase();
+          const isOwner = Boolean(myKey && (msg.room.owner || '').toLowerCase() === myKey);
+          const myPerms = msg.room.memberPermissions?.[myKey] || msg.room.permissions || this.defaultPermissions;
+          this.enforcedRoomPermissions = isOwner ? null : myPerms;
+          if (window.changeHistoryManager && Array.isArray(msg.room.history)) {
+            window.changeHistoryManager.entries = msg.room.history.slice();
+            if (window.changeHistoryManager.isOpen) window.changeHistoryManager.renderList();
+          }
 
           const localNodesCount = window.app?.engine?.nodes?.size || 0;
           if (msg.room.topology && (!isOwner || localNodesCount === 0)) {
@@ -599,9 +612,14 @@
         case 'ROOM_PERMISSIONS_CHANGED': {
           if (this.activeCollabRoom === msg.roomId) {
             const u = window.authManager?.getCurrentUser();
-            if (!u || this.activeRoomMeta?.owner !== u.username) {
+            const myKey = (u?.username || '').toLowerCase();
+            if (this.activeRoomMeta && msg.memberPermissions) {
+              this.activeRoomMeta.memberPermissions = msg.memberPermissions;
+            }
+            const isOwner = Boolean(myKey && (this.activeRoomMeta?.owner || '').toLowerCase() === myKey);
+            if (!isOwner && (!msg.targetUsername || msg.targetUsername === myKey)) {
               this.enforcedRoomPermissions = msg.permissions;
-              this.showToast('El anfitrión actualizó los permisos de edición de la sala.', 'info');
+              this.showToast('El dueño actualizó tus permisos en este proyecto en la nube.', 'info');
             }
           }
           break;
@@ -1697,13 +1715,144 @@
       } else {
         banner.style.borderColor = '#a855f7';
         const peerCount = Math.max(1, this.activeRoomPeers.length);
+        const u = window.authManager?.getCurrentUser();
+        const myKey = (u?.username || '').toLowerCase();
+        const isOwner = Boolean(myKey && (this.activeRoomMeta?.owner || '').toLowerCase() === myKey);
+        const roleTag = isOwner ? '👑 Dueño' : '🤝 Colaborador';
         banner.innerHTML = `
           <span style="color:#4ade80">●</span>
-          <span>Sala Online: <strong style="color:#c084fc">${this._esc(this.activeCollabRoom)}</strong> (${peerCount} conectado${peerCount === 1 ? '' : 's'})</span>
-          <button id="btn-exit-live-room-banner" style="background:#581c87;color:#f3e8ff;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Salir de Sala</button>
+          <span>☁️ <strong style="color:#c084fc">${this._esc(this.activeRoomMeta?.name || this.activeCollabRoom)}</strong> <span style="font-size:10px;color:#cbd5e1">(${roleTag} • ${peerCount} en línea)</span></span>
+          ${isOwner ? `<button id="btn-open-member-perms" style="background:#1e293b;color:#7dd3fc;border:1px solid #38bdf8;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">⚙️ Permisos</button>` : ''}
+          <button id="btn-save-detached-local-copy" title="Guardar copia independiente en mi dispositivo (no altera el proyecto en la nube)" style="background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">💾 Copia Local</button>
+          <button id="btn-exit-live-room-banner" style="background:#581c87;color:#f3e8ff;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Salir</button>
         `;
+        const btnPerms = banner.querySelector('#btn-open-member-perms');
+        if (btnPerms) btnPerms.onclick = () => this.openMemberPermissionsModal();
+        const btnCopy = banner.querySelector('#btn-save-detached-local-copy');
+        if (btnCopy) {
+          btnCopy.onclick = () => {
+            const copyName = `${this.activeRoomMeta?.name || this.activeCollabRoom} (Copia Local)`;
+            if (window.homeHub && typeof window.homeHub.saveCurrentProject === 'function') {
+              window.homeHub.saveCurrentProject(copyName);
+              this.showToast(`💾 Copia local «${copyName}» guardada en tu dispositivo. Al abrirla desde Mis Proyectos quedará 100% independiente de la nube.`, 'success');
+            }
+          };
+        }
         banner.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveOnlineRoom();
       }
+    }
+
+    openMemberPermissionsModal() {
+      const room = this.activeRoomMeta;
+      const u = window.authManager?.getCurrentUser();
+      if (!room || !u) return;
+      const myKey = (u.username || '').toLowerCase();
+      if ((room.owner || '').toLowerCase() !== myKey) return;
+
+      const collaborators = (room.members || []).filter(m => m.toLowerCase() !== myKey);
+      let modal = document.getElementById('modal-cloud-member-perms');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-cloud-member-perms';
+        modal.className = 'modal-dialog-backdrop';
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+
+      const rowsHtml = collaborators.length > 0 ? collaborators.map(col => {
+        const key = col.toLowerCase();
+        const p = Object.assign({
+          preset: 'editor',
+          canMoveNodes: true, canAddNodes: true, canDeleteNodes: true,
+          canConnectCables: true, canConfigCli: true, canEditNotes: true, canInvite: false
+        }, room.memberPermissions?.[key] || {});
+        return `
+          <div class="perm-member-row" data-member="${this._esc(key)}" style="background:#161b26;border:1px solid #2b3548;border-radius:8px;padding:12px;margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+              <strong style="color:#f8fafc;font-size:12.5px">🤝 @${this._esc(col)}</strong>
+              <div style="display:flex;gap:5px">
+                <button class="btn-perm-preset" data-preset="readonly" style="font-size:10.5px;padding:3px 8px;border-radius:4px;border:1px solid #475569;background:${p.preset === 'readonly' ? '#0284c7' : '#1e293b'};color:#fff;cursor:pointer">Solo Lectura</button>
+                <button class="btn-perm-preset" data-preset="editor" style="font-size:10.5px;padding:3px 8px;border-radius:4px;border:1px solid #475569;background:${p.preset === 'editor' ? '#16a34a' : '#1e293b'};color:#fff;cursor:pointer">Editor</button>
+                <button class="btn-perm-preset" data-preset="coadmin" style="font-size:10.5px;padding:3px 8px;border-radius:4px;border:1px solid #475569;background:${p.preset === 'coadmin' ? '#9333ea' : '#1e293b'};color:#fff;cursor:pointer">Co-Admin</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px;font-size:11.5px;color:#cbd5e1">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="chk-p-move" ${p.canMoveNodes ? 'checked' : ''}> Mover/Colocar equipos</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="chk-p-del" ${p.canDeleteNodes ? 'checked' : ''}> Eliminar equipos</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="chk-p-cable" ${p.canConnectCables ? 'checked' : ''}> Conectar cables</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="chk-p-cli" ${p.canConfigCli ? 'checked' : ''}> Configurar CLI / IPs</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="chk-p-notes" ${p.canEditNotes ? 'checked' : ''}> Editar Textos / Tablas</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="chk-p-invite" ${p.canInvite ? 'checked' : ''}> Invitar colaboradores</label>
+            </div>
+            <div style="margin-top:8px;text-align:right">
+              <button class="btn-save-member-perm hub-btn-open-proj" style="font-size:11px;padding:4px 12px;background:#0284c7">Guardar Permisos de @${this._esc(col)}</button>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px">Aún no has invitado colaboradores a este proyecto en la nube. Invita amigos desde el menú Colaboración para asignarles permisos individuales.</div>`;
+
+      modal.innerHTML = `
+        <div class="suite-modal-window" style="max-width:640px">
+          <div class="suite-modal-header">
+            <h3 class="suite-modal-title">⚙️ Permisos por Colaborador — ${this._esc(room.name || room.id)}</h3>
+            <button class="suite-modal-close" id="btn-close-member-perms">×</button>
+          </div>
+          <div class="suite-modal-body" style="max-height:72vh;overflow-y:auto;padding:16px">
+            <div style="font-size:11.5px;color:#94a3b8;margin-bottom:12px">
+              Tú eres el <strong style="color:#ffaa55">👑 Dueño</strong> de este proyecto en la nube. Asigna exactamente qué puede hacer cada colaborador en tiempo real:
+            </div>
+            ${rowsHtml}
+          </div>
+          <div class="suite-modal-footer">
+            <button class="hub-section-action-btn" id="btn-close-member-perms-ft">Cerrar</button>
+          </div>
+        </div>
+      `;
+
+      const close = () => { modal.style.display = 'none'; };
+      modal.querySelector('#btn-close-member-perms').onclick = close;
+      modal.querySelector('#btn-close-member-perms-ft').onclick = close;
+
+      modal.querySelectorAll('.perm-member-row').forEach(row => {
+        const target = row.dataset.member;
+        const setPreset = (preset) => {
+          const isRo = preset === 'readonly';
+          const isCo = preset === 'coadmin';
+          row.querySelector('.chk-p-move').checked = !isRo;
+          row.querySelector('.chk-p-del').checked = !isRo;
+          row.querySelector('.chk-p-cable').checked = !isRo;
+          row.querySelector('.chk-p-cli').checked = !isRo;
+          row.querySelector('.chk-p-notes').checked = !isRo;
+          row.querySelector('.chk-p-invite').checked = isCo;
+          row.dataset.preset = preset;
+        };
+        row.querySelectorAll('.btn-perm-preset').forEach(btn => {
+          btn.onclick = () => setPreset(btn.dataset.preset);
+        });
+        row.querySelector('.btn-save-member-perm').onclick = async () => {
+          const canMove = row.querySelector('.chk-p-move').checked;
+          const perms = {
+            preset: row.dataset.preset || 'custom',
+            canMoveNodes: canMove,
+            canAddNodes: canMove,
+            canDeleteNodes: row.querySelector('.chk-p-del').checked,
+            canConnectCables: row.querySelector('.chk-p-cable').checked,
+            canConfigCli: row.querySelector('.chk-p-cli').checked,
+            canEditNotes: row.querySelector('.chk-p-notes').checked,
+            canInvite: row.querySelector('.chk-p-invite').checked
+          };
+          const resp = await fetch(`${this.getApiBase()}/api/collab/member-permissions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ roomId: room.id, ownerUsername: myKey, targetUsername: target, permissions: perms })
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data.room) this.activeRoomMeta = data.room;
+            this.showToast(`✅ Permisos actualizados en vivo para @${target}.`, 'success');
+          }
+        };
+      });
     }
 
     _showIncomingInviteBanner(msg) {

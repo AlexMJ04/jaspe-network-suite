@@ -83,6 +83,65 @@ function loadDb() {
 
 let db = loadDb();
 let saveTimer = null;
+let supabaseSaveTimer = null;
+
+// Dual-Storage Engine: Supabase Free (Cloud/Render) + Local JSON (LAN/Offline)
+const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_KEY = (process.env.SUPABASE_KEY || '').trim();
+function isSupabaseEnabled() {
+  return Boolean(SUPABASE_URL && SUPABASE_KEY);
+}
+
+async function loadDbFromSupabase() {
+  if (!isSupabaseEnabled()) return;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/jaspe_cloud_state?key=eq.main_db&select=data`, {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        Accept: 'application/json'
+      }
+    });
+    if (resp.ok) {
+      const rows = await resp.json();
+      if (Array.isArray(rows) && rows[0] && rows[0].data && typeof rows[0].data === 'object') {
+        db = Object.assign(createEmptyDb(), rows[0].data);
+        try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8'); } catch (e) { }
+        console.log('☁️ [Supabase] Estado en la nube cargado correctamente.');
+      }
+    } else {
+      console.warn('⚠️ [Supabase] No se pudo leer estado inicial:', resp.status);
+    }
+  } catch (e) {
+    console.warn('⚠️ [Supabase] Error al conectar al inicio (usando respaldo JSON):', e.message);
+  }
+}
+
+async function flushDbToSupabase() {
+  if (!isSupabaseEnabled()) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/jaspe_cloud_state?on_conflict=key`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({
+        key: 'main_db',
+        data: db,
+        updated_at: new Date().toISOString()
+      })
+    });
+  } catch (e) {
+    console.warn('⚠️ [Supabase] Error guardando estado en la nube:', e.message);
+  }
+}
+
+if (isSupabaseEnabled()) {
+  loadDbFromSupabase();
+}
 
 function saveDb(immediate = false) {
   const writeNow = () => {
@@ -90,6 +149,15 @@ function saveDb(immediate = false) {
       fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
     } catch (e) {
       console.warn('[Server] Error saving DB:', e.message);
+    }
+    if (isSupabaseEnabled()) {
+      if (immediate) {
+        if (supabaseSaveTimer) clearTimeout(supabaseSaveTimer);
+        flushDbToSupabase();
+      } else {
+        if (supabaseSaveTimer) clearTimeout(supabaseSaveTimer);
+        supabaseSaveTimer = setTimeout(flushDbToSupabase, 650);
+      }
     }
   };
   if (immediate) {
@@ -106,6 +174,7 @@ function saveDb(immediate = false) {
 // ============================================================================
 const wsClients = new Set(); // Socket instances with .meta
 const liveStationTopologies = new Map(); // key (stationId or username) -> topology JSON string
+const liveStationHistory = new Map(); // key (stationId or username) -> [entry, ...]
 
 let lanBroadcastState = {
   active: false,
@@ -339,6 +408,56 @@ function handleWsMessage(sock, msg) {
 
     case 'PING': {
       wsSend(sock, { type: 'PONG', ts: Date.now() });
+      break;
+    }
+
+    case 'HISTORY_ENTRY_ADD': {
+      const entry = {
+        id: msg.id || ('hist_' + Date.now() + '_' + Math.floor(Math.random() * 999)),
+        actorUser: m.username || m.stationId || 'local',
+        actorName: m.fullName || m.username || 'Usuario',
+        action: String(msg.action || 'Cambio en topología').slice(0, 180),
+        category: String(msg.category || 'general'),
+        timestamp: msg.timestamp || new Date().toISOString(),
+        snapshot: msg.snapshot || null
+      };
+
+      // 1. Persist in active Cloud Room
+      const roomId = (msg.roomId || m.activeCollabRoom || '').trim().toUpperCase();
+      if (roomId && db.collabRooms[roomId]) {
+        if (!Array.isArray(db.collabRooms[roomId].history)) db.collabRooms[roomId].history = [];
+        db.collabRooms[roomId].history.unshift(entry);
+        if (db.collabRooms[roomId].history.length > 120) db.collabRooms[roomId].history.length = 120;
+        saveDb();
+        wsBroadcast({ type: 'HISTORY_ENTRY_LIVE', scope: 'room', scopeId: roomId, entry },
+          (s) => s !== sock && s.meta && s.meta.activeCollabRoom === roomId);
+      }
+
+      // 2. Persist in active LAN/Class Group
+      const groupId = msg.groupId || m.activeGroupId;
+      if (groupId) {
+        const lanGrp = db.lanGroups.find(g => g.id === groupId);
+        if (lanGrp) {
+          if (!Array.isArray(lanGrp.history)) lanGrp.history = [];
+          lanGrp.history.unshift(entry);
+          if (lanGrp.history.length > 120) lanGrp.history.length = 120;
+          saveDb();
+        }
+        wsBroadcast({ type: 'HISTORY_ENTRY_LIVE', scope: 'group', scopeId: groupId, entry },
+          (s) => s !== sock && s.meta && (s.meta.activeGroupId === groupId || s.meta.supervisingTarget === groupId));
+      }
+
+      // 3. Store in live student station history (so supervising teacher sees it!)
+      const stKeys = [m.stationId, m.username].filter(Boolean);
+      stKeys.forEach(k => {
+        const list = liveStationHistory.get(k) || [];
+        list.unshift(entry);
+        if (list.length > 100) list.length = 100;
+        liveStationHistory.set(k, list);
+      });
+      wsBroadcast({ type: 'HISTORY_ENTRY_LIVE', scope: 'student', scopeId: m.stationId || m.username, entry },
+        (target) => target !== sock && target.meta && target.meta.supervisingTarget &&
+          (target.meta.supervisingTarget === m.stationId || target.meta.supervisingTarget === m.username));
       break;
     }
 
@@ -1143,6 +1262,63 @@ async function handleApiRequest(req, res, parsedUrl) {
       }, (s) => s.meta && s.meta.username && s.meta.username.toLowerCase() === target);
 
       return sendJson(res, 200, { success: true, room: db.collabRooms[roomId] });
+    }
+
+    if (route === '/api/health/storage' && req.method === 'GET') {
+      return sendJson(res, 200, {
+        success: true,
+        storageMode: isSupabaseEnabled() ? 'supabase-cloud' : 'local-json',
+        supabaseConfigured: isSupabaseEnabled()
+      });
+    }
+
+    if (route === '/api/history' && req.method === 'GET') {
+      const scope = (parsedUrl.searchParams.get('scope') || '').trim();
+      const id = (parsedUrl.searchParams.get('id') || '').trim();
+      let entries = [];
+      if (scope === 'room' && db.collabRooms[id.toUpperCase()]) {
+        entries = db.collabRooms[id.toUpperCase()].history || [];
+      } else if (scope === 'group') {
+        const lg = db.lanGroups.find(g => g.id === id);
+        if (lg) entries = lg.history || [];
+      } else if (scope === 'student') {
+        entries = liveStationHistory.get(id) || liveStationHistory.get(id.toLowerCase()) || [];
+      }
+      return sendJson(res, 200, { success: true, entries });
+    }
+
+    if (route === '/api/collab/member-permissions' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const roomId = (body.roomId || '').trim().toUpperCase();
+      const owner = (body.ownerUsername || '').trim().toLowerCase();
+      const target = (body.targetUsername || '').trim().toLowerCase();
+      const perms = body.permissions || {};
+      const room = db.collabRooms[roomId];
+      if (!room) return sendJson(res, 404, { success: false, message: 'Proyecto en la nube no encontrado.' });
+      if ((room.owner || '').toLowerCase() !== owner) {
+        return sendJson(res, 403, { success: false, message: 'Solo el dueño del proyecto puede modificar permisos.' });
+      }
+      if (!room.memberPermissions) room.memberPermissions = {};
+      room.memberPermissions[target] = {
+        preset: perms.preset || 'custom',
+        canMoveNodes: perms.canMoveNodes !== false,
+        canAddNodes: perms.canAddNodes !== false,
+        canDeleteNodes: perms.canDeleteNodes !== false,
+        canConnectCables: perms.canConnectCables !== false,
+        canConfigCli: perms.canConfigCli !== false,
+        canEditNotes: perms.canEditNotes !== false,
+        canInvite: Boolean(perms.canInvite)
+      };
+      room.updatedAt = new Date().toISOString();
+      saveDb(true);
+      wsBroadcast({
+        type: 'ROOM_PERMISSIONS_CHANGED',
+        roomId,
+        targetUsername: target,
+        permissions: room.memberPermissions[target],
+        memberPermissions: room.memberPermissions
+      }, (s) => s.meta && s.meta.activeCollabRoom === roomId);
+      return sendJson(res, 200, { success: true, room });
     }
 
     if (route === '/api/collab/delete-room' && req.method === 'POST') {
