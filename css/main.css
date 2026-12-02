@@ -2083,7 +2083,7 @@ input:checked+.slider:before {
   overflow-y: auto !important;
   max-height: 100% !important;
   scrollbar-width: thin;
-  scrollbar-color: #ea7600 #070a10;
+  scrollbar-color: var(--blender-border-light) var(--blender-dark-900);
 }
 
 #labs-list-sidebar::-webkit-scrollbar,
@@ -2094,18 +2094,18 @@ input:checked+.slider:before {
 
 #labs-list-sidebar::-webkit-scrollbar-track,
 #lab-active-content::-webkit-scrollbar-track {
-  background: #070a10;
+  background: var(--blender-dark-900);
 }
 
 #labs-list-sidebar::-webkit-scrollbar-thumb,
 #lab-active-content::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--blender-border-light);
   border-radius: 3px;
 }
 
 #labs-list-sidebar::-webkit-scrollbar-thumb:hover,
 #lab-active-content::-webkit-scrollbar-thumb:hover {
-  background: #ea7600;
+  background: var(--blender-orange);
 }
 
 .lab-sidebar-card {

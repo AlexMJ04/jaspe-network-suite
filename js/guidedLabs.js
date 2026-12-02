@@ -3718,19 +3718,19 @@ class GuidedLabsManager {
     ];
 
     modalBody.innerHTML = `
-      <div style="display:flex;flex-direction:column;height:100%;flex:1;min-height:0;overflow:hidden;background:#0d1117">
+      <div style="display:flex;flex-direction:column;height:100%;flex:1;min-height:0;overflow:hidden;background:var(--blender-dark-800,#0d1117)">
         
         <!-- LEVEL SELECTOR TOP BAR -->
-        <div class="lab-level-selector-bar" style="display:flex;gap:6px;padding:8px 14px;background:#080c14;border-bottom:1px solid #1e293b;overflow-x:auto;flex-shrink:0">
+        <div class="lab-level-selector-bar" style="display:flex;gap:6px;padding:8px 14px;background:var(--blender-dark-900,#080c14);border-bottom:1px solid var(--blender-border-dark,#1e293b);overflow-x:auto;flex-shrink:0">
           ${levels.map(lvl => {
       const isAct = (this.currentLevel === lvl.num);
       const countCompleted = this.getLabsForLevel(lvl.num).filter(l => this.completedLabs.has(l.id)).length;
       const totalInLvl = this.getLabsForLevel(lvl.num).length;
       return `
-              <button class="lab-level-tab-btn ${isAct ? 'active' : ''}" data-lvl="${lvl.num}" style="flex:1;min-width:140px;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;background:${isAct ? '#ea7600' : '#161e2e'};color:${isAct ? '#ffffff' : '#94a3b8'};border:1px solid ${isAct ? '#f97316' : '#27354a'};border-radius:5px;cursor:pointer;font-size:11px;font-weight:700;transition:all 0.15s">
+              <button class="lab-level-tab-btn ${isAct ? 'active' : ''}" data-lvl="${lvl.num}" style="flex:1;min-width:140px;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;background:${isAct ? 'var(--blender-orange,#ea7600)' : 'var(--blender-dark-800,#161e2e)'};color:${isAct ? '#ffffff' : 'var(--text-primary,#94a3b8)'};border:1px solid ${isAct ? 'var(--blender-orange,#f97316)' : 'var(--blender-border-dark,#27354a)'};border-radius:5px;cursor:pointer;font-size:11px;font-weight:700;transition:all 0.15s">
                 <span style="font-size:13px">${lvl.icon}</span>
                 <span>Nivel ${lvl.num}: ${lvl.name}</span>
-                <span style="font-size:9.5px;padding:1px 5px;border-radius:10px;background:${isAct ? 'rgba(0,0,0,0.3)' : '#0b1120'};color:${isAct ? '#fff' : '#64748b'}">${countCompleted}/${totalInLvl}</span>
+                <span style="font-size:9.5px;padding:1px 5px;border-radius:10px;background:${isAct ? 'rgba(0,0,0,0.25)' : 'var(--blender-dark-900,#0b1120)'};color:${isAct ? '#fff' : 'var(--text-secondary,#64748b)'}">${countCompleted}/${totalInLvl}</span>
               </button>
             `;
     }).join('')}
@@ -3740,21 +3740,21 @@ class GuidedLabsManager {
           
           <!-- LEFT SIDEBAR: 5 LABS FOR THIS LEVEL -->
           <div id="labs-list-sidebar" style="background:var(--blender-dark-850,#090d14);border-right:1px solid var(--blender-border-dark,#1e293b);padding:12px;overflow-y:auto;min-height:0;height:100%;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin">
-            <div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;letter-spacing:0.5px;margin-bottom:4px">
+            <div style="font-size:10px;text-transform:uppercase;color:var(--text-secondary,#64748b);font-weight:700;letter-spacing:0.5px;margin-bottom:4px">
               Currículum Oficial Cisco • Nivel ${this.currentLevel}:
             </div>
             ${this.getLabsForLevel(this.currentLevel).map(lab => {
       const isSel = (lab.id === currentLab.id);
       const ev = this.evaluateLab(lab);
       return `
-                <div class="lab-sidebar-card ${isSel ? 'selected' : ''} ${lab.isExam ? 'exam-card' : ''}" data-labid="${lab.id}" style="padding:10px 12px;background:${isSel ? 'rgba(234,118,0,0.18)' : (lab.isExam ? '#1c150c' : '#111827')};border:1px solid ${isSel ? '#ea7600' : (lab.isExam ? '#eab308' : '#1e293b')};border-radius:6px;cursor:pointer;transition:all 0.15s">
+                <div class="lab-sidebar-card ${isSel ? 'selected' : ''} ${lab.isExam ? 'exam-card' : ''}" data-labid="${lab.id}" style="padding:10px 12px;background:${isSel ? 'rgba(234,118,0,0.16)' : (lab.isExam ? 'rgba(217,119,6,0.14)' : 'var(--blender-dark-800,#111827)')};border:1px solid ${isSel ? 'var(--blender-orange,#ea7600)' : (lab.isExam ? '#d97706' : 'var(--blender-border-dark,#1e293b)')};border-radius:6px;cursor:pointer;transition:all 0.15s">
                   <div style="display:flex;align-items:center;gap:10px">
-                    <span style="font-size:11px;font-weight:700;color:${isSel ? '#ea7600' : '#64748b'};min-width:24px">#${lab.id.replace('lab-', '')}</span>
+                    <span style="font-size:11px;font-weight:700;color:${isSel ? 'var(--blender-orange,#ea7600)' : 'var(--text-secondary,#64748b)'};min-width:24px">#${lab.id.replace('lab-', '')}</span>
                     <div style="flex:1;min-width:0">
-                      <strong style="font-size:11.5px;display:block;color:${isSel ? '#ea7600' : (lab.isExam ? '#fbbf24' : '#f1f5f9')};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lab.title}</strong>
-                      <span style="font-size:10px;color:#94a3b8">${lab.badge}</span>
+                      <strong style="font-size:11.5px;display:block;color:${isSel ? 'var(--blender-orange,#ea7600)' : (lab.isExam ? '#b45309' : 'var(--text-primary,#f1f5f9)')};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lab.title}</strong>
+                      <span style="font-size:10px;color:var(--text-secondary,#94a3b8)">${lab.badge}</span>
                     </div>
-                    ${ev.isFinished ? '<span style="color:#4ade80;font-size:14px"></span>' : `<span style="font-size:10.5px;font-weight:700;color:${lab.isExam ? '#fbbf24' : '#94a3b8'}">${ev.percent}%</span>`}
+                    ${ev.isFinished ? '<span style="color:#16a34a;font-size:14px"></span>' : `<span style="font-size:10.5px;font-weight:700;color:${lab.isExam ? '#b45309' : 'var(--text-secondary,#94a3b8)'}">${ev.percent}%</span>`}
                   </div>
                 </div>
               `;
