@@ -146,58 +146,72 @@ html, body {
 #top-menu-bar {
   height: 30px;
   min-height: 30px;
+  max-height: 30px;
   background: var(--blender-dark-800);
   border-bottom: 1px solid var(--blender-dark-900);
   display: flex;
   align-items: center;
-  padding: 0 10px;
-  gap: 12px;
+  padding: 0 8px;
+  gap: 8px;
   font-size: 11px;
   z-index: 120;
+  white-space: nowrap;
 }
 
 /* Blender Logo & Brand Icon */
 .menu-brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-weight: 700;
   color: var(--text-white);
   padding-right: 8px;
   border-right: 1px solid var(--blender-border-light);
   cursor: default;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .blender-brand-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .menu-brand-title {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   letter-spacing: -0.2px;
+  font-size: 11.5px;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .badge-pt {
   background: var(--blender-orange);
   color: #ffffff;
-  padding: 1px 5px;
+  padding: 2px 5px;
   border-radius: var(--radius-xs);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.3px;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Dropdown Menus (File, Edit, Render, Window, Help) */
 .menu-items {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .menu-item-dropdown {
@@ -316,21 +330,48 @@ html, body {
 .top-menu-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .blender-scene-stats {
   font-size: 10px;
   font-family: var(--font-mono);
   color: var(--text-muted);
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .blender-scene-stats strong {
   color: var(--text-secondary);
+}
+
+#btn-nav-home-hub {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 22px !important;
+  line-height: 1 !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  border-radius: 4px !important;
+  background: var(--blender-dark-700);
+  color: var(--text-white);
+  border: 1px solid var(--blender-border-light);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+#btn-nav-home-hub:hover {
+  background: var(--blender-dark-600);
+  border-color: var(--blender-orange);
 }
 
 /* ==========================================================================

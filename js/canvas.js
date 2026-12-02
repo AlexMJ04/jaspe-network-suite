@@ -1855,8 +1855,9 @@ class CanvasRenderer {
     const startY = Math.floor((-this.panY / z) / gridSize) * gridSize;
     const endY = startY + (this.canvas.height / z) + gridSize;
 
-    // Latia fine grid
-    this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    // Latia fine grid (adapts cleanly to Light & Dark themes)
+    const isLight = document.body?.classList.contains('theme-light-mode');
+    this.ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.04)';
     this.ctx.lineWidth = 1;
     for (let x = startX; x < endX; x += gridSize) {
       this.ctx.beginPath();
@@ -1872,7 +1873,7 @@ class CanvasRenderer {
     }
 
     // Latia major grid (every 5th line)
-    this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+    this.ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.13)' : 'rgba(255, 255, 255, 0.07)';
     for (let x = startX; x < endX; x += gridSize * 5) {
       this.ctx.beginPath();
       this.ctx.moveTo(x, startY);

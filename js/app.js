@@ -997,27 +997,21 @@ class App {
     const btn3D = document.getElementById('btn-dimension-3d');
 
     btn2D?.addEventListener('click', () => {
-
       btn2D.classList.add('active');
-
       btn3D?.classList.remove('active');
-
       this.canvasRenderer?.setRenderMode('2d');
-
+      const hudDim = document.getElementById('hud-dimension-mode');
+      if (hudDim) hudDim.textContent = '2D Ortho';
       this._showToast('Topología 2D activa: Diagramas lógicos estándar Cisco.', 'info');
-
     });
 
     btn3D?.addEventListener('click', () => {
-
       btn3D.classList.add('active');
-
       btn2D?.classList.remove('active');
-
       this.canvasRenderer?.setRenderMode('3d');
-
+      const hudDim = document.getElementById('hud-dimension-mode');
+      if (hudDim) hudDim.textContent = '3D';
       this._showToast('Topología 3D activa: Modelos isométricos realistas de hardware Cisco.', 'info');
-
     });
 
     // Toolbar Undo / Redo Buttons

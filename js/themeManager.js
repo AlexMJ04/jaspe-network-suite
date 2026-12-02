@@ -241,22 +241,36 @@
         document.body.classList.toggle('theme-light-mode', spec.mode === 'light');
       }
 
-      // Apply tokens directly to CSS variables
+      // Apply tokens directly to ALL CSS variables (including 750/650/400/300 & borders)
+      const isLight = spec.mode === 'light';
       const vars = {
         '--blender-dark-900': spec.bg900,
         '--blender-dark-850': spec.bg850,
         '--blender-dark-800': spec.bg800,
+        '--blender-dark-750': isLight ? spec.bg850 : spec.bg700,
         '--blender-dark-700': spec.bg700,
+        '--blender-dark-650': isLight ? spec.bg700 : spec.bg600,
         '--blender-dark-600': spec.bg600,
-        '--blender-dark-500': spec.bg500,
+        '--blender-dark-500': isLight ? spec.bg700 : spec.bg500,
+        '--blender-dark-400': isLight ? spec.bg600 : spec.bg500,
+        '--blender-dark-300': spec.borderLight,
+        '--blender-viewport-bg': spec.canvasBg,
+        '--blender-viewport-gradient': spec.canvasBg,
+        '--blender-grid-line': isLight ? 'rgba(15, 23, 42, 0.07)' : 'rgba(255, 255, 255, 0.04)',
         '--blender-orange': spec.accent,
         '--text-primary': spec.textPrimary,
         '--text-secondary': spec.textMuted,
-        '--text-white': spec.mode === 'light' ? '#0f172a' : '#ffffff',
+        '--text-muted': spec.textMuted,
+        '--text-white': isLight ? spec.textPrimary : '#ffffff',
         '--blender-border-dark': spec.borderDark,
+        '--blender-border': spec.borderDark,
         '--blender-border-light': spec.borderLight,
+        '--blender-border-subtle': isLight ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.06)',
+        '--blender-shadow-panel': isLight ? '0 4px 14px rgba(15, 23, 42, 0.10)' : '0 4px 16px rgba(0, 0, 0, 0.5)',
+        '--blender-shadow-popup': isLight ? '0 10px 28px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15,23,42,0.08)' : '0 10px 32px rgba(0, 0, 0, 0.7), 0 0 0 1px #191919',
+        '--blender-bevel-btn': isLight ? '0 1px 2px rgba(15, 23, 42, 0.08)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.3)',
         '--latia-canvas-bg': spec.canvasBg,
-        '--latia-input-bg': spec.mode === 'light' ? spec.bg800 : spec.bg900,
+        '--latia-input-bg': isLight ? '#ffffff' : spec.bg900,
         '--latia-border': spec.borderLight,
         '--latia-focus-border': spec.accent
       };
@@ -285,43 +299,226 @@
         body { background-color: ${spec.bg900}; color: ${spec.textPrimary}; }
         #top-menu-bar, #main-toolbar, #bottom-dock-container, #pt-device-dock {
           background-color: ${spec.bg850} !important;
-          border-color: ${spec.borderLight} !important;
+          border-color: ${spec.borderDark} !important;
           color: ${spec.textPrimary} !important;
         }
-        #canvas-container, #network-canvas {
+        #canvas-container, #canvas-wrapper, #logical-view, #network-canvas {
           background-color: ${spec.canvasBg} !important;
+          background-image: none !important;
         }
         ${isLight ? `
-          .blender-ws-tab, .menu-item, .tb-btn, .dock-cat-btn, .ws-tool-btn, .top-menu-right, .blender-scene-stats {
+          /* Topbar, Menus & Workspace Tabs */
+          #top-menu-bar, #main-toolbar {
+            background: ${spec.bg850} !important;
+            border-bottom: 1px solid ${spec.borderDark} !important;
+          }
+          .menu-brand-title, .menu-item-dropdown, .menu-item-dropdown > span,
+          .blender-ws-tab, .tb-btn, .top-menu-right, .blender-scene-stats, .blender-scene-stats strong {
             color: ${spec.textPrimary} !important;
           }
-          .blender-ws-tab.active, .dock-cat-btn.active {
+          .menu-item-dropdown:hover, .blender-ws-tab:hover, .tb-btn:hover {
             background-color: ${spec.bg700} !important;
-            color: ${spec.accent} !important;
-            border-color: ${spec.borderLight} !important;
-          }
-          #right-sidebar, .sidebar-panel, #dock-bottom-drawer, .dock-models-area {
-            background-color: ${spec.bg850} !important;
-            border-color: ${spec.borderLight} !important;
             color: ${spec.textPrimary} !important;
           }
-          .modal-box, .suite-modal-window, .device-card-dock, .cisco-modal-window {
+          .blender-ws-tab.active {
+            background-color: ${spec.bg800} !important;
+            color: ${spec.accent} !important;
+            border: 1px solid ${spec.accent} !important;
+            font-weight: 700 !important;
+          }
+          .menu-dropdown-content {
+            background-color: ${spec.bg800} !important;
+            border: 1px solid ${spec.borderLight} !important;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14) !important;
+          }
+          .menu-dropdown-content a {
+            color: ${spec.textPrimary} !important;
+          }
+          .menu-dropdown-content a:hover {
+            background-color: ${spec.accent} !important;
+            color: #ffffff !important;
+          }
+          #btn-nav-home-hub {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          #btn-nav-home-hub:hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+            color: ${spec.accent} !important;
+          }
+
+          /* Segmented Controls & Toolbar Buttons */
+          .segmented-control, .toolbar-segmented {
+            background: ${spec.bg900} !important;
+            border: 1px solid ${spec.borderDark} !important;
+          }
+          .segmented-btn, .toolbar-seg-btn, .tb-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          .segmented-btn.active, .toolbar-seg-btn.active {
+            background: ${spec.bg800} !important;
+            color: ${spec.accent} !important;
+            border-color: ${spec.accent} !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+          }
+
+          /* Left Workspace Tools Sidebar */
+          #workspace-tools-bar {
+            background: ${spec.bg850} !important;
+            border-right: 1px solid ${spec.borderDark} !important;
+          }
+          .ws-tool-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderDark} !important;
+          }
+          .ws-tool-btn:hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+          }
+          .ws-tool-btn.active {
+            background: ${spec.accent} !important;
+            color: #ffffff !important;
+            border-color: ${spec.accent} !important;
+          }
+          .ws-tool-btn.active svg, .ws-tool-btn.active .tool-icon {
+            color: #ffffff !important;
+          }
+
+          /* Viewport HUD */
+          .viewport-hud-left, .viewport-hud-left span, .viewport-hud-left strong {
+            color: ${spec.textPrimary} !important;
+            text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85) !important;
+          }
+
+          /* Right Sidebar (#side-panel) */
+          #side-panel, #right-sidebar, .sidebar-panel, .side-panel-header, .side-panel-content {
+            background-color: ${spec.bg850} !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          .side-panel-header {
+            background-color: ${spec.bg900} !important;
+          }
+          #side-panel-title, .side-panel-title-group, .icon-btn-close {
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* Bottom Device Dock & Categories */
+          #bottom-dock, #pt-device-dock, .dock-main-area, .dock-models-area, .dock-mode-controller {
+            background-color: ${spec.bg850} !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          .dock-cat-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderDark} !important;
+          }
+          .dock-cat-btn:hover {
+            background: ${spec.bg700} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          .dock-cat-btn.active {
+            background: ${spec.accent} !important;
+            color: #ffffff !important;
+            border-color: ${spec.accent} !important;
+          }
+          .dock-cat-btn.active .dock-cat-icon, .dock-cat-btn.active .dock-cat-title {
+            color: #ffffff !important;
+          }
+          .dock-model-card, .device-card-dock {
+            background: ${spec.bg800} !important;
+            border: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          .dock-model-card:hover, .device-card-dock:hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12) !important;
+          }
+          .dock-model-name, .device-name-dock {
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* Simulation Controller & Bottom Diagnostics Drawer */
+          .simulation-toggle-tabs {
+            background: ${spec.bg900} !important;
+            border: 1px solid ${spec.borderDark} !important;
+          }
+          .sim-tab {
+            background: transparent !important;
+            color: ${spec.textMuted} !important;
+          }
+          .sim-tab.active {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10) !important;
+          }
+          .tb-transport-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderDark} !important;
+          }
+          .tb-transport-btn.btn-play-orange {
+            background: ${spec.accent} !important;
+            color: #ffffff !important;
+            border-color: ${spec.accent} !important;
+          }
+          .sim-digital-stopwatch, .timeline-frame-counter {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderDark} !important;
+          }
+          #dock-bottom-drawer, .drawer-header {
+            background: ${spec.bg900} !important;
+            border-top: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          #dock-bottom-drawer .drawer-tab, #dock-bottom-drawer .drawer-tab strong {
+            color: ${spec.textPrimary} !important;
+          }
+          .drawer-action-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          .drawer-action-btn:hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+          }
+
+          /* Modals, Inputs & Home Hub */
+          .modal-box, .suite-modal-window, .cisco-modal-window {
             background-color: ${spec.bg800} !important;
             color: ${spec.textPrimary} !important;
             border-color: ${spec.borderLight} !important;
           }
           .modal-header, .suite-modal-header, .modal-footer, .suite-modal-footer {
             background-color: ${spec.bg850} !important;
-            border-color: ${spec.borderLight} !important;
+            border-color: ${spec.borderDark} !important;
             color: ${spec.textPrimary} !important;
           }
-          .modal-header h3, .suite-modal-title, .device-name-dock, label, p, span {
-            color: ${spec.textPrimary};
+          .modal-header h3, .suite-modal-title {
+            color: ${spec.textPrimary} !important;
           }
           input:not([type="color"]), select, textarea {
             background-color: #ffffff !important;
-            color: #0f172a !important;
+            color: ${spec.textPrimary} !important;
             border-color: ${spec.borderLight} !important;
+          }
+          .app-search-box {
+            background: #ffffff !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          .app-search-box .search-icon {
+            color: ${spec.textMuted} !important;
           }
           #home-hub-view, .hub-topbar, .hub-main-container {
             background-color: ${spec.bg900} !important;
@@ -329,7 +526,7 @@
           }
           .hub-action-card, .hub-section-block, .hub-hero-banner, .hub-project-item {
             background-color: ${spec.bg800} !important;
-            border-color: ${spec.borderLight} !important;
+            border-color: ${spec.borderDark} !important;
             color: ${spec.textPrimary} !important;
           }
         ` : ''}

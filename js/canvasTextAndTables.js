@@ -1,14 +1,15 @@
 /**
  * ============================================================================
- * JASPE NETWORK SUITE — TRANSPARENT CANVAS TEXT & WORD-STYLE TABLES
+ * JASPE NETWORK SUITE — TRANSPARENT CANVAS TEXT & WORD/GOOGLE-DOCS TABLES
  * - 100% locked to world (x, y) via animate() transform (zero pan/zoom drift)
- * - Direct drag when unselected, double-click to edit inline (never eaten)
- * - Font sizes 10..34 (numbers only, no "px"), full border color/style/width
- * - Word-style resizable/colorable tables (only grid shows when unselected;
- *   double-click restores title bar, +Fila, +Col, ×, resize handle & format bar)
+ * - Single-line theme-aware format bar (never closes/deletes empty text box)
+ * - Word-style resizable & auto-fitting transparent text boxes (E / S / SE handles)
+ * - Word/Google-Docs tables: drag ANY column or row border to resize with
+ *   smart text-content minimum-size limits (never crushes text)
+ * - Word-style Pencil "Dibujar tabla" tool: straightened H/V lines auto-snap
+ *   and build exact proportional columns & rows
  * - Shift+Click & Marquee multi-selection paired with devices
  * - Delete/Backspace blocked from deleting element while typing
- * - Direct "Tabla IP" button inside format bar + Google Docs grid & Draw Table
  * ============================================================================
  */
 (function (window) {
@@ -25,6 +26,8 @@
     chevDown: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"></polyline></svg>',
     check: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"></polyline></svg>'
   };
+
+  const PENCIL_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23EA7600' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z' fill='%231e293b'/%3E%3C/svg%3E") 2 22, crosshair`;
 
   class CanvasTextAndTablesManager {
     constructor() {
@@ -43,6 +46,8 @@
       this._drawMode = null;
       this._groupDragOffsets = null;
       this._lastTransform = '';
+      this._interactingWithBar = false;
+      this._measureCanvas = null;
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => this.init());
@@ -72,12 +77,72 @@
       const isLight = document.body?.classList.contains('theme-light-mode');
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--blender-orange').trim() || '#ea7600';
       return {
+        isLight,
+        accent,
         textColor: isLight ? '#0f172a' : '#f8fafc',
-        tableBg: isLight ? 'rgba(255,255,255,0.94)' : 'rgba(15,23,42,0.88)',
+        tableBg: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(15,23,42,0.88)',
         tableHeaderBg: isLight ? '#e2e8f0' : '#0f172a',
-        tableHeaderColor: accent,
-        tableBorderColor: isLight ? '#cbd5e1' : '#334155'
+        tableHeaderColor: isLight ? '#0f172a' : accent,
+        tableBorderColor: isLight ? '#94a3b8' : '#334155',
+        barBg: isLight ? 'rgba(255,255,255,0.98)' : 'rgba(18,22,30,0.97)',
+        barBorder: isLight ? '#cbd5e1' : '#334155',
+        ctrlBg: isLight ? '#f1f5f9' : '#0f172a',
+        btnBg: isLight ? '#f8fafc' : '#1e293b',
+        ctrlText: isLight ? '#0f172a' : '#f8fafc',
+        ctrlBorder: isLight ? '#cbd5e1' : '#334155'
       };
+    }
+
+    _measureTextWidth(text, fontSize, fontFamily, bold) {
+      if (!this._measureCanvas) this._measureCanvas = document.createElement('canvas');
+      const ctx = this._measureCanvas.getContext('2d');
+      ctx.font = `${bold ? '700' : '400'} ${fontSize || 12}px ${fontFamily || 'Inter, sans-serif'}`;
+      const lines = String(text || '').split(/\r?\n/);
+      let maxW = 0;
+      lines.forEach(line => {
+        // Check longest word so column never cuts a word mid-character
+        const words = line.split(/\s+/).filter(Boolean);
+        words.forEach(w => {
+          const mw = ctx.measureText(w).width;
+          if (mw > maxW) maxW = mw;
+        });
+      });
+      return Math.ceil(maxW);
+    }
+
+    _getMinColWidth(tb, cIdx) {
+      let minW = 44;
+      (tb.rows || []).forEach((row, rIdx) => {
+        const val = String(row[cIdx] || '').trim();
+        if (val) {
+          const wordW = this._measureTextWidth(val, tb.fontSize || 12, tb.fontFamily, rIdx === 0 || tb.bold);
+          minW = Math.max(minW, wordW + 20);
+        }
+      });
+      return minW;
+    }
+
+    _getMinRowHeight(tableEl, rIdx, tb) {
+      let minH = 24;
+      const tr = tableEl?.rows?.[rIdx];
+      if (!tr) return minH;
+      const rowData = tb.rows?.[rIdx] || [];
+      Array.from(tr.cells).forEach((cell, cIdx) => {
+        const txt = String(rowData[cIdx] || cell.innerText || '').trim();
+        if (txt) {
+          // Measure natural content height using Range over cell contents
+          try {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const z = window.app?.canvasRenderer?.getEffectiveZoom?.() || window.app?.canvasRenderer?.zoom || 1;
+            const rectH = range.getBoundingClientRect().height / z;
+            minH = Math.max(minH, Math.ceil(rectH) + 12);
+          } catch (e) {
+            minH = Math.max(minH, (tb.fontSize || 12) + 14);
+          }
+        }
+      });
+      return minH;
     }
 
     _ensureLayer() {
@@ -120,7 +185,7 @@
       const tblBtn = document.createElement('button');
       tblBtn.id = 'tool-table-dropdown';
       tblBtn.className = 'ws-tool-btn';
-      tblBtn.title = 'Tabla (Cuadrícula estilo Google Docs o Dibujar Tabla)';
+      tblBtn.title = 'Tabla (Cuadrícula estilo Google Docs o Lápiz Dibujar Tabla)';
       tblBtn.innerHTML = ICONS.table;
       tblBtn.onclick = (e) => {
         e.stopPropagation();
@@ -137,82 +202,100 @@
       if (this.formatBarEl && document.body.contains(this.formatBarEl)) return this.formatBarEl;
       const bar = document.createElement('div');
       bar.id = 'canvas-text-format-bar';
-      bar.style.cssText = 'position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:99960;background:var(--blender-dark-850,rgba(18,22,30,0.96));border:1px solid var(--blender-border-light,#334155);border-radius:10px;padding:5px 10px;display:none;align-items:center;gap:6px;box-shadow:0 10px 28px rgba(0,0,0,0.65);color:var(--text-primary,#f1f5f9);font-size:11.5px;flex-wrap:wrap;max-width:95vw';
+      // Strictly ONE SINGLE HORIZONTAL LINE (flex-wrap: nowrap)
+      bar.style.cssText = 'position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:99960;background:var(--blender-dark-850,rgba(18,22,30,0.97));border:1px solid var(--blender-border-light,#334155);border-radius:8px;padding:4px 8px;display:none;align-items:center;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,0.45);color:var(--text-primary,#f1f5f9);font-size:11px;flex-wrap:nowrap;white-space:nowrap;max-width:calc(100vw - 24px);overflow-x:auto';
 
       const sizeOpts = FONT_SIZES.map(sz => `<option value="${sz}">${sz}</option>`).join('');
 
       bar.innerHTML = `
-        <select id="ct-font-family" title="Fuente" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:3px 6px;font-size:11px">
+        <select id="ct-font-family" title="Fuente" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;max-width:104px;flex-shrink:0">
           <option value="Inter, system-ui, sans-serif">Inter</option>
           <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
           <option value="Arial, sans-serif">Arial</option>
           <option value="Georgia, serif">Georgia</option>
           <option value="'Courier New', monospace">Courier New</option>
         </select>
-        <select id="ct-font-size" title="Tamaño de letra (10 a 34)" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:3px 6px;font-size:11px">
+        <select id="ct-font-size" title="Tamaño de letra (10 a 34)" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;width:46px;flex-shrink:0">
           ${sizeOpts}
         </select>
-        <input type="color" id="ct-font-color" value="#f8fafc" title="Color de texto" style="width:24px;height:24px;border:1px solid #334155;background:transparent;cursor:pointer;border-radius:4px;padding:0">
-        <button id="ct-btn-bold" title="Negrita" style="background:#1e293b;border:1px solid #334155;color:#fff;font-weight:800;width:24px;height:24px;border-radius:4px;cursor:pointer">B</button>
-        <button id="ct-btn-italic" title="Cursiva" style="background:#1e293b;border:1px solid #334155;color:#fff;font-style:italic;width:24px;height:24px;border-radius:4px;cursor:pointer">I</button>
-        <button id="ct-btn-underline" title="Subrayado" style="background:#1e293b;border:1px solid #334155;color:#fff;text-decoration:underline;width:24px;height:24px;border-radius:4px;cursor:pointer">U</button>
-        <select id="ct-align" title="Alineación" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:3px 5px;font-size:11px">
+        <input type="color" id="ct-font-color" value="#f8fafc" title="Color de texto" style="width:22px;height:22px;background:transparent;cursor:pointer;border-radius:4px;padding:0;flex-shrink:0">
+        <button id="ct-btn-bold" title="Negrita" style="font-weight:800;width:23px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">B</button>
+        <button id="ct-btn-italic" title="Cursiva" style="font-style:italic;width:23px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">I</button>
+        <button id="ct-btn-underline" title="Subrayado" style="text-decoration:underline;width:23px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">U</button>
+        <select id="ct-align" title="Alineación" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;width:58px;flex-shrink:0">
           <option value="left">Izq</option>
           <option value="center">Centro</option>
           <option value="right">Der</option>
         </select>
-        <span style="width:1px;height:18px;background:#334155"></span>
-        <button id="ct-btn-border" title="Activar o quitar borde" style="display:inline-flex;align-items:center;gap:4px;background:#1e293b;border:1px solid #334155;color:#e2e8f0;padding:3px 7px;border-radius:4px;font-size:11px;cursor:pointer">${ICONS.border}<span>Borde</span></button>
-        <input type="color" id="ct-border-color" value="#64748b" title="Color de borde" style="width:22px;height:22px;border:1px solid #334155;background:transparent;cursor:pointer;border-radius:4px;padding:0">
-        <select id="ct-border-style" title="Tipo de borde" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:3px 5px;font-size:11px">
+        <span style="width:1px;height:16px;background:var(--blender-border-light,#334155);flex-shrink:0;margin:0 1px"></span>
+        <button id="ct-btn-border" title="Activar o quitar borde" style="display:inline-flex;align-items:center;gap:3px;padding:0 6px;height:23px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.border}<span>Borde</span></button>
+        <input type="color" id="ct-border-color" value="#64748b" title="Color de borde" style="width:21px;height:21px;background:transparent;cursor:pointer;border-radius:4px;padding:0;flex-shrink:0">
+        <select id="ct-border-style" title="Tipo de borde" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;width:68px;flex-shrink:0">
           <option value="solid">Sólido</option>
           <option value="dashed">Rayado</option>
           <option value="dotted">Punteado</option>
         </select>
-        <select id="ct-border-width" title="Grosor del borde" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:3px 5px;font-size:11px">
+        <select id="ct-border-width" title="Grosor del borde" style="border-radius:4px;padding:2px 3px;font-size:11px;height:24px;width:36px;flex-shrink:0">
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="3">3</option>
           <option value="4">4</option>
           <option value="5">5</option>
         </select>
-        <span id="ct-table-colors-wrap" style="display:none;align-items:center;gap:4px">
-          <label title="Fondo de encabezado de tabla" style="font-size:10px;color:#94a3b8;display:inline-flex;align-items:center;gap:2px">Enc:<input type="color" id="ct-tbl-hdr-bg" value="#0f172a" style="width:20px;height:20px;border:1px solid #334155;background:transparent;cursor:pointer;padding:0"></label>
-          <label title="Fondo de celdas de tabla" style="font-size:10px;color:#94a3b8;display:inline-flex;align-items:center;gap:2px">Celdas:<input type="color" id="ct-tbl-cell-bg" value="#0f172a" style="width:20px;height:20px;border:1px solid #334155;background:transparent;cursor:pointer;padding:0"></label>
+        <span id="ct-table-colors-wrap" style="display:none;align-items:center;gap:4px;flex-shrink:0">
+          <label title="Fondo de encabezado de tabla" style="font-size:10px;display:inline-flex;align-items:center;gap:2px;cursor:pointer">Enc:<input type="color" id="ct-tbl-hdr-bg" value="#0f172a" style="width:19px;height:19px;background:transparent;cursor:pointer;padding:0"></label>
+          <label title="Fondo de celdas de tabla" style="font-size:10px;display:inline-flex;align-items:center;gap:2px;cursor:pointer">Celdas:<input type="color" id="ct-tbl-cell-bg" value="#0f172a" style="width:19px;height:19px;background:transparent;cursor:pointer;padding:0"></label>
         </span>
-        <span style="width:1px;height:18px;background:#334155"></span>
-        <button id="ct-btn-ip-table-direct" title="Insertar Tabla IP desde Topología" style="display:inline-flex;align-items:center;gap:4px;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer">${ICONS.ipNet}<span>Tabla IP</span></button>
-        <button id="ct-btn-table-menu" title="Insertar o dibujar tabla" style="display:inline-flex;align-items:center;gap:4px;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer">${ICONS.table}<span>Tabla</span>${ICONS.chevDown}</button>
-        <button id="ct-btn-delete-sel" title="Eliminar seleccionado" style="display:inline-flex;align-items:center;justify-content:center;background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;width:26px;height:24px;border-radius:4px;cursor:pointer">${ICONS.trash}</button>
+        <span style="width:1px;height:16px;background:var(--blender-border-light,#334155);flex-shrink:0;margin:0 1px"></span>
+        <button id="ct-btn-ip-table-direct" title="Insertar Tabla IP desde Topología" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:23px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.ipNet}<span>Tabla IP</span></button>
+        <button id="ct-btn-table-menu" title="Insertar o dibujar tabla" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:23px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.table}<span>Tabla</span>${ICONS.chevDown}</button>
+        <button id="ct-btn-delete-sel" title="Eliminar seleccionado" style="display:inline-flex;align-items:center;justify-content:center;background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;width:24px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">${ICONS.trash}</button>
       `;
       document.body.appendChild(bar);
       this.formatBarEl = bar;
 
-      const applyStyleChange = (mutator, desc) => {
+      // CRITICAL: Prevent interacting with the format bar from closing/deleting an empty text box!
+      bar.addEventListener('mousedown', (e) => {
+        this._interactingWithBar = true;
+        e.stopPropagation();
+        // Prevent focus loss on buttons so active text box stays focused & open
+        if (e.target.closest('button')) {
+          e.preventDefault();
+        }
+        setTimeout(() => { this._interactingWithBar = false; }, 350);
+      });
+
+      const applyStyleChange = (mutator, desc, keepFocus = true) => {
         const item = this._getSelectedItem();
         if (!item) return;
+        const wasEditingText = this.editingTextId;
         window.app?.saveStateForUndo?.();
         mutator(item);
         this.render();
+        this._refreshFormatBarState();
+        if (keepFocus && wasEditingText && this.selectedKind === 'text') {
+          this.editingTextId = wasEditingText;
+          setTimeout(() => {
+            const ed = this.worldEl?.querySelector(`[data-text-id="${wasEditingText}"] .ct-editable-body`);
+            if (ed) ed.focus();
+          }, 15);
+        }
         this._syncOut(desc);
       };
 
       bar.querySelector('#ct-font-family').onchange = (e) => applyStyleChange(it => { it.fontFamily = e.target.value; }, 'Cambió fuente');
       bar.querySelector('#ct-font-size').onchange = (e) => applyStyleChange(it => { it.fontSize = Number(e.target.value); }, 'Cambió tamaño de letra');
-      bar.querySelector('#ct-font-color').oninput = (e) => applyStyleChange(it => { it.color = e.target.value; }, 'Cambió color de texto');
+      bar.querySelector('#ct-font-color').oninput = (e) => applyStyleChange(it => { it.color = e.target.value; }, 'Cambió color de texto', false);
       bar.querySelector('#ct-btn-bold').onclick = () => applyStyleChange(it => { it.bold = !it.bold; }, 'Cambió negrita');
       bar.querySelector('#ct-btn-italic').onclick = () => applyStyleChange(it => { it.italic = !it.italic; }, 'Cambió cursiva');
       bar.querySelector('#ct-btn-underline').onclick = () => applyStyleChange(it => { it.underline = !it.underline; }, 'Cambió subrayado');
       bar.querySelector('#ct-align').onchange = (e) => applyStyleChange(it => { it.align = e.target.value; }, 'Cambió alineación');
-      bar.querySelector('#ct-btn-border').onclick = () => {
-        applyStyleChange(it => { it.hasBorder = !it.hasBorder; }, 'Activó/desactivó borde');
-        this._refreshFormatBarState();
-      };
-      bar.querySelector('#ct-border-color').oninput = (e) => applyStyleChange(it => { it.borderColor = e.target.value; }, 'Cambió color de borde');
+      bar.querySelector('#ct-btn-border').onclick = () => applyStyleChange(it => { it.hasBorder = !it.hasBorder; }, 'Activó/desactivó borde');
+      bar.querySelector('#ct-border-color').oninput = (e) => applyStyleChange(it => { it.borderColor = e.target.value; }, 'Cambió color de borde', false);
       bar.querySelector('#ct-border-style').onchange = (e) => applyStyleChange(it => { it.borderStyle = e.target.value; }, 'Cambió tipo de borde');
       bar.querySelector('#ct-border-width').onchange = (e) => applyStyleChange(it => { it.borderWidth = Number(e.target.value); }, 'Cambió grosor del borde');
-      bar.querySelector('#ct-tbl-hdr-bg').oninput = (e) => applyStyleChange(it => { it.headerBg = e.target.value; }, 'Cambió fondo encabezado tabla');
-      bar.querySelector('#ct-tbl-cell-bg').oninput = (e) => applyStyleChange(it => { it.cellBg = e.target.value; }, 'Cambió fondo celdas tabla');
+      bar.querySelector('#ct-tbl-hdr-bg').oninput = (e) => applyStyleChange(it => { it.headerBg = e.target.value; }, 'Cambió fondo encabezado tabla', false);
+      bar.querySelector('#ct-tbl-cell-bg').oninput = (e) => applyStyleChange(it => { it.cellBg = e.target.value; }, 'Cambió fondo celdas tabla', false);
       bar.querySelector('#ct-btn-ip-table-direct').onclick = () => this.insertIpAddressingTable();
       bar.querySelector('#ct-btn-table-menu').onclick = (e) => {
         e.stopPropagation();
@@ -228,10 +311,16 @@
         this.tableDropdownEl.style.display = 'none';
         return;
       }
+      const defs = this._getThemeDefaults();
       if (!this.tableDropdownEl) {
         const dd = document.createElement('div');
         dd.id = 'canvas-table-dropdown';
-        dd.style.cssText = 'position:fixed;z-index:99970;background:#161920;border:1px solid #334155;border-radius:8px;padding:10px;box-shadow:0 14px 36px rgba(0,0,0,0.78);color:#f1f5f9;font-size:11.5px;width:220px';
+        dd.style.cssText = 'position:fixed;z-index:99970;border-radius:8px;padding:10px;box-shadow:0 14px 36px rgba(0,0,0,0.45);font-size:11.5px;width:224px';
+        dd.addEventListener('mousedown', (ev) => {
+          this._interactingWithBar = true;
+          ev.stopPropagation();
+          setTimeout(() => { this._interactingWithBar = false; }, 350);
+        });
         document.body.appendChild(dd);
         this.tableDropdownEl = dd;
         document.addEventListener('mousedown', (ev) => {
@@ -247,30 +336,34 @@
 
       const r = anchorBtn.getBoundingClientRect();
       const dd = this.tableDropdownEl;
-      dd.style.left = Math.max(10, Math.min(window.innerWidth - 235, r.right + 6 > window.innerWidth - 230 ? r.left : r.right + 6)) + 'px';
-      dd.style.top = Math.max(50, Math.min(window.innerHeight - 310, r.top)) + 'px';
+      dd.style.background = defs.barBg;
+      dd.style.border = `1px solid ${defs.barBorder}`;
+      dd.style.color = defs.ctrlText;
+      const openBelow = r.top < 140;
+      dd.style.left = Math.max(10, Math.min(window.innerWidth - 238, openBelow ? r.left : (r.right + 6 > window.innerWidth - 235 ? r.left : r.right + 6))) + 'px';
+      dd.style.top = Math.max(48, Math.min(window.innerHeight - 315, openBelow ? r.bottom + 6 : r.top)) + 'px';
       dd.style.display = 'block';
 
       let gridCellsHtml = '';
       for (let row = 1; row <= 8; row++) {
         for (let col = 1; col <= 8; col++) {
-          gridCellsHtml += `<div class="gd-grid-cell" data-r="${row}" data-c="${col}" style="width:20px;height:20px;border:1px solid #334155;border-radius:2px;background:#0f172a;cursor:pointer"></div>`;
+          gridCellsHtml += `<div class="gd-grid-cell" data-r="${row}" data-c="${col}" style="width:20px;height:20px;border:1px solid ${defs.ctrlBorder};border-radius:2px;background:${defs.ctrlBg};cursor:pointer"></div>`;
         }
       }
 
       dd.innerHTML = `
-        <div style="font-size:11px;font-weight:700;color:#cbd5e1;margin-bottom:6px;display:flex;justify-content:space-between">
+        <div style="font-size:11px;font-weight:700;color:${defs.ctrlText};margin-bottom:6px;display:flex;justify-content:space-between">
           <span>Insertar Tabla</span>
-          <span id="gd-grid-label" style="color:#ff9d33;font-family:monospace">0 × 0</span>
+          <span id="gd-grid-label" style="color:${defs.accent};font-family:monospace">0 × 0</span>
         </div>
         <div id="gd-grid-box" style="display:grid;grid-template-columns:repeat(8,20px);gap:3px;justify-content:center;padding:4px 0 8px">
           ${gridCellsHtml}
         </div>
-        <div style="border-top:1px solid #262e3d;padding-top:7px;display:flex;flex-direction:column;gap:5px">
-          <button id="dd-btn-draw-table" style="display:flex;align-items:center;gap:7px;width:100%;background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:6px 9px;border-radius:5px;cursor:pointer;font-size:11.5px;text-align:left">
-            ${ICONS.drawPen}<span>Dibujar tabla (líneas rectas)</span>
+        <div style="border-top:1px solid ${defs.ctrlBorder};padding-top:7px;display:flex;flex-direction:column;gap:5px">
+          <button id="dd-btn-draw-table" style="display:flex;align-items:center;gap:7px;width:100%;background:${defs.btnBg};border:1px solid ${defs.ctrlBorder};color:${defs.ctrlText};padding:6px 9px;border-radius:5px;cursor:pointer;font-size:11.5px;text-align:left">
+            ${ICONS.drawPen}<span>Dibujar tabla (Lápiz Word)</span>
           </button>
-          <button id="dd-btn-ip-table" style="display:flex;align-items:center;gap:7px;width:100%;background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:6px 9px;border-radius:5px;cursor:pointer;font-size:11.5px;text-align:left">
+          <button id="dd-btn-ip-table" style="display:flex;align-items:center;gap:7px;width:100%;background:${defs.btnBg};border:1px solid ${defs.ctrlBorder};color:${defs.ctrlText};padding:6px 9px;border-radius:5px;cursor:pointer;font-size:11.5px;text-align:left">
             ${ICONS.ipNet}<span>Tabla IP desde topología</span>
           </button>
         </div>
@@ -285,8 +378,8 @@
           labelEl.textContent = `${hr} × ${hc}`;
           cells.forEach(c => {
             const active = Number(c.dataset.r) <= hr && Number(c.dataset.c) <= hc;
-            c.style.background = active ? 'rgba(234,118,0,0.45)' : '#0f172a';
-            c.style.borderColor = active ? '#EA7600' : '#334155';
+            c.style.background = active ? 'rgba(234,118,0,0.40)' : defs.ctrlBg;
+            c.style.borderColor = active ? '#EA7600' : defs.ctrlBorder;
           });
         };
         cell.onclick = () => {
@@ -313,9 +406,25 @@
       };
     }
 
+    /* ========================================================================
+       WORD-STYLE PENCIL "DIBUJAR TABLA" TOOL
+       - Pencil cursor; draw outer rectangle OR straight H/V lines that snap
+       - Every slanted stroke auto-straightens to crisp horizontal or vertical
+       - Preserves exact proportional colWidths & rowHeights drawn by user
+       ======================================================================== */
     startDrawTableMode() {
       if (!this._canEditNotes()) return;
       this.stopDrawTableMode(false);
+      // Cleanly close any empty text box edit so pencil works independently
+      if (this.editingTextId) {
+        const curT = this.texts.find(x => x.id === this.editingTextId);
+        if (curT && !curT.text.trim()) {
+          this.texts = this.texts.filter(x => x.id !== curT.id);
+        }
+        this.editingTextId = null;
+      }
+      if (this.formatBarEl) this.formatBarEl.style.display = 'none';
+
       const canvas = document.getElementById('network-canvas') || window.app?.canvasRenderer?.canvas;
       if (!canvas || !canvas.parentElement) return;
       const parent = canvas.parentElement;
@@ -324,29 +433,44 @@
       overlay.id = 'draw-table-overlay-canvas';
       overlay.width = parent.clientWidth || window.innerWidth;
       overlay.height = parent.clientHeight || window.innerHeight;
-      overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:45;cursor:crosshair';
+      overlay.style.cssText = `position:absolute;inset:0;width:100%;height:100%;z-index:45;cursor:${PENCIL_CURSOR}`;
       parent.appendChild(overlay);
 
       const hud = document.createElement('div');
       hud.id = 'draw-table-hud';
-      hud.style.cssText = 'position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:99975;background:rgba(15,23,42,0.96);border:1px solid #EA7600;color:#f8fafc;padding:6px 14px;border-radius:18px;font-size:11.5px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,0.7)';
+      hud.style.cssText = 'position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:99975;background:rgba(15,23,42,0.96);border:1px solid #EA7600;color:#f8fafc;padding:5px 12px;border-radius:18px;font-size:11px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,0.65);white-space:nowrap';
       hud.innerHTML = `
-        <span style="display:inline-flex;align-items:center;gap:6px;color:#ffaa55;font-weight:700">${ICONS.drawPen} Dibujar Tabla:</span>
-        <span id="draw-table-hint">1) Arrastra para trazar el marco exterior, luego traza líneas (se enderezan solas)</span>
+        <span style="display:inline-flex;align-items:center;gap:5px;color:#ffaa55;font-weight:700">${ICONS.drawPen} Lápiz de Tabla:</span>
+        <span id="draw-table-hint">Arrastra en diagonal para el marco exterior, luego traza líneas dentro para dividir celdas</span>
+        <span id="draw-table-dim" style="font-family:monospace;color:#38bdf8;font-weight:700"></span>
+        <button id="btn-draw-table-undo" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:10px;padding:2px 8px;font-size:10.5px;cursor:pointer">↩ Línea</button>
         <button id="btn-draw-table-finish" style="display:inline-flex;align-items:center;gap:4px;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer">${ICONS.check} Crear Tabla</button>
         <button id="btn-draw-table-cancel" style="background:#334155;color:#e2e8f0;border:none;border-radius:10px;padding:3px 9px;font-size:11px;cursor:pointer">Cancelar</button>
       `;
       document.body.appendChild(hud);
 
       const ctx = overlay.getContext('2d');
-      const state = { overlay, hud, frame: null, hLines: [], vLines: [], dragging: false, startX: 0, startY: 0, curX: 0, curY: 0 };
+      const state = {
+        overlay, hud, frame: null,
+        hLines: [], vLines: [], history: [],
+        dragging: false, startX: 0, startY: 0, curX: 0, curY: 0
+      };
       this._drawMode = state;
+
+      const updateDimLabel = () => {
+        const dimEl = hud.querySelector('#draw-table-dim');
+        if (!dimEl) return;
+        if (!state.frame) { dimEl.textContent = ''; return; }
+        const r = state.hLines.length + 1;
+        const c = state.vLines.length + 1;
+        dimEl.textContent = `[${r} filas × ${c} cols]`;
+      };
 
       const redraw = () => {
         ctx.clearRect(0, 0, overlay.width, overlay.height);
         if (state.frame) {
           const f = state.frame;
-          ctx.fillStyle = 'rgba(15,23,42,0.45)';
+          ctx.fillStyle = 'rgba(234,118,0,0.08)';
           ctx.fillRect(f.x, f.y, f.w, f.h);
           ctx.strokeStyle = '#EA7600';
           ctx.lineWidth = 2;
@@ -362,22 +486,28 @@
           ctx.lineWidth = 2;
           ctx.setLineDash([5, 4]);
           if (!state.frame) {
-            ctx.strokeRect(Math.min(state.startX, state.curX), Math.min(state.startY, state.curY), Math.abs(state.curX - state.startX), Math.abs(state.curY - state.startY));
+            ctx.strokeRect(
+              Math.min(state.startX, state.curX),
+              Math.min(state.startY, state.curY),
+              Math.abs(state.curX - state.startX),
+              Math.abs(state.curY - state.startY)
+            );
           } else {
             const dx = Math.abs(state.curX - state.startX);
             const dy = Math.abs(state.curY - state.startY);
             ctx.beginPath();
             if (dx >= dy) {
-              const yMid = Math.round((state.startY + state.curY) / 2);
+              const yMid = Math.max(state.frame.y + 18, Math.min(state.frame.y + state.frame.h - 18, Math.round((state.startY + state.curY) / 2)));
               ctx.moveTo(state.frame.x, yMid); ctx.lineTo(state.frame.x + state.frame.w, yMid);
             } else {
-              const xMid = Math.round((state.startX + state.curX) / 2);
+              const xMid = Math.max(state.frame.x + 36, Math.min(state.frame.x + state.frame.w - 36, Math.round((state.startX + state.curX) / 2)));
               ctx.moveTo(xMid, state.frame.y); ctx.lineTo(xMid, state.frame.y + state.frame.h);
             }
             ctx.stroke();
           }
           ctx.setLineDash([]);
         }
+        updateDimLabel();
       };
 
       overlay.onmousedown = (e) => {
@@ -400,26 +530,46 @@
         if (!state.frame) {
           const rx = Math.min(state.startX, state.curX), ry = Math.min(state.startY, state.curY);
           const rw = Math.abs(state.curX - state.startX), rh = Math.abs(state.curY - state.startY);
-          if (rw >= 60 && rh >= 36) {
+          if (rw >= 60 && rh >= 32) {
             state.frame = { x: rx, y: ry, w: rw, h: rh };
             const hint = hud.querySelector('#draw-table-hint');
-            if (hint) hint.textContent = '2) Traza líneas adentro (se enderezan solas) y pulsa Crear Tabla';
+            if (hint) hint.textContent = 'Traza líneas horizontales o verticales adentro (se enderezan y conectan solas)';
           }
         } else {
           const dx = Math.abs(state.curX - state.startX), dy = Math.abs(state.curY - state.startY);
-          if (Math.max(dx, dy) >= 15) {
+          if (Math.max(dx, dy) >= 14) {
             if (dx >= dy) {
               const yMid = Math.round((state.startY + state.curY) / 2);
-              if (yMid > state.frame.y + 14 && yMid < state.frame.y + state.frame.h - 14) state.hLines.push(yMid);
+              if (yMid > state.frame.y + 18 && yMid < state.frame.y + state.frame.h - 18 &&
+                  !state.hLines.some(y => Math.abs(y - yMid) < 16)) {
+                state.hLines.push(yMid);
+                state.history.push({ axis: 'h', val: yMid });
+              }
             } else {
               const xMid = Math.round((state.startX + state.curX) / 2);
-              if (xMid > state.frame.x + 24 && xMid < state.frame.x + state.frame.w - 24) state.vLines.push(xMid);
+              if (xMid > state.frame.x + 36 && xMid < state.frame.x + state.frame.w - 36 &&
+                  !state.vLines.some(x => Math.abs(x - xMid) < 28)) {
+                state.vLines.push(xMid);
+                state.history.push({ axis: 'v', val: xMid });
+              }
             }
           }
         }
         redraw();
       };
 
+      hud.querySelector('#btn-draw-table-undo').onclick = () => {
+        const last = state.history.pop();
+        if (last) {
+          if (last.axis === 'h') state.hLines = state.hLines.filter(v => v !== last.val);
+          else state.vLines = state.vLines.filter(v => v !== last.val);
+        } else if (state.frame) {
+          state.frame = null;
+          const hint = hud.querySelector('#draw-table-hint');
+          if (hint) hint.textContent = 'Arrastra en diagonal para el marco exterior, luego traza líneas dentro para dividir celdas';
+        }
+        redraw();
+      };
       hud.querySelector('#btn-draw-table-finish').onclick = () => this.stopDrawTableMode(true);
       hud.querySelector('#btn-draw-table-cancel').onclick = () => this.stopDrawTableMode(false);
     }
@@ -432,16 +582,30 @@
       st.hud?.remove();
 
       if (commit && st.frame) {
-        const numRows = Math.max(2, st.hLines.length + 1);
-        const numCols = Math.max(2, st.vLines.length + 1);
+        const cr = window.app?.canvasRenderer;
+        const z = cr?.getEffectiveZoom ? cr.getEffectiveZoom() : (cr?.zoom || 1);
+        const sortedH = [...st.hLines].sort((a, b) => a - b);
+        const sortedV = [...st.vLines].sort((a, b) => a - b);
+
+        const yStops = [st.frame.y, ...sortedH, st.frame.y + st.frame.h];
+        const xStops = [st.frame.x, ...sortedV, st.frame.x + st.frame.w];
+
+        const rowHeights = [];
+        for (let i = 0; i < yStops.length - 1; i++) rowHeights.push(Math.max(26, Math.round((yStops[i + 1] - yStops[i]) / z)));
+        const colWidths = [];
+        for (let i = 0; i < xStops.length - 1; i++) colWidths.push(Math.max(54, Math.round((xStops[i + 1] - xStops[i]) / z)));
+
+        const numRows = rowHeights.length;
+        const numCols = colWidths.length;
         const dataRows = [];
         for (let r = 0; r < numRows; r++) {
           const row = [];
           for (let c = 0; c < numCols; c++) row.push(r === 0 ? `Col ${c + 1}` : '');
           dataRows.push(row);
         }
-        const cr = window.app?.canvasRenderer;
+
         const world = cr?.screenToWorld ? cr.screenToWorld(st.frame.x, st.frame.y) : { x: st.frame.x, y: st.frame.y };
+        const defs = this._getThemeDefaults();
         window.app?.saveStateForUndo?.();
         const tbl = {
           id: 'tbl_' + Date.now() + '_' + Math.floor(Math.random() * 999),
@@ -449,14 +613,16 @@
           y: Math.round(world.y),
           title: 'Tabla',
           rows: dataRows,
+          colWidths,
+          rowHeights,
           fontFamily: 'Inter, system-ui, sans-serif',
           fontSize: 12,
-          color: this._getThemeDefaults().textColor,
-          width: Math.max(220, Math.round(st.frame.w)),
-          height: null,
+          color: defs.textColor,
+          headerBg: defs.tableHeaderBg,
+          cellBg: 'transparent',
           borderStyle: 'solid',
           borderWidth: 1,
-          borderColor: this._getThemeDefaults().tableBorderColor
+          borderColor: defs.tableBorderColor
         };
         this.tables.push(tbl);
         this.editingTableId = tbl.id;
@@ -475,7 +641,6 @@
         }
         if (!this.selectedId) return;
         const active = document.activeElement;
-        // CRITICAL: Never delete the box/table if the user is actively typing inside it!
         if (this.editingTextId || (active && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA'))) {
           return;
         }
@@ -511,6 +676,13 @@
        ------------------------------------------------------------------------ */
     clearSelection() {
       const hadAnything = Boolean(this.selectedId || this.selectedTexts.size || this.selectedTables.size || this.editingTextId || this.editingTableId);
+      // Clean up empty text boxes when user explicitly clicks away onto the canvas
+      if (this.editingTextId) {
+        const edT = this.texts.find(x => x.id === this.editingTextId);
+        if (edT && !String(edT.text || '').trim()) {
+          this.texts = this.texts.filter(x => x.id !== edT.id);
+        }
+      }
       this.selectedId = null;
       this.selectedKind = null;
       this.selectedTexts.clear();
@@ -601,6 +773,8 @@
         x: Math.round(wx),
         y: Math.round(wy),
         text: initialText || '',
+        width: null,   // null = auto-fit to text width naturally!
+        height: null,
         fontFamily: 'Inter, system-ui, sans-serif',
         fontSize: 14,
         color: this._getThemeDefaults().textColor,
@@ -645,22 +819,27 @@
         rows.push(['Router0', 'GigabitEthernet0/0', '192.168.1.1', '255.255.255.0', 'UP']);
         rows.push(['PC0', 'FastEthernet0', '192.168.1.10', '255.255.255.0', 'UP']);
       }
-      this.addTableAtCenter('Tabla de Direccionamiento IP', rows);
+      this.addTableAtCenter('Tabla de Direccionamiento IP', rows, [110, 140, 115, 115, 70]);
     }
 
-    addTableAtCenter(title, rows) {
+    addTableAtCenter(title, rows, defaultColWidths = null) {
       window.app?.saveStateForUndo?.();
       const cr = window.app?.canvasRenderer;
       const w = cr?.canvas?.width || 800;
       const h = cr?.canvas?.height || 600;
-      const world = cr?.screenToWorld ? cr.screenToWorld(w / 2 - 140, h / 2 - 80) : { x: 0, y: 0 };
+      const world = cr?.screenToWorld ? cr.screenToWorld(w / 2 - 150, h / 2 - 80) : { x: 0, y: 0 };
       const defs = this._getThemeDefaults();
+      const numCols = rows[0]?.length || 3;
+      const colWidths = defaultColWidths || new Array(numCols).fill(105);
+      const rowHeights = rows.map((_, i) => (i === 0 ? 30 : 28));
       const tbl = {
         id: 'tbl_' + Date.now() + '_' + Math.floor(Math.random() * 999),
         x: Math.round(world.x),
         y: Math.round(world.y),
         title: title || 'Tabla',
         rows,
+        colWidths,
+        rowHeights,
         fontFamily: 'Inter, system-ui, sans-serif',
         fontSize: 12,
         color: defs.textColor,
@@ -668,9 +847,7 @@
         cellBg: 'transparent',
         borderColor: defs.tableBorderColor,
         borderStyle: 'solid',
-        borderWidth: 1,
-        width: 320,
-        height: null
+        borderWidth: 1
       };
       this.tables.push(tbl);
       this.selectedTables.clear();
@@ -692,20 +869,48 @@
     _refreshFormatBarState() {
       const item = this._getSelectedItem();
       if (!this.formatBarEl || !item) return;
+      const defs = this._getThemeDefaults();
+      this.formatBarEl.style.background = defs.barBg;
+      this.formatBarEl.style.borderColor = defs.barBorder;
+      this.formatBarEl.style.color = defs.ctrlText;
+
+      this.formatBarEl.querySelectorAll('select').forEach(s => {
+        s.style.background = defs.ctrlBg;
+        s.style.color = defs.ctrlText;
+        s.style.border = `1px solid ${defs.ctrlBorder}`;
+      });
+      this.formatBarEl.querySelectorAll('button:not(#ct-btn-delete-sel)').forEach(b => {
+        b.style.background = defs.btnBg;
+        b.style.color = defs.ctrlText;
+        b.style.border = `1px solid ${defs.ctrlBorder}`;
+      });
+
       this.formatBarEl.querySelector('#ct-font-family').value = item.fontFamily || 'Inter, system-ui, sans-serif';
       this.formatBarEl.querySelector('#ct-font-size').value = String(item.fontSize || 14);
-      this.formatBarEl.querySelector('#ct-font-color').value = item.color || '#f8fafc';
+      this.formatBarEl.querySelector('#ct-font-color').value = item.color || defs.textColor;
       this.formatBarEl.querySelector('#ct-border-color').value = item.borderColor || '#64748b';
       this.formatBarEl.querySelector('#ct-border-style').value = item.borderStyle || 'solid';
       this.formatBarEl.querySelector('#ct-border-width').value = String(item.borderWidth || 1);
+
+      const highlightToggle = (id, active) => {
+        const b = this.formatBarEl.querySelector(id);
+        if (!b) return;
+        if (active) {
+          b.style.borderColor = defs.accent;
+          b.style.background = 'rgba(234,118,0,0.22)';
+          b.style.color = defs.isLight ? '#b45309' : '#ffaa55';
+        }
+      };
+      highlightToggle('#ct-btn-bold', Boolean(item.bold));
+      highlightToggle('#ct-btn-italic', Boolean(item.italic));
+      highlightToggle('#ct-btn-underline', Boolean(item.underline));
 
       const borderBtn = this.formatBarEl.querySelector('#ct-btn-border');
       const tblColors = this.formatBarEl.querySelector('#ct-table-colors-wrap');
       if (this.selectedKind === 'text') {
         if (borderBtn) {
           borderBtn.style.display = 'inline-flex';
-          borderBtn.style.borderColor = item.hasBorder ? '#EA7600' : '#334155';
-          borderBtn.style.background = item.hasBorder ? 'rgba(234,118,0,0.22)' : '#1e293b';
+          highlightToggle('#ct-btn-border', Boolean(item.hasBorder));
         }
         if (tblColors) tblColors.style.display = 'none';
         this.formatBarEl.querySelector('#ct-align').value = item.align || 'left';
@@ -773,23 +978,28 @@
       const defs = this._getThemeDefaults();
       world.innerHTML = '';
 
-      // 1. 100% Transparent Direct-on-Canvas Text Boxes
+      // ======================================================================
+      // 1. TRANSPARENT WORD-STYLE RESIZABLE & AUTO-FITTING TEXT BOXES
+      // ======================================================================
       this.texts.forEach(t => {
         const isSel = (this.selectedKind === 'text' && this.selectedId === t.id) || this.selectedTexts.has(t.id);
         const isEditing = canEdit && this.editingTextId === t.id;
         const borderCss = t.hasBorder
           ? `${t.borderWidth || 1}px ${t.borderStyle || 'solid'} ${t.borderColor || '#64748b'}`
-          : (isSel ? '1px dashed rgba(234,118,0,0.9)' : '1px solid transparent');
+          : (isSel || isEditing ? '1px dashed rgba(234,118,0,0.9)' : '1px solid transparent');
 
         const box = document.createElement('div');
         box.dataset.textId = t.id;
-        box.style.cssText = `position:absolute;left:${t.x}px;top:${t.y}px;pointer-events:auto;min-width:44px;padding:3px 6px;border-radius:3px;border:${borderCss};background:transparent;cursor:${isEditing ? 'text' : (canEdit ? 'move' : 'default')};user-select:${isEditing ? 'text' : 'none'}`;
+        const widthCss = t.width ? `width:${t.width}px;` : 'width:max-content;min-width:96px;';
+        const heightCss = t.height ? `min-height:${t.height}px;` : '';
+        box.style.cssText = `position:absolute;left:${t.x}px;top:${t.y}px;${widthCss}${heightCss}box-sizing:border-box;pointer-events:auto;padding:4px 8px;border-radius:3px;border:${borderCss};background:transparent;cursor:${isEditing ? 'text' : (canEdit ? 'move' : 'default')};user-select:${isEditing ? 'text' : 'none'}`;
 
         const body = document.createElement('div');
         body.className = 'ct-editable-body';
         body.contentEditable = isEditing ? 'true' : 'false';
         body.spellcheck = false;
-        body.style.cssText = `outline:none;min-width:36px;min-height:18px;white-space:pre-wrap;word-break:break-word;font-family:${t.fontFamily};font-size:${t.fontSize}px;color:${t.color || defs.textColor};font-weight:${t.bold ? '700' : '400'};font-style:${t.italic ? 'italic' : 'normal'};text-decoration:${t.underline ? 'underline' : 'none'};text-align:${t.align || 'left'}`;
+        const wrapCss = t.width ? 'white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;' : 'white-space:pre;';
+        body.style.cssText = `outline:none;min-width:60px;min-height:20px;${wrapCss}font-family:${t.fontFamily};font-size:${t.fontSize}px;line-height:1.35;color:${t.color || defs.textColor};font-weight:${t.bold ? '700' : '400'};font-style:${t.italic ? 'italic' : 'normal'};text-decoration:${t.underline ? 'underline' : 'none'};text-align:${t.align || 'left'}`;
         if (isEditing) {
           body.innerText = t.text || '';
         } else {
@@ -799,8 +1009,51 @@
         this._attachAntiImageGuards(body);
         box.appendChild(body);
 
+        // Word-style resize handles (Right, Bottom, Bottom-Right) when selected or editing
+        if (canEdit && (isSel || isEditing)) {
+          const addResizeHandle = (mode, cssText, cursor) => {
+            const h = document.createElement('div');
+            h.className = 'ct-text-resize-handle';
+            h.style.cssText = `position:absolute;${cssText};cursor:${cursor};z-index:5`;
+            h.onmousedown = (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              window.app?.saveStateForUndo?.();
+              const z = window.app?.canvasRenderer?.getEffectiveZoom?.() || window.app?.canvasRenderer?.zoom || 1;
+              const startX = e.clientX, startY = e.clientY;
+              const rect = box.getBoundingClientRect();
+              const origW = rect.width / z;
+              const origH = rect.height / z;
+              const onMv = (mv) => {
+                if (mode === 'e' || mode === 'se') {
+                  t.width = Math.max(80, Math.round(origW + (mv.clientX - startX) / z));
+                  box.style.width = t.width + 'px';
+                  body.style.whiteSpace = 'pre-wrap';
+                  body.style.overflowWrap = 'break-word';
+                }
+                if (mode === 's' || mode === 'se') {
+                  t.height = Math.max(28, Math.round(origH + (mv.clientY - startY) / z));
+                  box.style.minHeight = t.height + 'px';
+                }
+              };
+              const onUp = () => {
+                document.removeEventListener('mousemove', onMv);
+                document.removeEventListener('mouseup', onUp);
+                this._syncOut('Redimensionó cuadro de texto');
+              };
+              document.addEventListener('mousemove', onMv);
+              document.addEventListener('mouseup', onUp);
+            };
+            box.appendChild(h);
+          };
+          addResizeHandle('e', 'right:-4px;top:6px;bottom:6px;width:8px', 'ew-resize');
+          addResizeHandle('s', 'bottom:-4px;left:6px;right:6px;height:8px', 'ns-resize');
+          addResizeHandle('se', 'right:-4px;bottom:-4px;width:9px;height:9px;background:#EA7600;border:1px solid #fff;border-radius:2px', 'nwse-resize');
+        }
+
         if (canEdit) {
           box.onmousedown = (e) => {
+            if (e.target.classList.contains('ct-text-resize-handle')) return;
             if (this.editingTextId === t.id) return;
             e.stopPropagation();
             if (e.shiftKey) {
@@ -871,8 +1124,13 @@
             t.text = body.innerText;
             window.collaborationEngine?.pushLocalTopologyChange?.();
           };
-          body.onblur = () => {
+          body.onblur = (ev) => {
             t.text = body.innerText;
+            const rel = ev.relatedTarget;
+            // CRITICAL: Never close or delete the text box if the user clicked on the format bar or dropdown!
+            if (this._interactingWithBar || (rel && (this.formatBarEl?.contains(rel) || this.tableDropdownEl?.contains(rel)))) {
+              return;
+            }
             this.editingTextId = null;
             if (!t.text.trim()) {
               this.texts = this.texts.filter(x => x.id !== t.id);
@@ -889,9 +1147,13 @@
         world.appendChild(box);
       });
 
-      // 2. Word-Style Resizable & Customizable Tables
-      // Unselected: ONLY clean rows & columns on the canvas (title bar, +Fila/+Col/×, resize handle hidden!)
-      // Double-click: reveals edit controls, title, +Fila/+Col/×, resize handle, and color/font formatting!
+      // ======================================================================
+      // 2. WORD / GOOGLE DOCS TABLES
+      // - Unselected: ONLY clean rows & columns
+      // - Hover ANY column or row border -> col-resize / row-resize with smart
+      //   text-content minimum-size limits (never crushes text!)
+      // - Double-click: reveals edit controls, title, +Fila/+Col/× & format bar
+      // ======================================================================
       this.tables.forEach(tb => {
         const isEditing = canEdit && this.editingTableId === tb.id;
         const isSel = this.selectedTables.has(tb.id) || (this.selectedKind === 'table' && this.selectedId === tb.id);
@@ -899,20 +1161,29 @@
         const bWidth = tb.borderWidth || 1;
         const bColor = tb.borderColor || defs.tableBorderColor;
 
+        const numCols = tb.rows[0]?.length || 1;
+        if (!Array.isArray(tb.colWidths) || tb.colWidths.length !== numCols) {
+          const perCol = Math.max(85, Math.round((tb.width || (numCols * 105)) / numCols));
+          tb.colWidths = new Array(numCols).fill(perCol);
+        }
+        if (!Array.isArray(tb.rowHeights) || tb.rowHeights.length !== tb.rows.length) {
+          tb.rowHeights = tb.rows.map((_, i) => (i === 0 ? 30 : 28));
+        }
+        const totalTableW = tb.colWidths.reduce((a, b) => a + b, 0);
+
         const wrap = document.createElement('div');
         wrap.dataset.tableId = tb.id;
-        wrap.style.cssText = `position:absolute;left:${tb.x}px;top:${tb.y}px;pointer-events:auto;width:${tb.width ? tb.width + 'px' : 'auto'};${tb.height ? 'height:' + tb.height + 'px;' : ''}background:${tb.cellBg && tb.cellBg !== 'transparent' ? tb.cellBg : 'transparent'};border:${isEditing || isSel ? '1.5px solid #EA7600' : 'none'};border-radius:4px;font-family:${tb.fontFamily || 'Inter,sans-serif'};font-size:${tb.fontSize || 12}px;color:${tb.color || defs.textColor};cursor:${isEditing ? 'default' : (canEdit ? 'move' : 'default')}`;
+        wrap.style.cssText = `position:absolute;left:${tb.x}px;top:${tb.y}px;pointer-events:auto;width:${totalTableW}px;background:${tb.cellBg && tb.cellBg !== 'transparent' ? tb.cellBg : 'transparent'};border:${isEditing || isSel ? '1.5px solid #EA7600' : 'none'};border-radius:4px;font-family:${tb.fontFamily || 'Inter,sans-serif'};font-size:${tb.fontSize || 12}px;color:${tb.color || defs.textColor};cursor:${isEditing ? 'default' : (canEdit ? 'move' : 'default')}`;
 
-        // Header Bar (+Fila, +Col, ×) ONLY visible while double-clicked/editing!
         let hdr = null;
         if (isEditing) {
           hdr = document.createElement('div');
-          hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:#1e293b;border-bottom:1px solid #334155;cursor:move;user-select:none;font-size:11px;font-weight:700;color:#cbd5e1';
+          hdr.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;background:${defs.isLight ? '#e2e8f0' : '#1e293b'};border-bottom:1px solid ${defs.ctrlBorder};cursor:move;user-select:none;font-size:11px;font-weight:700;color:${defs.ctrlText}`;
           hdr.innerHTML = `
             <span class="ct-tbl-title-edit" contenteditable="true" spellcheck="false" style="display:inline-flex;align-items:center;gap:5px;outline:none">${tb.title || 'Tabla'}</span>
             <div style="display:flex;gap:4px">
-              <button class="ct-tbl-add-row" style="background:#0f172a;border:1px solid #475569;color:#cbd5e1;font-size:10px;padding:1px 5px;border-radius:3px;cursor:pointer">+Fila</button>
-              <button class="ct-tbl-add-col" style="background:#0f172a;border:1px solid #475569;color:#cbd5e1;font-size:10px;padding:1px 5px;border-radius:3px;cursor:pointer">+Col</button>
+              <button class="ct-tbl-add-row" style="background:${defs.btnBg};border:1px solid ${defs.ctrlBorder};color:${defs.ctrlText};font-size:10px;padding:1px 5px;border-radius:3px;cursor:pointer">+Fila</button>
+              <button class="ct-tbl-add-col" style="background:${defs.btnBg};border:1px solid ${defs.ctrlBorder};color:${defs.ctrlText};font-size:10px;padding:1px 5px;border-radius:3px;cursor:pointer">+Col</button>
               <button class="ct-tbl-del" title="Eliminar tabla" style="background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;font-size:11px;padding:1px 6px;border-radius:3px;cursor:pointer">×</button>
             </div>
           `;
@@ -920,17 +1191,29 @@
         }
 
         const tableEl = document.createElement('table');
-        tableEl.style.cssText = 'border-collapse:collapse;width:100%;height:100%;min-width:180px';
+        tableEl.style.cssText = `border-collapse:collapse;table-layout:fixed;width:${totalTableW}px`;
+
+        const colgroup = document.createElement('colgroup');
+        tb.colWidths.forEach(cw => {
+          const col = document.createElement('col');
+          col.style.width = cw + 'px';
+          colgroup.appendChild(col);
+        });
+        tableEl.appendChild(colgroup);
+
         tb.rows.forEach((row, rIdx) => {
           const tr = document.createElement('tr');
+          tr.style.height = (tb.rowHeights[rIdx] || 28) + 'px';
+
           row.forEach((cellVal, cIdx) => {
             const td = document.createElement(rIdx === 0 ? 'th' : 'td');
             td.contentEditable = isEditing ? 'true' : 'false';
             td.spellcheck = false;
             const bg = rIdx === 0 ? (tb.headerBg || defs.tableHeaderBg) : (tb.cellBg || 'transparent');
-            td.style.cssText = `border:${bWidth}px ${bStyle} ${bColor};padding:4px 8px;min-width:56px;outline:none;background:${bg};font-weight:${rIdx === 0 ? '700' : (tb.bold ? '700' : '400')};font-style:${tb.italic ? 'italic' : 'normal'};text-decoration:${tb.underline ? 'underline' : 'none'};color:${rIdx === 0 ? (tb.color || defs.tableHeaderColor) : (tb.color || defs.textColor)};user-select:${isEditing ? 'text' : 'none'}`;
+            td.style.cssText = `position:relative;border:${bWidth}px ${bStyle} ${bColor};padding:4px 8px;height:${tb.rowHeights[rIdx] || 28}px;box-sizing:border-box;outline:none;background:${bg};font-weight:${rIdx === 0 ? '700' : (tb.bold ? '700' : '400')};font-style:${tb.italic ? 'italic' : 'normal'};text-decoration:${tb.underline ? 'underline' : 'none'};color:${rIdx === 0 ? (tb.color || defs.tableHeaderColor) : (tb.color || defs.textColor)};user-select:${isEditing ? 'text' : 'none'};vertical-align:middle;overflow-wrap:break-word;word-break:normal`;
             td.innerText = cellVal || '';
             this._attachAntiImageGuards(td);
+
             if (isEditing) {
               td.oninput = () => {
                 tb.rows[rIdx][cIdx] = td.innerText;
@@ -938,6 +1221,63 @@
               };
               td.onblur = () => this._syncOut(`Editó tabla «${tb.title}»`);
             }
+
+            // Word / Google Docs per-cell border hover & drag resizing!
+            if (canEdit) {
+              td.addEventListener('mousemove', (e) => {
+                if (td._resizing) return;
+                const r = td.getBoundingClientRect();
+                const nearRight = (r.right - e.clientX) <= 6;
+                const nearBottom = (r.bottom - e.clientY) <= 6;
+                if (nearRight && nearBottom) td.style.cursor = 'nwse-resize';
+                else if (nearRight) td.style.cursor = 'col-resize';
+                else if (nearBottom) td.style.cursor = 'row-resize';
+                else td.style.cursor = isEditing ? 'text' : 'move';
+              });
+
+              td.addEventListener('mousedown', (e) => {
+                const r = td.getBoundingClientRect();
+                const nearRight = (r.right - e.clientX) <= 6;
+                const nearBottom = (r.bottom - e.clientY) <= 6;
+                if (!nearRight && !nearBottom) return;
+
+                e.stopPropagation();
+                e.preventDefault();
+                window.app?.saveStateForUndo?.();
+                const z = window.app?.canvasRenderer?.getEffectiveZoom?.() || window.app?.canvasRenderer?.zoom || 1;
+                const startX = e.clientX, startY = e.clientY;
+                const origColW = tb.colWidths[cIdx];
+                const origRowH = tb.rowHeights[rIdx];
+                const minColW = nearRight ? this._getMinColWidth(tb, cIdx) : 44;
+                const minRowH = nearBottom ? this._getMinRowHeight(tableEl, rIdx, tb) : 24;
+
+                const onMv = (mv) => {
+                  if (nearRight) {
+                    const nextW = Math.max(minColW, Math.round(origColW + (mv.clientX - startX) / z));
+                    tb.colWidths[cIdx] = nextW;
+                    const colEl = colgroup.children[cIdx];
+                    if (colEl) colEl.style.width = nextW + 'px';
+                    const sumW = tb.colWidths.reduce((a, b) => a + b, 0);
+                    tableEl.style.width = sumW + 'px';
+                    wrap.style.width = sumW + 'px';
+                  }
+                  if (nearBottom) {
+                    const nextH = Math.max(minRowH, Math.round(origRowH + (mv.clientY - startY) / z));
+                    tb.rowHeights[rIdx] = nextH;
+                    tr.style.height = nextH + 'px';
+                    Array.from(tr.cells).forEach(c => { c.style.height = nextH + 'px'; });
+                  }
+                };
+                const onUp = () => {
+                  document.removeEventListener('mousemove', onMv);
+                  document.removeEventListener('mouseup', onUp);
+                  this._syncOut(`Ajustó tamaño de celda en «${tb.title}»`);
+                };
+                document.addEventListener('mousemove', onMv);
+                document.addEventListener('mouseup', onUp);
+              });
+            }
+
             tr.appendChild(td);
           });
           tableEl.appendChild(tr);
@@ -945,7 +1285,6 @@
         wrap.appendChild(tableEl);
 
         if (canEdit) {
-          // Single-click & drag on non-editing table (or its header) moves it + multi-selection
           const dragTrigger = isEditing ? hdr : wrap;
           dragTrigger.onmousedown = (e) => {
             if (e.target.closest('button') || e.target.classList.contains('ct-tbl-title-edit')) return;
@@ -987,7 +1326,6 @@
             document.addEventListener('mouseup', onUp);
           };
 
-          // Double-click ANY row/cell enters Table Edit mode & shows controls + resize handle!
           wrap.ondblclick = (e) => {
             e.stopPropagation();
             if (this.editingTableId === tb.id) return;
@@ -1005,6 +1343,7 @@
               window.app?.saveStateForUndo?.();
               const cols = tb.rows[0]?.length || 3;
               tb.rows.push(new Array(cols).fill(''));
+              tb.rowHeights.push(28);
               this.render();
               this._syncOut(`Agregó fila a tabla «${tb.title}»`);
             };
@@ -1012,6 +1351,7 @@
               e.stopPropagation();
               window.app?.saveStateForUndo?.();
               tb.rows.forEach((r, idx) => r.push(idx === 0 ? `Col ${r.length + 1}` : ''));
+              tb.colWidths.push(100);
               this.render();
               this._syncOut(`Agregó columna a tabla «${tb.title}»`);
             };
@@ -1022,23 +1362,40 @@
               this.deleteSelected();
             };
 
-            // Bottom-right Word-style table resize handle
+            // Bottom-right overall proportional table resize handle (respecting cell text minimums)
             const resizer = document.createElement('div');
-            resizer.title = 'Arrastra para redimensionar la tabla';
-            resizer.style.cssText = 'position:absolute;right:0;bottom:0;width:12px;height:12px;background:#EA7600;cursor:nwse-resize;border-top-left-radius:3px';
+            resizer.title = 'Arrastra para redimensionar toda la tabla';
+            resizer.style.cssText = 'position:absolute;right:-4px;bottom:-4px;width:10px;height:10px;background:#EA7600;border:1px solid #fff;cursor:nwse-resize;border-radius:2px;z-index:6';
             wrap.appendChild(resizer);
             resizer.onmousedown = (e) => {
               e.stopPropagation();
+              e.preventDefault();
               window.app?.saveStateForUndo?.();
-              const z = window.app?.canvasRenderer?.zoom || 1;
+              const z = window.app?.canvasRenderer?.getEffectiveZoom?.() || window.app?.canvasRenderer?.zoom || 1;
               const startX = e.clientX, startY = e.clientY;
-              const origW = wrap.getBoundingClientRect().width / z;
-              const origH = wrap.getBoundingClientRect().height / z;
+              const origCols = [...tb.colWidths];
+              const origRows = [...tb.rowHeights];
+              const origTotalW = origCols.reduce((a, b) => a + b, 0);
+              const origTotalH = origRows.reduce((a, b) => a + b, 0);
+              const minCols = origCols.map((_, ci) => this._getMinColWidth(tb, ci));
+              const minRows = origRows.map((_, ri) => this._getMinRowHeight(tableEl, ri, tb));
+
               const onMv = (mv) => {
-                tb.width = Math.max(180, Math.round(origW + (mv.clientX - startX) / z));
-                tb.height = Math.max(64, Math.round(origH + (mv.clientY - startY) / z));
-                wrap.style.width = tb.width + 'px';
-                wrap.style.height = tb.height + 'px';
+                const scaleX = Math.max(0.3, (origTotalW + (mv.clientX - startX) / z) / origTotalW);
+                const scaleY = Math.max(0.3, (origTotalH + (mv.clientY - startY) / z) / origTotalH);
+                tb.colWidths = origCols.map((w, ci) => Math.max(minCols[ci], Math.round(w * scaleX)));
+                tb.rowHeights = origRows.map((h, ri) => Math.max(minRows[ri], Math.round(h * scaleY)));
+                const sumW = tb.colWidths.reduce((a, b) => a + b, 0);
+                tb.colWidths.forEach((w, ci) => { if (colgroup.children[ci]) colgroup.children[ci].style.width = w + 'px'; });
+                tableEl.style.width = sumW + 'px';
+                wrap.style.width = sumW + 'px';
+                tb.rowHeights.forEach((h, ri) => {
+                  const rowEl = tableEl.rows[ri];
+                  if (rowEl) {
+                    rowEl.style.height = h + 'px';
+                    Array.from(rowEl.cells).forEach(c => { c.style.height = h + 'px'; });
+                  }
+                });
               };
               const onUp = () => {
                 document.removeEventListener('mousemove', onMv);
