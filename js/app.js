@@ -10709,7 +10709,8 @@ class App {
     const box = modal.querySelector('.modal-box');
     if (box) {
       box.classList.remove('minimized');
-      box.style.display = 'flex';
+      box.style.display = '';
+      box.style.flexDirection = 'column';
       box.style.pointerEvents = 'auto';
     }
     this.bringToFront(modal);

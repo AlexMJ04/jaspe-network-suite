@@ -277,12 +277,6 @@
       Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
       this._injectModeStylesheet(spec);
-      if (isLight) {
-        this._ensureLightObserver();
-        this._scheduleLightSweep(spec);
-      } else {
-        this._clearLightSweep();
-      }
 
       // Keep canvas background & redraw synced
       const canvas = document.getElementById('network-canvas');
@@ -327,6 +321,27 @@
       }
       const isLight = spec.mode === 'light';
       style.textContent = `
+        /* Themed Scrollbars (Zero-flicker, adapts to all 10 Dark + 10 Light + Custom themes) */
+        * {
+          scrollbar-color: ${spec.borderLight} ${spec.bg900};
+          scrollbar-width: thin;
+        }
+        ::-webkit-scrollbar {
+          width: 8px;
+          height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+          background: ${spec.bg900} !important;
+        }
+        ::-webkit-scrollbar-thumb {
+          background: ${isLight ? spec.borderLight : spec.bg600} !important;
+          border-radius: 4px;
+          border: 2px solid ${spec.bg900};
+        }
+        ::-webkit-scrollbar-thumb:hover {
+          background: ${spec.accent} !important;
+        }
+
         body { background-color: ${spec.bg900}; color: ${spec.textPrimary}; }
         #top-menu-bar, #main-toolbar, #bottom-dock-container, #pt-device-dock {
           background-color: ${spec.bg850} !important;
@@ -839,16 +854,68 @@
             font-weight: 700 !important;
           }
 
-          /* Program Settings Sidebar & Edit Profile Avatars/Labels/Buttons */
+          /* Program Settings (Discord-style Settings Modal) & Edit Profile Complete Light Coverage */
+          body.theme-light-mode .discord-settings-modal,
+          body.theme-light-mode .discord-settings-content {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          body.theme-light-mode .discord-settings-sidebar {
+            background: ${spec.bg850} !important;
+            border-right: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .discord-sidebar-title {
+            color: ${spec.textMuted} !important;
+            font-weight: 800 !important;
+          }
+          body.theme-light-mode .discord-nav-btn {
+            color: ${spec.textPrimary} !important;
+            background: transparent !important;
+          }
+          body.theme-light-mode .discord-nav-btn:hover {
+            background: ${spec.bg700} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .discord-nav-btn.active {
+            background: ${spec.bg700} !important;
+            color: ${spec.textPrimary} !important;
+            font-weight: 700 !important;
+            border-left: 3px solid ${spec.accent} !important;
+          }
+          body.theme-light-mode .discord-close-btn,
+          body.theme-light-mode .discord-close-circle,
+          body.theme-light-mode .discord-close-label {
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          body.theme-light-mode .theme-card {
+            background: ${spec.bg850} !important;
+            border: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .theme-card.active {
+            border-color: ${spec.accent} !important;
+            box-shadow: 0 0 0 2px ${spec.accent} !important;
+          }
+          body.theme-light-mode .theme-card-name {
+            color: ${spec.textPrimary} !important;
+            font-weight: 700 !important;
+          }
+          body.theme-light-mode .theme-card-tag {
+            color: ${spec.textMuted} !important;
+          }
+          body.theme-light-mode .shortcut-kbd-pill {
+            background: ${spec.bg900} !important;
+            border: 1px solid ${spec.borderLight} !important;
+            color: ${spec.textPrimary} !important;
+          }
           body.theme-light-mode .auth-label,
           body.theme-light-mode .settings-nav-item,
           body.theme-light-mode .settings-nav-item.active,
           body.theme-light-mode #btn-cancel-profile {
             color: ${spec.textPrimary} !important;
-          }
-          body.theme-light-mode .settings-nav-item.active {
-            background: ${spec.bg700} !important;
-            font-weight: 700 !important;
           }
           body.theme-light-mode .avatar-preset-btn,
           body.theme-light-mode [data-avatar-id] {
@@ -859,6 +926,45 @@
           body.theme-light-mode [data-avatar-id] svg {
             stroke: ${spec.textPrimary} !important;
             color: ${spec.textPrimary} !important;
+          }
+
+          /* Catch ALL remaining class-based dark panels in CSS (Budget, CAD, Wireshark, Flow, Labs, Subnets, AI, MCP, PC Desktop, Device Config, Modules, Attributes) */
+          body.theme-light-mode .budget-modal-box,
+          body.theme-light-mode .budget-kpi-card,
+          body.theme-light-mode .budget-table-container,
+          body.theme-light-mode .budget-summary-bar,
+          body.theme-light-mode .cad-zones-modal-box,
+          body.theme-light-mode .cad-sidebar,
+          body.theme-light-mode .cad-preview-panel,
+          body.theme-light-mode .cad-export-panel,
+          body.theme-light-mode .cad-card,
+          body.theme-light-mode .ws-detail-panel,
+          body.theme-light-mode .ws-packet-details,
+          body.theme-light-mode .flow-graph-viewport,
+          body.theme-light-mode .ai-chat-container,
+          body.theme-light-mode .ai-chat-messages,
+          body.theme-light-mode .ai-msg-bubble,
+          body.theme-light-mode .ai-input-wrapper,
+          body.theme-light-mode .mcp-tabs-bar,
+          body.theme-light-mode .mcp-info-banner,
+          body.theme-light-mode .subnet-calc-body,
+          body.theme-light-mode .subnet-kpi-card,
+          body.theme-light-mode .subnet-binary-box,
+          body.theme-light-mode .pc-desktop-container,
+          body.theme-light-mode .pc-desktop-topbar,
+          body.theme-light-mode .pc-app-tile,
+          body.theme-light-mode .device-modules-banner,
+          body.theme-light-mode .device-module-card,
+          body.theme-light-mode .device-attr-container,
+          body.theme-light-mode .side-panel-back-header,
+          body.theme-light-mode .lab-levels-bar,
+          body.theme-light-mode .lab-desc-card,
+          body.theme-light-mode .lab-concept-card,
+          body.theme-light-mode .lab-cli-card {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
           }
 
           /* Preserve dark terminal readability ONLY inside actual CLI/Nmap/Code outputs */
@@ -971,94 +1077,6 @@
         close();
         window.app?._showToast?.('Tema personalizado guardado y aplicado.', 'success');
       };
-    }
-
-    /* ========================================================================
-       AUTOMATIC LIGHT-MODE CONTRAST SWEEP (Guarantees zero dark patches or
-       invisible pale text in ANY modal, panel, hub, or dynamically injected UI)
-       ======================================================================== */
-    _parseRgb(str) {
-      if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return null;
-      const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-      if (!m) return null;
-      const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
-      if (a < 0.15) return null;
-      const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
-      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-      const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-      return { r, g, b, a, lum, sat };
-    }
-
-    _isExcludedFromLightSweep(el) {
-      if (!el || el.nodeType !== 1) return true;
-      const tag = el.tagName;
-      if (tag === 'CANVAS' || tag === 'SVG' || tag === 'PATH' || tag === 'PRE' || tag === 'CODE' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IMG') return true;
-      if (el.closest('#canvas-rich-annotations-layer, .cli-terminal, .ios-terminal, #nmap-terminal-output, pre, .btn-primary, .badge-pt, .ws-tool-btn.active, .dock-cat-btn.active, .segmented-btn.active, .tb-transport-btn.btn-play-orange, .sim-digital-stopwatch, .timeline-frame-counter')) return true;
-      return false;
-    }
-
-    _ensureLightObserver() {
-      if (this._lightObserver || !document.body) return;
-      this._lightObserver = new MutationObserver(() => {
-        const spec = this._resolveThemeSpec(this.currentThemeId);
-        if (spec.mode === 'light') this._scheduleLightSweep(spec);
-      });
-      this._lightObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
-    }
-
-    _scheduleLightSweep(spec) {
-      if (this._sweepTimer) clearTimeout(this._sweepTimer);
-      this._sweepTimer = setTimeout(() => this._runLightSweep(spec), 60);
-    }
-
-    _runLightSweep(spec) {
-      if (!document.body || !document.body.classList.contains('theme-light-mode')) return;
-      const roots = document.querySelectorAll('.modal-overlay:not(.hidden), .modal-box, .suite-modal-overlay, .auth-modal-overlay, #change-history-modal, #home-hub-view, #side-panel, #subnet-view, #physical-view, #pdu-floating-mini-widget');
-      roots.forEach(root => {
-        const stRoot = window.getComputedStyle(root);
-        if (stRoot.display === 'none' || stRoot.visibility === 'hidden') return;
-        const nodes = [root, ...root.querySelectorAll('div, section, aside, header, footer, article, ul, li, table, thead, tbody, tr, td, th, button, label, p, span, h1, h2, h3, h4, h5, a, select, input, textarea')];
-        for (let i = 0; i < nodes.length; i++) {
-          const el = nodes[i];
-          if (this._isExcludedFromLightSweep(el)) continue;
-          const cs = window.getComputedStyle(el);
-          // 1. Convert dark charcoal/navy backgrounds (low luminance & low saturation) into light theme surfaces
-          const bg = this._parseRgb(cs.backgroundColor);
-          if (bg && bg.lum < 0.24 && bg.sat < 0.28) {
-            if (!el.classList.contains('modal-overlay') && !el.classList.contains('suite-modal-overlay') && !el.classList.contains('auth-modal-overlay')) {
-              const targetBg = (el.tagName === 'BUTTON' || el.tagName === 'TH' || el.tagName === 'HEADER') ? spec.bg850 : spec.bg800;
-              el.setAttribute('data-lt-bg', '1');
-              el.style.setProperty('background', targetBg, 'important');
-              el.style.setProperty('background-color', targetBg, 'important');
-              if (cs.borderColor) el.style.setProperty('border-color', spec.borderDark, 'important');
-            }
-          }
-          // 2. Convert pale/invisible light text on light surfaces into crisp dark text
-          const fg = this._parseRgb(cs.color);
-          if (fg && fg.lum > 0.58 && fg.sat < 0.25) {
-            // Skip if element sits on a saturated solid button (orange/blue/green/red)
-            const curBg = this._parseRgb(window.getComputedStyle(el).backgroundColor);
-            if (!(curBg && curBg.sat >= 0.30 && curBg.lum < 0.55)) {
-              el.setAttribute('data-lt-fg', '1');
-              el.style.setProperty('color', spec.textPrimary, 'important');
-            }
-          }
-        }
-      });
-    }
-
-    _clearLightSweep() {
-      if (this._sweepTimer) clearTimeout(this._sweepTimer);
-      document.querySelectorAll('[data-lt-bg]').forEach(el => {
-        el.removeAttribute('data-lt-bg');
-        el.style.removeProperty('background');
-        el.style.removeProperty('background-color');
-        el.style.removeProperty('border-color');
-      });
-      document.querySelectorAll('[data-lt-fg]').forEach(el => {
-        el.removeAttribute('data-lt-fg');
-        el.style.removeProperty('color');
-      });
     }
   }
 

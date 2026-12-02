@@ -242,34 +242,34 @@
       if (!win) {
         win = document.createElement('div');
         win.id = 'floating-change-history-window';
-        win.style.cssText = 'position:fixed;top:86px;right:24px;width:400px;height:470px;min-width:290px;min-height:230px;max-width:96vw;max-height:88vh;resize:both;overflow:hidden;background:#161920;border:1px solid #334155;border-radius:10px;box-shadow:0 16px 42px rgba(0,0,0,0.72);z-index:99980;display:flex;flex-direction:column;color:#f1f5f9;font-family:Inter,system-ui,sans-serif';
+        win.style.cssText = 'position:fixed;top:86px;right:24px;width:400px;height:470px;min-width:290px;min-height:230px;max-width:96vw;max-height:88vh;resize:both;overflow:hidden;background:var(--blender-dark-800,#161920);border:1px solid var(--blender-border-light,#334155);border-radius:10px;box-shadow:var(--blender-shadow-popup,0 16px 42px rgba(0,0,0,0.55));z-index:99980;display:flex;flex-direction:column;color:var(--text-primary,#f1f5f9);font-family:Inter,system-ui,sans-serif';
         document.body.appendChild(win);
       }
       win.style.display = 'flex';
       document.getElementById('floating-history-minimized-pill')?.remove();
 
       win.innerHTML = `
-        <div id="hist-win-drag-header" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e2430;border-bottom:1px solid #2e3748;cursor:move;user-select:none">
-          <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#ffffff">
+        <div id="hist-win-drag-header" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--blender-dark-850,#1e2430);border-bottom:1px solid var(--blender-border-dark,#2e3748);cursor:move;user-select:none">
+          <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--text-primary,#ffffff)">
             ${HIST_ICON_SVG}
             <span>Historial de Cambios</span>
-            <span id="hist-scope-badge" style="font-size:10px;background:rgba(234,118,0,0.16);color:#ffaa55;border:1px solid rgba(234,118,0,0.4);padding:1px 7px;border-radius:10px"></span>
+            <span id="hist-scope-badge" style="font-size:10px;background:rgba(234,118,0,0.16);color:var(--blender-orange,#ea7600);border:1px solid rgba(234,118,0,0.45);padding:1px 7px;border-radius:10px"></span>
           </div>
           <div style="display:flex;align-items:center;gap:4px">
-            <button id="hist-btn-min" title="Minimizar" style="background:#262f3f;border:1px solid #3b475e;color:#cbd5e1;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:12px;line-height:1">—</button>
-            <button id="hist-btn-max" title="Expandir / Restaurar tamaño" style="background:#262f3f;border:1px solid #3b475e;color:#cbd5e1;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:11px;line-height:1">▢</button>
-            <button id="hist-btn-close" title="Cerrar" style="background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:13px;line-height:1">×</button>
+            <button id="hist-btn-min" title="Minimizar" style="background:var(--blender-dark-700,#262f3f);border:1px solid var(--blender-border-light,#3b475e);color:var(--text-primary,#cbd5e1);width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:12px;line-height:1">—</button>
+            <button id="hist-btn-max" title="Expandir / Restaurar tamaño" style="background:var(--blender-dark-700,#262f3f);border:1px solid var(--blender-border-light,#3b475e);color:var(--text-primary,#cbd5e1);width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:11px;line-height:1">▢</button>
+            <button id="hist-btn-close" title="Cerrar" style="background:#dc2626;border:1px solid #b91c1c;color:#ffffff;width:24px;height:22px;border-radius:4px;cursor:pointer;font-size:13px;line-height:1">×</button>
           </div>
         </div>
-        <div style="display:flex;gap:4px;padding:7px 10px;background:#12151b;border-bottom:1px solid #262e3d;flex-wrap:wrap">
-          <button class="hist-filter-btn" data-filter="all" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #EA7600;background:rgba(234,118,0,0.2);color:#ffaa55;cursor:pointer">Todos</button>
-          <button class="hist-filter-btn" data-filter="nodes" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Equipos</button>
-          <button class="hist-filter-btn" data-filter="cables" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Cables</button>
-          <button class="hist-filter-btn" data-filter="config" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Config/CLI</button>
-          <button class="hist-filter-btn" data-filter="notes" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid #334155;background:#1e2430;color:#94a3b8;cursor:pointer">Textos/Tablas</button>
+        <div style="display:flex;gap:4px;padding:7px 10px;background:var(--blender-dark-900,#12151b);border-bottom:1px solid var(--blender-border-dark,#262e3d);flex-wrap:wrap">
+          <button class="hist-filter-btn" data-filter="all" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid var(--blender-orange,#EA7600);background:rgba(234,118,0,0.18);color:var(--blender-orange,#EA7600);font-weight:700;cursor:pointer">Todos</button>
+          <button class="hist-filter-btn" data-filter="nodes" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid var(--blender-border-light,#334155);background:var(--blender-dark-800,#1e2430);color:var(--text-secondary,#94a3b8);cursor:pointer">Equipos</button>
+          <button class="hist-filter-btn" data-filter="cables" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid var(--blender-border-light,#334155);background:var(--blender-dark-800,#1e2430);color:var(--text-secondary,#94a3b8);cursor:pointer">Cables</button>
+          <button class="hist-filter-btn" data-filter="config" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid var(--blender-border-light,#334155);background:var(--blender-dark-800,#1e2430);color:var(--text-secondary,#94a3b8);cursor:pointer">Config/CLI</button>
+          <button class="hist-filter-btn" data-filter="notes" style="font-size:10.5px;padding:3px 8px;border-radius:10px;border:1px solid var(--blender-border-light,#334155);background:var(--blender-dark-800,#1e2430);color:var(--text-secondary,#94a3b8);cursor:pointer">Textos/Tablas</button>
         </div>
-        <div id="hist-entries-list" style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px"></div>
-        <div style="padding:6px 10px;background:#12151b;border-top:1px solid #262e3d;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#64748b">
+        <div id="hist-entries-list" style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--blender-dark-800,#161920)"></div>
+        <div style="padding:6px 10px;background:var(--blender-dark-900,#12151b);border-top:1px solid var(--blender-border-dark,#262e3d);display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--text-secondary,#64748b)">
           <span>Restaurar recupera solo ese elemento sin perder tu trabajo</span>
           <span id="hist-count-label">0 cambios</span>
         </div>
@@ -310,9 +310,10 @@
           this.activeFilter = btn.dataset.filter;
           win.querySelectorAll('.hist-filter-btn').forEach(b => {
             const active = b.dataset.filter === this.activeFilter;
-            b.style.borderColor = active ? '#EA7600' : '#334155';
-            b.style.background = active ? 'rgba(234,118,0,0.2)' : '#1e2430';
-            b.style.color = active ? '#ffaa55' : '#94a3b8';
+            b.style.borderColor = active ? 'var(--blender-orange,#EA7600)' : 'var(--blender-border-light,#334155)';
+            b.style.background = active ? 'rgba(234,118,0,0.18)' : 'var(--blender-dark-800,#1e2430)';
+            b.style.color = active ? 'var(--blender-orange,#EA7600)' : 'var(--text-secondary,#94a3b8)';
+            b.style.fontWeight = active ? '700' : '400';
           });
           this.renderList();
         };
@@ -465,18 +466,18 @@
         const timeStr = new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         const hasRestorablePayload = Boolean(e.restoreDelta || e.snapshot);
         return `
-          <div style="background:#1c212c;border:1px solid #2b3446;border-left:3px solid ${isMe ? '#EA7600' : '#38bdf8'};border-radius:6px;padding:8px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+          <div style="background:var(--blender-dark-850,#1c212c);border:1px solid var(--blender-border-dark,#2b3446);border-left:3px solid ${isMe ? 'var(--blender-orange,#EA7600)' : '#0284c7'};border-radius:6px;padding:8px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
             <div style="min-width:0;flex:1">
-              <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:#94a3b8;margin-bottom:3px">
-                <strong style="color:${isMe ? '#ffaa55' : '#7dd3fc'}">${isMe ? 'Tú' : this._esc(e.actorName || e.actorUser)}</strong>
+              <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text-secondary,#94a3b8);margin-bottom:3px">
+                <strong style="color:${isMe ? 'var(--blender-orange,#EA7600)' : '#0284c7'}">${isMe ? 'Tú' : this._esc(e.actorName || e.actorUser)}</strong>
                 <span>•</span>
                 <span>${timeStr}</span>
               </div>
-              <div style="font-size:12px;color:#f1f5f9;word-break:break-word">${this._esc(e.action)}</div>
+              <div style="font-size:12px;color:var(--text-primary,#f1f5f9);word-break:break-word">${this._esc(e.action)}</div>
             </div>
-            ${e.restored ? `<span style="font-size:10px;color:#4ade80;padding:2px 6px;border-radius:4px;background:rgba(34,197,94,0.12);white-space:nowrap">Restaurado</span>` :
+            ${e.restored ? `<span style="font-size:10px;color:#16a34a;padding:2px 6px;border-radius:4px;background:rgba(34,197,94,0.14);font-weight:700;white-space:nowrap">Restaurado</span>` :
               (canRestore && hasRestorablePayload ? `
-                <button class="btn-restore-history" data-entry-id="${this._esc(e.id)}" title="Restaurar este elemento" style="background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;font-size:10px;padding:3px 7px;border-radius:4px;cursor:pointer;white-space:nowrap">↩ Restaurar</button>
+                <button class="btn-restore-history" data-entry-id="${this._esc(e.id)}" title="Restaurar este elemento" style="background:var(--blender-dark-700,#1e293b);border:1px solid var(--blender-border-light,#38bdf8);color:var(--text-primary,#7dd3fc);font-size:10px;font-weight:600;padding:3px 7px;border-radius:4px;cursor:pointer;white-space:nowrap">↩ Restaurar</button>
               ` : '')}
           </div>
         `;
