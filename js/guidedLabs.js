@@ -47,10 +47,10 @@ PC1> ping 192.168.1.11`,
         check: (engine) => {
           const pcs = Array.from(engine.nodes.values()).filter(n => n.type === 'pc' || n.type === 'laptop');
           if (pcs.length < 2) return false;
-          return engine.links.some(l => 
+          return engine.links.some(l =>
             (l.cableType === 'crossover') &&
             ((l.srcNodeId === pcs[0].id && l.dstNodeId === pcs[1].id) ||
-             (l.srcNodeId === pcs[1].id && l.dstNodeId === pcs[0].id))
+              (l.srcNodeId === pcs[1].id && l.dstNodeId === pcs[0].id))
           );
         }
       },
@@ -213,9 +213,9 @@ PC1> ping 192.168.1.100`,
           const srv = Array.from(engine.nodes.values()).find(n => n.type && n.type.includes('server'));
           const sw = Array.from(engine.nodes.values()).find(n => n.type && n.type.includes('switch'));
           if (!srv || !sw) return false;
-          return engine.links.some(l => 
+          return engine.links.some(l =>
             ((l.srcNodeId === srv.id && l.dstNodeId === sw.id) ||
-             (l.srcNodeId === sw.id && l.dstNodeId === srv.id)) && l.cableType === 'straight'
+              (l.srcNodeId === sw.id && l.dstNodeId === srv.id)) && l.cableType === 'straight'
           );
         }
       },
@@ -1176,7 +1176,7 @@ R1# show ip route`,
         check: (engine) => {
           const routers = Array.from(engine.nodes.values()).filter(n => n.type && n.type.includes('router'));
           if (routers.length < 2) return false;
-          return engine.links.some(l => 
+          return engine.links.some(l =>
             (l.srcNodeId === routers[0].id && l.dstNodeId === routers[1].id) ||
             (l.srcNodeId === routers[1].id && l.dstNodeId === routers[0].id)
           );
@@ -1531,7 +1531,7 @@ Switch(config-if)# switchport access vlan 10`,
         check: (engine) => {
           const sws = Array.from(engine.nodes.values()).filter(n => n.type && n.type.includes('switch'));
           if (sws.length < 2) return false;
-          return engine.links.some(l => 
+          return engine.links.some(l =>
             (l.srcNodeId === sws[0].id && l.dstNodeId === sws[1].id) ||
             (l.srcNodeId === sws[1].id && l.dstNodeId === sws[0].id)
           );
@@ -1659,7 +1659,7 @@ Switch# show etherchannel summary`,
         check: (engine) => {
           const sws = Array.from(engine.nodes.values()).filter(n => n.type && n.type.includes('switch'));
           if (sws.length < 2) return false;
-          const linksBetween = engine.links.filter(l => 
+          const linksBetween = engine.links.filter(l =>
             (l.srcNodeId === sws[0].id && l.dstNodeId === sws[1].id) ||
             (l.srcNodeId === sws[1].id && l.dstNodeId === sws[0].id)
           );
@@ -2376,9 +2376,9 @@ Header: Accept: application/yang-data+json`,
         check: (engine) => {
           const routers = Array.from(engine.nodes.values()).filter(n => n.type && n.type.includes('router'));
           if (routers.length < 2) return false;
-          return engine.links.some(l => 
+          return engine.links.some(l =>
             ((l.srcNodeId === routers[0].id && l.dstNodeId === routers[1].id) ||
-             (l.srcNodeId === routers[1].id && l.dstNodeId === routers[0].id)) && l.status === 'UP'
+              (l.srcNodeId === routers[1].id && l.dstNodeId === routers[0].id)) && l.status === 'UP'
           );
         }
       },
@@ -3723,30 +3723,30 @@ class GuidedLabsManager {
         <!-- LEVEL SELECTOR TOP BAR -->
         <div class="lab-level-selector-bar" style="display:flex;gap:6px;padding:8px 14px;background:#080c14;border-bottom:1px solid #1e293b;overflow-x:auto;flex-shrink:0">
           ${levels.map(lvl => {
-            const isAct = (this.currentLevel === lvl.num);
-            const countCompleted = this.getLabsForLevel(lvl.num).filter(l => this.completedLabs.has(l.id)).length;
-            const totalInLvl = this.getLabsForLevel(lvl.num).length;
-            return `
+      const isAct = (this.currentLevel === lvl.num);
+      const countCompleted = this.getLabsForLevel(lvl.num).filter(l => this.completedLabs.has(l.id)).length;
+      const totalInLvl = this.getLabsForLevel(lvl.num).length;
+      return `
               <button class="lab-level-tab-btn ${isAct ? 'active' : ''}" data-lvl="${lvl.num}" style="flex:1;min-width:140px;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;background:${isAct ? '#ea7600' : '#161e2e'};color:${isAct ? '#ffffff' : '#94a3b8'};border:1px solid ${isAct ? '#f97316' : '#27354a'};border-radius:5px;cursor:pointer;font-size:11px;font-weight:700;transition:all 0.15s">
                 <span style="font-size:13px">${lvl.icon}</span>
                 <span>Nivel ${lvl.num}: ${lvl.name}</span>
                 <span style="font-size:9.5px;padding:1px 5px;border-radius:10px;background:${isAct ? 'rgba(0,0,0,0.3)' : '#0b1120'};color:${isAct ? '#fff' : '#64748b'}">${countCompleted}/${totalInLvl}</span>
               </button>
             `;
-          }).join('')}
+    }).join('')}
         </div>
 
         <div style="display:grid;grid-template-columns:320px 1fr;flex:1;min-height:0;overflow:hidden">
           
           <!-- LEFT SIDEBAR: 5 LABS FOR THIS LEVEL -->
-          <div id="labs-list-sidebar" style="background:#090d14;border-right:1px solid #1e293b;padding:12px;overflow-y:auto;min-height:0;height:100%;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:#ea7600 #090d14">
+          <div id="labs-list-sidebar" style="background:var(--blender-dark-850,#090d14);border-right:1px solid var(--blender-border-dark,#1e293b);padding:12px;overflow-y:auto;min-height:0;height:100%;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin">
             <div style="font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;letter-spacing:0.5px;margin-bottom:4px">
               Currículum Oficial Cisco • Nivel ${this.currentLevel}:
             </div>
             ${this.getLabsForLevel(this.currentLevel).map(lab => {
-              const isSel = (lab.id === currentLab.id);
-              const ev = this.evaluateLab(lab);
-              return `
+      const isSel = (lab.id === currentLab.id);
+      const ev = this.evaluateLab(lab);
+      return `
                 <div class="lab-sidebar-card ${isSel ? 'selected' : ''} ${lab.isExam ? 'exam-card' : ''}" data-labid="${lab.id}" style="padding:10px 12px;background:${isSel ? 'rgba(234,118,0,0.18)' : (lab.isExam ? '#1c150c' : '#111827')};border:1px solid ${isSel ? '#ea7600' : (lab.isExam ? '#eab308' : '#1e293b')};border-radius:6px;cursor:pointer;transition:all 0.15s">
                   <div style="display:flex;align-items:center;gap:10px">
                     <span style="font-size:11px;font-weight:700;color:${isSel ? '#ea7600' : '#64748b'};min-width:24px">#${lab.id.replace('lab-', '')}</span>
@@ -3758,11 +3758,11 @@ class GuidedLabsManager {
                   </div>
                 </div>
               `;
-            }).join('')}
+    }).join('')}
           </div>
 
           <!-- RIGHT AREA: ACTIVE LAB CONTENT & CONTROLS -->
-          <div id="lab-active-content" style="padding:18px 22px;overflow-y:auto;min-height:0;height:100%;background:#0d121c;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin;scrollbar-color:#ea7600 #0d121c">
+          <div id="lab-active-content" style="padding:18px 22px;overflow-y:auto;min-height:0;height:100%;background:var(--blender-dark-800,#0d121c);display:flex;flex-direction:column;gap:14px;scrollbar-width:thin">
             
             <!-- LAB HEADER & ACTIONS -->
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:1px solid #1e293b;padding-bottom:14px">
@@ -3789,63 +3789,63 @@ class GuidedLabsManager {
             </div>
 
             <!-- DESCRIPTION (Full natural height, never squished by flexbox) -->
-            <div style="flex-shrink:0;background:#080d17;border:1px solid #1e293b;border-left:3px solid #ea7600;border-radius:6px;padding:14px 16px">
-              <strong style="font-size:11px;color:#ea7600;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px">Descripción Técnica Completa del Reto Cisco</strong>
-              <p style="font-size:12.5px;color:#e2e8f0;line-height:1.65;margin:0;white-space:pre-line">${currentLab.description}</p>
+            <div style="flex-shrink:0;background:var(--blender-dark-850,#080d17);border:1px solid var(--blender-border-dark,#1e293b);border-left:3px solid var(--blender-orange,#ea7600);border-radius:6px;padding:14px 16px">
+              <strong style="font-size:11px;color:var(--blender-orange,#ea7600);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px">Descripción Técnica Completa del Reto Cisco</strong>
+              <p style="font-size:12.5px;color:var(--text-primary,#e2e8f0);line-height:1.65;margin:0;white-space:pre-line">${currentLab.description}</p>
               ${currentLab.objectives && currentLab.objectives.length > 0 ? `
-                <div style="margin-top:10px;padding-top:8px;border-top:1px solid #1e293b;font-size:11.5px;color:#94a3b8;line-height:1.55">
-                  <strong style="color:#7dd3fc">Alcance de implementación:</strong> Debes completar los ${currentLab.objectives.length} hitos técnicos listados abajo (${currentLab.objectives.map(o => o.label || o.title || '').filter(Boolean).slice(0, 4).join(' • ')}${currentLab.objectives.length > 4 ? ' ...' : ''}) para validar el escenario y obtener la certificación de esta práctica.
+                <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--blender-border-dark,#1e293b);font-size:11.5px;color:var(--text-secondary,#94a3b8);line-height:1.55">
+                  <strong style="color:var(--text-primary,#7dd3fc)">Alcance de implementación:</strong> Debes completar los ${currentLab.objectives.length} hitos técnicos listados abajo (${currentLab.objectives.map(o => o.label || o.title || '').filter(Boolean).slice(0, 4).join(' • ')}${currentLab.objectives.length > 4 ? ' ...' : ''}) para validar el escenario y obtener la certificación de esta práctica.
                 </div>
               ` : ''}
             </div>
 
             <!-- EXAM BANNER OR KEY CONCEPT -->
             ${currentLab.isExam ? `
-              <div style="flex-shrink:0;background:rgba(234,179,8,0.12);border:1px solid #eab308;padding:12px 14px;border-radius:5px;color:#fef08a;font-size:12px;line-height:1.55">
+              <div style="flex-shrink:0;background:rgba(234,179,8,0.14);border:1px solid #d97706;padding:12px 14px;border-radius:5px;color:var(--text-primary,#fef08a);font-size:12px;line-height:1.55">
                 <strong>EXAMEN DE CERTIFICACIÓN PROFESIONAL:</strong>
                 <p style="margin:4px 0 0 0">En este reto oficial las pistas automáticas están desactivadas. Aplica los estándares de configuración de Cisco para aprobar y obtener tu certificación de Nivel ${currentLab.levelNum}.</p>
               </div>
             ` : `
-              <div style="flex-shrink:0;background:#09121f;border-left:3px solid #ea7600;padding:12px 14px;border-radius:4px;font-size:12px;color:#cbd5e1;line-height:1.55">
-                <strong style="color:#ea7600">Principio Técnico Clave:</strong> ${currentLab.concept}
+              <div style="flex-shrink:0;background:var(--blender-dark-850,#09121f);border:1px solid var(--blender-border-dark,#1e293b);border-left:3px solid var(--blender-orange,#ea7600);padding:12px 14px;border-radius:4px;font-size:12px;color:var(--text-primary,#cbd5e1);line-height:1.55">
+                <strong style="color:var(--blender-orange,#ea7600)">Principio Técnico Clave:</strong> ${currentLab.concept}
               </div>
             `}
 
             <!-- CLI COMMANDS SECTION -->
             ${(!currentLab.isExam && currentLab.cliGuide) ? `
-              <div style="flex-shrink:0;background:#070a10;border:1px solid #1e293b;border-radius:6px;padding:12px 14px">
+              <div style="flex-shrink:0;background:var(--blender-dark-850,#070a10);border:1px solid var(--blender-border-dark,#1e293b);border-radius:6px;padding:12px 14px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                  <span style="font-size:11px;font-weight:700;color:#38bdf8">Guía de Comandos Cisco IOS para la Práctica:</span>
-                  <button class="btn-xs btn-secondary" id="btn-copy-cli-guide" style="font-size:10px;padding:3px 8px;background:#1e293b;border:1px solid #334155;color:#f1f5f9;border-radius:3px;cursor:pointer">Copiar Comandos</button>
+                  <span style="font-size:11px;font-weight:700;color:var(--blender-orange,#38bdf8)">Guía de Comandos Cisco IOS para la Práctica:</span>
+                  <button class="btn-xs btn-secondary" id="btn-copy-cli-guide" style="font-size:10px;padding:3px 8px;background:var(--blender-dark-700,#1e293b);border:1px solid var(--blender-border-light,#334155);color:var(--text-primary,#f1f5f9);border-radius:3px;cursor:pointer">Copiar Comandos</button>
                 </div>
                 <pre id="cli-guide-code" style="margin:0;font-family:var(--font-mono, monospace);font-size:11.5px;color:#4ade80;background:#030508;padding:10px 12px;border-radius:4px;overflow-x:auto;line-height:1.5;border:1px solid #172554">${currentLab.cliGuide}</pre>
               </div>
             ` : ''}
 
             <!-- PROGRESS BAR -->
-            <div style="flex-shrink:0;background:#111827;border:1px solid #1e293b;padding:10px 14px;border-radius:6px">
+            <div style="flex-shrink:0;background:var(--blender-dark-850,#111827);border:1px solid var(--blender-border-dark,#1e293b);padding:10px 14px;border-radius:6px">
               <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:6px">
-                <span style="color:#cbd5e1">Progreso: <strong style="color:#f8fafc">${evalResult.completed} de ${evalResult.total} objetivos cumplidos</strong></span>
-                <strong style="color:${evalResult.isFinished ? '#4ade80' : '#ea7600'}">${evalResult.percent}%</strong>
+                <span style="color:var(--text-secondary,#cbd5e1)">Progreso: <strong style="color:var(--text-primary,#f8fafc)">${evalResult.completed} de ${evalResult.total} objetivos cumplidos</strong></span>
+                <strong style="color:${evalResult.isFinished ? '#16a34a' : 'var(--blender-orange,#ea7600)'}">${evalResult.percent}%</strong>
               </div>
-              <div style="height:7px;background:#1e293b;border-radius:4px;overflow:hidden">
-                <div style="width:${evalResult.percent}%;height:100%;background:${evalResult.isFinished ? '#22c55e' : '#ea7600'};transition:width 0.3s ease"></div>
+              <div style="height:7px;background:var(--blender-dark-900,#1e293b);border-radius:4px;overflow:hidden">
+                <div style="width:${evalResult.percent}%;height:100%;background:${evalResult.isFinished ? '#22c55e' : 'var(--blender-orange,#ea7600)'};transition:width 0.3s ease"></div>
               </div>
             </div>
 
             <!-- TASKS CHECKLIST -->
             <div style="display:flex;flex-direction:column;gap:8px">
-              <h4 style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.5px;margin:0 0 2px 0">Objetivos Específicos & Guía Paso a Paso:</h4>
+              <h4 style="font-size:11px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin:0 0 2px 0">Objetivos Específicos & Guía Paso a Paso:</h4>
               ${evalResult.taskStates.map((task, idx) => `
-                <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:#111827;border:1px solid ${task.done ? '#166534' : '#1e293b'};border-radius:6px;transition:all 0.15s">
+                <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:var(--blender-dark-850,#111827);border:1px solid ${task.done ? '#16a34a' : 'var(--blender-border-dark,#1e293b)'};border-radius:6px;transition:all 0.15s">
                   <div style="display:flex;align-items:center;justify-content:space-between">
                     <div style="display:flex;align-items:center;gap:8px">
                       <span style="font-size:15px">${task.done ? '' : ''}</span>
-                      <strong style="font-size:12px;color:${task.done ? '#4ade80' : '#f8fafc'}">${idx + 1}. ${task.label}</strong>
+                      <strong style="font-size:12px;color:${task.done ? '#16a34a' : 'var(--text-primary,#f8fafc)'}">${idx + 1}. ${task.label}</strong>
                     </div>
                     <div style="display:flex;align-items:center;gap:6px">
-                      ${!task.done ? `<button class="btn-task-hint-help" data-hint="${encodeURIComponent(task.hint || task.tutorial || '')}" data-dock="${task.dockHint?.category || ''}" style="background:rgba(2,132,199,0.2);color:#38bdf8;border:1px solid #0284c7;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px">💡 ¿Necesitas ayuda?</button>` : ''}
-                      <span style="font-size:10.5px;padding:3px 10px;border-radius:4px;font-weight:600;background:${task.done ? 'rgba(34,197,94,0.18)' : 'rgba(148,163,184,0.1)'};color:${task.done ? '#4ade80' : '#94a3b8'}">
+                      ${!task.done ? `<button class="btn-task-hint-help" data-hint="${encodeURIComponent(task.hint || task.tutorial || '')}" data-dock="${task.dockHint?.category || ''}" style="background:rgba(2,132,199,0.16);color:#0284c7;border:1px solid #0284c7;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px">💡 ¿Necesitas ayuda?</button>` : ''}
+                      <span style="font-size:10.5px;padding:3px 10px;border-radius:4px;font-weight:600;background:${task.done ? 'rgba(34,197,94,0.18)' : 'rgba(148,163,184,0.15)'};color:${task.done ? '#16a34a' : 'var(--text-secondary,#94a3b8)'}">
                         ${task.done ? '✓ Completado' : 'Pendiente'}
                       </span>
                     </div>

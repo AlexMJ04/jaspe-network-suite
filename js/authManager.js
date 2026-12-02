@@ -1779,12 +1779,12 @@
             <button class="suite-modal-close" id="btn-close-profile-modal">×</button>
           </div>
           <div class="suite-modal-body">
-            <div style="display:flex;align-items:center;gap:18px;padding:14px;background:#181818;border-radius:8px;border:1px solid #333">
-              <div id="profile-photo-preview-circle" style="width:68px;height:68px;border-radius:50%;border:2px solid var(--blender-orange);display:flex;align-items:center;justify-content:center;background:#242424;overflow:hidden;flex-shrink:0">
+            <div style="display:flex;align-items:center;gap:18px;padding:14px;background:var(--blender-dark-850,#181818);border-radius:8px;border:1px solid var(--blender-border-light,#333)">
+              <div id="profile-photo-preview-circle" style="width:68px;height:68px;border-radius:50%;border:2px solid var(--blender-orange);display:flex;align-items:center;justify-content:center;background:var(--blender-dark-700,#242424);overflow:hidden;flex-shrink:0">
                 ${isCustomPhoto ? `<img src="${selectedAv}" alt="Avatar" style="width:100%;height:100%;object-fit:cover">` : (PRESET_AVATARS.find(a => a.id === selectedAv) || PRESET_AVATARS[0]).icon}
               </div>
               <div style="display:flex;flex-direction:column;gap:8px;flex:1">
-                <span style="font-size:12.5px;font-weight:700;color:#ffffff">Foto de Perfil Personalizada</span>
+                <span style="font-size:12.5px;font-weight:700;color:var(--text-primary,#ffffff)">Foto de Perfil Personalizada</span>
                 <div style="display:flex;gap:8px">
                   <input type="file" id="input-profile-photo-file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none">
                   <button type="button" class="hub-btn-open-proj" id="btn-trigger-upload-photo" style="font-size:11px;padding:6px 12px">📁 Subir Imagen</button>

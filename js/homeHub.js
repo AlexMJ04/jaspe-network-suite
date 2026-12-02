@@ -259,7 +259,7 @@
               Selecciona un escenario de red completo y funcional para cargarlo inmediatamente en el lienzo con equipos, cableado e interfaces configuradas:
             </p>
             ${PRACTICE_TEMPLATES_CATALOG.map(tpl => `
-              <div class="hub-project-item" style="padding:14px 16px;background:#191919;border:1px solid #333;border-left:3px solid ${tpl.color};gap:16px">
+              <div class="hub-project-item" style="padding:14px 16px;background:var(--blender-dark-850,#191919);border:1px solid var(--blender-border-light,#333);border-left:3px solid ${tpl.color};gap:16px">
                 <div style="flex:1">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     <span style="font-size:13.5px;font-weight:700;color:#ffffff">${tpl.title}</span>
@@ -754,7 +754,7 @@
           </div>
         </div>
       `).join('') : `
-        <div style="text-align:center;padding:24px 16px;background:#181818;border:1px dashed #333;border-radius:6px;color:#888888;font-size:12px">
+        <div style="text-align:center;padding:24px 16px;background:var(--blender-dark-850,#181818);border:1px dashed var(--blender-border-light,#333);border-radius:6px;color:var(--text-secondary,#888888);font-size:12px">
           No hay proyectos guardados en esta sesión todavía. Diseña una topología en el lienzo y pulsa «Guardar Proyecto Actual».
         </div>
       `;

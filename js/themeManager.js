@@ -706,7 +706,7 @@
             color: ${spec.textMuted} !important;
           }
 
-          /* Home Hub Complete Light Coverage */
+          /* Home Hub Complete Light Coverage (Preserves exact button alignment & grid layout!) */
           #home-hub-view, .hub-topbar, .hub-main-container {
             background: ${spec.bg900} !important;
             background-color: ${spec.bg900} !important;
@@ -715,122 +715,193 @@
           .hub-topbar *, .hub-brand-text, .hub-brand-title {
             color: ${spec.textPrimary} !important;
           }
-          .hub-action-card, .hub-section-block, .hub-hero-banner, .hub-project-item,
           #home-hub-view .hub-hero-banner,
           #home-hub-view .hub-action-card,
-          #home-hub-view .hub-section-block > div,
-          #home-hub-view [style*="background:#1"],
-          #home-hub-view [style*="background:#0"],
-          #home-hub-view [style*="background: #1"],
-          #home-hub-view [style*="background: #0"],
-          #home-hub-view [style*="linear-gradient"] {
+          #home-hub-view .hub-section-block,
+          #home-hub-view .hub-project-item,
+          #home-hub-view .hub-session-item {
             background: ${spec.bg800} !important;
             background-color: ${spec.bg800} !important;
-            border: 1px solid ${spec.borderDark} !important;
+            border-color: ${spec.borderDark} !important;
             color: ${spec.textPrimary} !important;
           }
-          #home-hub-view .hub-hero-banner *,
-          #home-hub-view .hub-action-card *,
-          #home-hub-view .hub-section-block * {
+          #home-hub-view .hub-hero-banner h1,
+          #home-hub-view .hub-hero-banner h2,
+          #home-hub-view .hub-hero-banner p,
+          #home-hub-view .hub-hero-banner span,
+          #home-hub-view .hub-action-card h3,
+          #home-hub-view .hub-action-card p,
+          #home-hub-view .hub-section-block h3,
+          #home-hub-view .hub-section-block p,
+          #home-hub-view .hub-section-block span {
             color: ${spec.textPrimary} !important;
           }
-          #home-hub-view button[style*="background:#2563eb"],
+          #home-hub-view .hub-btn-open-proj,
           #home-hub-view .btn-go-canvas {
-            background: #2563eb !important;
+            background: ${spec.accent} !important;
             color: #ffffff !important;
+            border-color: ${spec.accent} !important;
+          }
+          #home-hub-view .hub-section-action-btn {
+            background: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
           }
 
-          /* Complete Light Coverage for ALL App Windows & Dynamic Panels:
-             Budget, CAD Zones, History, Nmap, Wireshark, Flow Graph, Guided Labs, Subnets,
-             AI Assistant, MCP Server, PC Virtual OS, Device Config, Modules, Attributes,
-             Program Settings & Edit User Profile */
-          body.theme-light-mode [id*="modal"] .modal-box,
-          body.theme-light-mode [id*="modal"] .modal-body,
-          body.theme-light-mode [id*="modal"] .modal-content,
-          body.theme-light-mode #modal-budget *,
-          body.theme-light-mode #modal-cad-zones *,
-          body.theme-light-mode #change-history-modal *,
-          body.theme-light-mode #modal-flow-graph *,
-          body.theme-light-mode #modal-wireshark .ws-detail-pane,
-          body.theme-light-mode #modal-wireshark #ws-detail-panel,
-          body.theme-light-mode #modal-wireshark #ws-packet-details,
-          body.theme-light-mode #modal-guided-labs .lab-desc-box,
-          body.theme-light-mode #modal-guided-labs .lab-concept-box,
-          body.theme-light-mode #modal-subnet-calc .modal-body,
-          body.theme-light-mode #modal-subnet-calc .subnet-card,
-          body.theme-light-mode #modal-asistente-ia .modal-box,
-          body.theme-light-mode #modal-asistente-ia .ai-chat-area,
-          body.theme-light-mode #modal-asistente-ia .ai-message,
-          body.theme-light-mode #modal-mcp-console .mcp-tabs,
-          body.theme-light-mode #modal-mcp-console .mcp-banner,
-          body.theme-light-mode .pc-desktop-screen,
-          body.theme-light-mode .pc-desktop-grid,
-          body.theme-light-mode .pc-app-card,
-          body.theme-light-mode .pc-desktop-header,
-          body.theme-light-mode .module-card,
-          body.theme-light-mode .modules-banner,
-          body.theme-light-mode .device-attributes-panel,
-          body.theme-light-mode .device-config-sidebar,
-          body.theme-light-mode .auth-profile-card,
-          body.theme-light-mode .profile-photo-box {
+          /* REAL MODAL & COMPONENT CLASSES — Zero dark strips, zero dark patches, zero flicker */
+          /* 1. CAD Zones & Budget BOM (Fixes black header bar + min/max/close buttons + body) */
+          body.theme-light-mode .cad-dialog-box,
+          body.theme-light-mode .budget-dialog-box,
+          body.theme-light-mode #cad-main-window-box,
+          body.theme-light-mode #budget-main-window-box {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          body.theme-light-mode .cad-dialog-header {
+            background: ${spec.bg850} !important;
+            border-bottom: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .cad-dialog-header h3,
+          body.theme-light-mode .cad-dialog-header span {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .window-controls .win-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          body.theme-light-mode .window-controls .win-btn-close:hover {
+            background: #dc2626 !important;
+            color: #ffffff !important;
+          }
+          body.theme-light-mode #cad-main-window-box [style*="background:#1"],
+          body.theme-light-mode #cad-main-window-box [style*="background:#0"],
+          body.theme-light-mode #budget-main-window-box [style*="background:#1"],
+          body.theme-light-mode #budget-main-window-box [style*="background:#0"] {
+            background: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
             border-color: ${spec.borderDark} !important;
           }
 
-          /* Catch ALL remaining dark-background containers inside modals, side-panel & views (except CLI/code terminals) */
-          body.theme-light-mode .modal-box div:not(.cli-terminal):not(.ios-terminal):not(#nmap-terminal-output):not(.binary-bit):not([class*="terminal"]):not([id*="terminal"]):not([class*="led"]):not([class*="dot"]),
-          body.theme-light-mode .modal-box section,
-          body.theme-light-mode .modal-box aside,
-          body.theme-light-mode .modal-box header,
-          body.theme-light-mode .modal-box footer,
-          body.theme-light-mode #change-history-modal > div,
-          body.theme-light-mode #change-history-modal div,
-          body.theme-light-mode #side-panel div:not([class*="led"]):not([class*="dot"]),
-          body.theme-light-mode #subnet-view div:not(.binary-bit) {
-            color: ${spec.textPrimary};
+          /* 2. AI Assistant (#modal-asistente-ia) */
+          body.theme-light-mode .ai-gemini-box,
+          body.theme-light-mode .ai-chat-body,
+          body.theme-light-mode .ai-chat-thread,
+          body.theme-light-mode .ai-chat-input-bar {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          body.theme-light-mode .ai-chat-header,
+          body.theme-light-mode .ai-suggestions-bar {
+            background: ${spec.bg850} !important;
+            border-bottom: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .ai-title,
+          body.theme-light-mode .ai-status-row,
+          body.theme-light-mode .ai-msg-text,
+          body.theme-light-mode .ai-msg-name {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .ai-msg-bubble,
+          body.theme-light-mode .ai-chip-pill,
+          body.theme-light-mode .ai-input-wrapper {
+            background: ${spec.bg850} !important;
+            border: 1px solid ${spec.borderLight} !important;
+            color: ${spec.textPrimary} !important;
           }
 
-          /* Specific dark surfaces converted cleanly to light surfaces */
-          body.theme-light-mode #modal-budget .modal-box,
-          body.theme-light-mode #modal-budget .modal-body,
-          body.theme-light-mode #modal-budget .modal-footer,
-          body.theme-light-mode #modal-budget [style*="background:#0"],
-          body.theme-light-mode #modal-budget [style*="background:#1"],
-          body.theme-light-mode #modal-cad-zones .modal-box,
-          body.theme-light-mode #modal-cad-zones [style*="background:#0"],
-          body.theme-light-mode #modal-cad-zones [style*="background:#1"],
-          body.theme-light-mode #change-history-modal > div,
-          body.theme-light-mode #change-history-modal [style*="background:#0"],
-          body.theme-light-mode #change-history-modal [style*="background:#1"],
+          /* 3. MCP Server (#modal-mcp-console) */
+          body.theme-light-mode .mcp-modal-box,
+          body.theme-light-mode .mcp-modal-content {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .mcp-header,
+          body.theme-light-mode .mcp-tabs-nav,
+          body.theme-light-mode .mcp-guide-banner {
+            background: ${spec.bg850} !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .mcp-title,
+          body.theme-light-mode .mcp-subtitle,
+          body.theme-light-mode .mcp-guide-banner p,
+          body.theme-light-mode .mcp-guide-banner span {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .mcp-nav-tab,
+          body.theme-light-mode .mcp-client-btn {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          body.theme-light-mode .mcp-nav-tab.active,
+          body.theme-light-mode .mcp-client-btn.active {
+            background: ${spec.accent} !important;
+            color: #ffffff !important;
+            border-color: ${spec.accent} !important;
+          }
+
+          /* 4. Used Devices Panel, Volver a lista & Acciones Rápidas */
+          body.theme-light-mode .blender-prop-nav-header,
+          body.theme-light-mode .blender-panel-header {
+            background: ${spec.bg850} !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .blender-panel-box,
+          body.theme-light-mode .blender-panel-body {
+            background: ${spec.bg800} !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode #btn-close-properties,
+          body.theme-light-mode .btn-blender-action,
+          body.theme-light-mode .blender-prop-tab-btn {
+            background: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+            font-weight: 600 !important;
+          }
+          body.theme-light-mode .btn-blender-action:hover,
+          body.theme-light-mode #btn-close-properties:hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+          }
+          body.theme-light-mode .btn-blender-action span {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode #prop-btn-delete,
+          body.theme-light-mode #prop-btn-delete span {
+            color: #dc2626 !important;
+            border-color: rgba(220, 38, 38, 0.45) !important;
+          }
+
+          /* 5. Wireshark, Flow Graph, Subnets, Guided Labs & Cisco Device Dialog */
+          body.theme-light-mode .ws-dialog-box,
+          body.theme-light-mode .subnet-modal-box,
+          body.theme-light-mode .lab-modal-box,
+          body.theme-light-mode .device-dialog-box {
+            background: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          body.theme-light-mode #modal-flow-graph .modal-box,
           body.theme-light-mode #modal-flow-graph [style*="background:#0"],
+          body.theme-light-mode #modal-flow-graph [style*="background: #0"],
           body.theme-light-mode #modal-flow-graph [style*="background:#1"],
           body.theme-light-mode #modal-wireshark [style*="background:#0"],
           body.theme-light-mode #modal-wireshark [style*="background:#1"],
           body.theme-light-mode #modal-nmap-scanner [style*="background:#0"]:not(#nmap-terminal-output):not(pre),
           body.theme-light-mode #modal-nmap-scanner [style*="background:#1"]:not(#nmap-terminal-output):not(pre),
-          body.theme-light-mode #modal-guided-labs [style*="background:#0"]:not(pre):not(code),
-          body.theme-light-mode #modal-guided-labs [style*="background:#1"]:not(pre):not(code),
           body.theme-light-mode #modal-subnet-calc [style*="background:#0"],
           body.theme-light-mode #modal-subnet-calc [style*="background:#1"],
-          body.theme-light-mode #modal-asistente-ia [style*="background:#0"],
-          body.theme-light-mode #modal-asistente-ia [style*="background:#1"],
-          body.theme-light-mode #modal-mcp-console [style*="background:#0"]:not(pre):not(code),
-          body.theme-light-mode #modal-mcp-console [style*="background:#1"]:not(pre):not(code),
           body.theme-light-mode #modal-cisco-device [style*="background:#0"]:not(.cli-terminal):not(.ios-terminal):not(pre):not(code),
-          body.theme-light-mode #modal-cisco-device [style*="background:#1"]:not(.cli-terminal):not(.ios-terminal):not(pre):not(code),
-          body.theme-light-mode #side-panel [style*="background:#0"],
-          body.theme-light-mode #side-panel [style*="background:#1"],
-          body.theme-light-mode .auth-modal-overlay [style*="background:#0"],
-          body.theme-light-mode .auth-modal-overlay [style*="background:#1"],
-          body.theme-light-mode .suite-modal-overlay [style*="background:#0"],
-          body.theme-light-mode .suite-modal-overlay [style*="background:#1"],
-          body.theme-light-mode .pc-desktop-screen,
-          body.theme-light-mode .pc-app-card,
-          body.theme-light-mode .module-card,
-          body.theme-light-mode .device-attributes-panel,
-          body.theme-light-mode .ai-chat-messages,
-          body.theme-light-mode .ai-message-bubble,
-          body.theme-light-mode .mcp-tabs-container,
-          body.theme-light-mode .ws-detail-panel {
+          body.theme-light-mode #modal-cisco-device [style*="background:#1"]:not(.cli-terminal):not(.ios-terminal):not(pre):not(code) {
             background: ${spec.bg850} !important;
             background-color: ${spec.bg850} !important;
             color: ${spec.textPrimary} !important;
