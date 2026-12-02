@@ -257,16 +257,16 @@ html, body {
   margin: 4px 2px;
 }
 
-/* Blender Workspace Tabs (Layout, Modeling, Sculpting -> Topología, Racks, Wireshark) */
+/* Latia Workspace Tabs */
 .blender-workspaces {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   margin-left: 6px;
-  padding-left: 8px;
+  padding: 0 8px;
   border-left: 1px solid var(--blender-border-light);
   flex: 1;
-  overflow-x: auto;
+  overflow: visible !important;
   scrollbar-width: none;
 }
 .blender-workspaces::-webkit-scrollbar {
@@ -275,11 +275,11 @@ html, body {
 
 .blender-ws-tab {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 500;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
@@ -4629,36 +4629,45 @@ input[type="radio"] {
 .dock-search-wrap {
   display: flex !important;
   align-items: center !important;
-  padding-left: 0 !important;
-  border-left: none !important;
+  justify-content: center !important;
+  padding: 0 8px !important;
   border: none !important;
-  margin: 0 !important;
+  margin-left: auto !important;
+  margin-right: 6px !important;
   flex-shrink: 0 !important;
+  height: 100% !important;
 }
 
 .dock-search-wrap .app-search-box {
-  background: #141822 !important;
-  border: 1px solid #2c384e !important;
-  border-radius: 4px !important;
-  padding: 3px 8px !important;
+  background: var(--latia-input-bg, var(--blender-dark-850, #161b24)) !important;
+  border: 1px solid var(--latia-border, #334155) !important;
+  border-radius: 6px !important;
+  padding: 3px 10px !important;
+  height: 26px !important;
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
-  width: 175px !important;
-  transition: border-color 0.15s ease !important;
+  width: 195px !important;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
 }
 
 .dock-search-wrap .app-search-box:focus-within {
-  border-color: var(--blender-orange, #ea7600) !important;
+  border-color: var(--latia-focus-border, #64748b) !important;
+  box-shadow: none !important;
 }
 
 .dock-search-wrap #dock-search-input {
   background: transparent !important;
   border: none !important;
   outline: none !important;
-  color: #f8fafc !important;
-  font-size: 11px !important;
+  box-shadow: none !important;
+  color: var(--text-primary, #f8fafc) !important;
+  font-size: 11.5px !important;
   width: 100% !important;
+}
+.dock-search-wrap #dock-search-input:focus {
+  border: none !important;
+  box-shadow: none !important;
 }
 
 .dock-models-area {

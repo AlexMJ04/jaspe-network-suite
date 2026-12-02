@@ -1,16 +1,24 @@
 /**
  * ============================================================================
  * JASPE NETWORK SUITE — UNIVERSAL FLOATING CHANGE HISTORY MANAGER
- * Non-blocking draggable/resizable/minimizable/maximizable floating window.
- * Works in ALL modes: Guest, Local, LAN, Online Collab, Student, Teacher Supervision.
+ * - Targeted single-item Restore (restores ONLY the deleted device/cable/text/table
+ *   without reverting the rest of the topology!)
+ * - Removes "Restaurar" button once an entry is restored
+ * - Non-blocking draggable/resizable/minimizable/maximizable window
  * ============================================================================
  */
 (function (window) {
   'use strict';
 
+  const HIST_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ff9d33"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg>`;
+
+  function safeClone(obj) {
+    try { return JSON.parse(JSON.stringify(obj)); } catch (e) { return null; }
+  }
+
   class ChangeHistoryManager {
     constructor() {
-      this.entries = []; // [{ id, actorUser, actorName, action, category, timestamp, snapshot }]
+      this.entries = []; // [{ id, actorUser, actorName, action, category, timestamp, snapshot, restoreDelta, restored }]
       this.activeFilter = 'all';
       this.isOpen = false;
       this.isMinimized = false;
@@ -45,16 +53,8 @@
       const btn = document.createElement('button');
       btn.id = 'btn-open-change-history';
       btn.className = 'tb-btn';
-      btn.title = 'Historial de Cambios (Ver actividad y restaurar versiones)';
-      // Classic Google-style History icon (counter-clockwise arrow around clock) adapted to suite palette
-      btn.innerHTML = `
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#ff9d33">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-          <path d="M3 3v5h5"></path>
-          <path d="M12 7v5l3 2"></path>
-        </svg>
-        <span style="margin-left:4px">Historial</span>
-      `;
+      btn.title = 'Historial de Cambios (Ver actividad y restaurar elementos)';
+      btn.innerHTML = `${HIST_ICON_SVG}<span style="margin-left:4px">Historial</span>`;
       btn.onclick = () => this.toggleWindow();
       toolbarGroup.appendChild(btn);
     }
@@ -73,22 +73,27 @@
         app.spawnNodeAt = (...args) => {
           const res = origSpawn(...args);
           if (res && !window.collaborationEngine?._suppressOutboundSync) {
-            this.record(`Colocó ${res.name || args[0]}`, 'nodes', true);
+            this.record(`Agregó ${res.name || args[0]}`, 'nodes', false);
           }
           return res;
         };
       }
 
-      // 2. Hook node delete
+      // 2. Hook node delete with TARGETED DELTA (ONLY that node + its connected links)
       if (typeof app.deleteNode === 'function' && !app._histWrappedDelete) {
         app._histWrappedDelete = true;
         const origDel = app.deleteNode.bind(app);
         app.deleteNode = (nodeId) => {
           const node = eng.nodes.get(nodeId);
-          const beforeSnap = node ? window.collaborationEngine?.serializeCurrentTopology?.() : null;
+          let delta = null;
+          if (node) {
+            const nodeCopy = safeClone(node);
+            const relLinks = safeClone((eng.links || []).filter(l => l.srcNodeId === nodeId || l.dstNodeId === nodeId)) || [];
+            delta = { kind: 'node-delete', node: nodeCopy, links: relLinks };
+          }
           const res = origDel(nodeId);
           if (node && !eng.nodes.has(nodeId) && !window.collaborationEngine?._suppressOutboundSync) {
-            this.record(`Eliminó ${node.name || nodeId}`, 'nodes', false, beforeSnap);
+            this.record(`Eliminó ${node.name || nodeId}`, 'nodes', false, null, delta);
           }
           return res;
         };
@@ -108,7 +113,7 @@
         };
       }
 
-      // 4. Hook cable connect & disconnect
+      // 4. Hook cable connect & disconnect (with targeted link delta)
       if (typeof eng.connectPorts === 'function' && !eng._histWrappedConnect) {
         eng._histWrappedConnect = true;
         const origConn = eng.connectPorts.bind(eng);
@@ -117,7 +122,7 @@
           if (ok && cableType !== 'wireless' && !window.collaborationEngine?._suppressOutboundSync) {
             const s = eng.nodes.get(srcId)?.name || srcId;
             const d = eng.nodes.get(dstId)?.name || dstId;
-            this.record(`Conectó ${s} (${srcPort}) ↔ ${d} (${dstPort})`, 'cables', true);
+            this.record(`Conectó ${s} (${srcPort}) ↔ ${d} (${dstPort})`, 'cables', false);
           }
           return ok;
         };
@@ -128,18 +133,25 @@
         const origDisc = eng.disconnectLink.bind(eng);
         eng.disconnectLink = (nodeId, portName) => {
           const n = eng.nodes.get(nodeId);
-          const hadLink = Boolean(n?.interfaces?.[portName]?.connectedTo);
-          const beforeSnap = hadLink ? window.collaborationEngine?.serializeCurrentTopology?.() : null;
+          const conn = n?.interfaces?.[portName]?.connectedTo;
+          let delta = null;
+          if (conn) {
+            const existingLink = (eng.links || []).find(l =>
+              (l.srcNodeId === nodeId && l.srcPort === portName) ||
+              (l.dstNodeId === nodeId && l.dstPort === portName)
+            );
+            if (existingLink) delta = { kind: 'link-delete', link: safeClone(existingLink) };
+          }
           const res = origDisc(nodeId, portName);
-          if (hadLink && !window.collaborationEngine?._suppressOutboundSync) {
-            this.record(`Desconectó cable en ${n?.name || nodeId} (${portName})`, 'cables', false, beforeSnap);
+          if (delta && !window.collaborationEngine?._suppressOutboundSync) {
+            this.record(`Desconectó cable en ${n?.name || nodeId} (${portName})`, 'cables', false, null, delta);
           }
           return res;
         };
       }
     }
 
-    record(action, category = 'general', captureCurrentSnapshot = false, customSnapshot = null) {
+    record(action, category = 'general', captureCurrentSnapshot = false, customSnapshot = null, restoreDelta = null) {
       if (window.app?.canvasRenderer?.isLockedByBroadcast) return;
       const u = window.authManager?.getCurrentUser();
       const actorUser = u ? (u.username || u.stationId || 'local') : 'invitado';
@@ -153,13 +165,14 @@
         action: String(action || 'Cambio realizado').slice(0, 180),
         category,
         timestamp: new Date().toISOString(),
-        snapshot
+        snapshot,
+        restoreDelta,
+        restored: false
       };
 
       this.entries.unshift(entry);
       if (this.entries.length > 120) this.entries.length = 120;
 
-      // Sync to server if in Cloud Room, LAN Group, or Student session
       const ce = window.collaborationEngine;
       if (ce && u && !u.isGuest) {
         ce.sendRaw({
@@ -169,6 +182,7 @@
           category: entry.category,
           timestamp: entry.timestamp,
           snapshot: entry.snapshot,
+          restoreDelta: entry.restoreDelta,
           roomId: ce.activeCollabRoom || null,
           groupId: ce.activeGroupId || null
         });
@@ -206,18 +220,14 @@
     }
 
     toggleWindow() {
-      if (this.isOpen) {
-        this.closeWindow();
-      } else {
-        this.openWindow();
-      }
+      if (this.isOpen) this.closeWindow();
+      else this.openWindow();
     }
 
     openWindow() {
       this.isOpen = true;
       this.isMinimized = false;
 
-      // Refresh remote history if in room, group, or supervising a student
       const ce = window.collaborationEngine;
       const cm = window.classroomManager;
       if (cm?.isObservingStudent && cm.observedTargetKey) {
@@ -232,7 +242,7 @@
       if (!win) {
         win = document.createElement('div');
         win.id = 'floating-change-history-window';
-        win.style.cssText = 'position:fixed;top:86px;right:24px;width:390px;height:470px;min-width:290px;min-height:230px;max-width:96vw;max-height:88vh;resize:both;overflow:hidden;background:#161920;border:1px solid #334155;border-radius:10px;box-shadow:0 16px 42px rgba(0,0,0,0.72);z-index:99980;display:flex;flex-direction:column;color:#f1f5f9;font-family:Inter,system-ui,sans-serif';
+        win.style.cssText = 'position:fixed;top:86px;right:24px;width:400px;height:470px;min-width:290px;min-height:230px;max-width:96vw;max-height:88vh;resize:both;overflow:hidden;background:#161920;border:1px solid #334155;border-radius:10px;box-shadow:0 16px 42px rgba(0,0,0,0.72);z-index:99980;display:flex;flex-direction:column;color:#f1f5f9;font-family:Inter,system-ui,sans-serif';
         document.body.appendChild(win);
       }
       win.style.display = 'flex';
@@ -241,9 +251,7 @@
       win.innerHTML = `
         <div id="hist-win-drag-header" style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#1e2430;border-bottom:1px solid #2e3748;cursor:move;user-select:none">
           <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#ffffff">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9d33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path>
-            </svg>
+            ${HIST_ICON_SVG}
             <span>Historial de Cambios</span>
             <span id="hist-scope-badge" style="font-size:10px;background:rgba(234,118,0,0.16);color:#ffaa55;border:1px solid rgba(234,118,0,0.4);padding:1px 7px;border-radius:10px"></span>
           </div>
@@ -262,7 +270,7 @@
         </div>
         <div id="hist-entries-list" style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px"></div>
         <div style="padding:6px 10px;background:#12151b;border-top:1px solid #262e3d;display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#64748b">
-          <span>Puedes mover y redimensionar esta ventana libremente</span>
+          <span>Restaurar recupera solo ese elemento sin perder tu trabajo</span>
           <span id="hist-count-label">0 cambios</span>
         </div>
       `;
@@ -320,7 +328,7 @@
         pill = document.createElement('button');
         pill.id = 'floating-history-minimized-pill';
         pill.style.cssText = 'position:fixed;bottom:18px;right:18px;z-index:99980;background:#1e2430;border:1px solid #EA7600;color:#ffaa55;padding:7px 14px;border-radius:20px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.7);display:flex;align-items:center;gap:6px';
-        pill.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg> Historial de Cambios`;
+        pill.innerHTML = `${HIST_ICON_SVG} Historial de Cambios`;
         pill.onclick = () => this.openWindow();
         document.body.appendChild(pill);
       }
@@ -357,6 +365,65 @@
       document.getElementById('floating-history-minimized-pill')?.remove();
     }
 
+    _applyRestoreEntry(entry) {
+      if (!entry || entry.restored) return;
+      const eng = window.app?.engine;
+      if (!eng) return;
+
+      window.app?.saveStateForUndo?.();
+
+      const d = entry.restoreDelta;
+      if (d && d.kind === 'node-delete' && d.node) {
+        // Restore ONLY that single deleted node + its links whose other endpoint still exists!
+        const restoredNode = safeClone(d.node);
+        restoredNode.macTable = new Map();
+        restoredNode.arpTable = new Map();
+        if (restoredNode.interfaces) {
+          Object.values(restoredNode.interfaces).forEach(ifc => { if (ifc) ifc.connectedTo = null; });
+        }
+        eng.nodes.set(restoredNode.id, restoredNode);
+        if (Array.isArray(d.links)) {
+          d.links.forEach(l => {
+            if (eng.nodes.has(l.srcNodeId) && eng.nodes.has(l.dstNodeId)) {
+              eng.connectPorts(l.srcNodeId, l.srcPort, l.dstNodeId, l.dstPort, l.cableType, l.waypoints || []);
+            }
+          });
+        }
+        eng.runDiagnostics?.();
+        window.app.updateOutlinerUI?.();
+        window.app.updateSceneStats?.();
+        window.app.updateDiagnosticsUI?.();
+        window.app.canvasRenderer?.render?.();
+        window.app?._showToast?.(`Elemento «${restoredNode.name}» restaurado sin alterar el resto del proyecto.`, 'success');
+      } else if (d && d.kind === 'link-delete' && d.link) {
+        const l = d.link;
+        if (eng.nodes.has(l.srcNodeId) && eng.nodes.has(l.dstNodeId)) {
+          eng.connectPorts(l.srcNodeId, l.srcPort, l.dstNodeId, l.dstPort, l.cableType, l.waypoints || []);
+          window.app?._showToast?.('Conexión restaurada.', 'success');
+        } else {
+          window.app?._showToast?.('Uno de los equipos de esa conexión ya no existe.', 'warning');
+          return;
+        }
+      } else if (d && d.kind === 'text-delete' && d.item && window.canvasTextAndTables) {
+        window.canvasTextAndTables.texts.push(safeClone(d.item));
+        window.canvasTextAndTables.render();
+        window.app?._showToast?.('Cuadro de texto restaurado.', 'success');
+      } else if (d && d.kind === 'table-delete' && d.item && window.canvasTextAndTables) {
+        window.canvasTextAndTables.tables.push(safeClone(d.item));
+        window.canvasTextAndTables.render();
+        window.app?._showToast?.('Tabla restaurada.', 'success');
+      } else if (entry.snapshot) {
+        window.collaborationEngine?.applyRemoteTopologySilently?.(entry.snapshot);
+        window.app?._showToast?.('Estado restaurado desde el historial.', 'success');
+      }
+
+      // Remove Restore button from this entry once restored!
+      entry.restored = true;
+      window.collaborationEngine?.pushLocalTopologyChange?.(true);
+      this.record(`Restauró: ${entry.action}`, entry.category || 'general', false);
+      this.renderList();
+    }
+
     renderList() {
       const listEl = document.getElementById('hist-entries-list');
       const countEl = document.getElementById('hist-count-label');
@@ -387,7 +454,7 @@
       if (filtered.length === 0) {
         listEl.innerHTML = `
           <div style="text-align:center;padding:32px 16px;color:#64748b;font-size:12px">
-            No hay cambios registrados en esta categoría todavía.<br>Cada equipo, cable, configuración o nota que modifiques aparecerá aquí.
+            No hay cambios registrados en esta categoría todavía.<br>Cada equipo, cable, configuración o texto aparecerá aquí.
           </div>
         `;
         return;
@@ -396,6 +463,7 @@
       listEl.innerHTML = filtered.map(e => {
         const isMe = myUser && (e.actorUser || '').toLowerCase() === myUser;
         const timeStr = new Date(e.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const hasRestorablePayload = Boolean(e.restoreDelta || e.snapshot);
         return `
           <div style="background:#1c212c;border:1px solid #2b3446;border-left:3px solid ${isMe ? '#EA7600' : '#38bdf8'};border-radius:6px;padding:8px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
             <div style="min-width:0;flex:1">
@@ -406,9 +474,10 @@
               </div>
               <div style="font-size:12px;color:#f1f5f9;word-break:break-word">${this._esc(e.action)}</div>
             </div>
-            ${(canRestore && e.snapshot) ? `
-              <button class="btn-restore-history" data-entry-id="${this._esc(e.id)}" title="Restaurar topología a este momento" style="background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;font-size:10px;padding:3px 7px;border-radius:4px;cursor:pointer;white-space:nowrap">↩ Restaurar</button>
-            ` : ''}
+            ${e.restored ? `<span style="font-size:10px;color:#4ade80;padding:2px 6px;border-radius:4px;background:rgba(34,197,94,0.12);white-space:nowrap">Restaurado</span>` :
+              (canRestore && hasRestorablePayload ? `
+                <button class="btn-restore-history" data-entry-id="${this._esc(e.id)}" title="Restaurar este elemento" style="background:#1e293b;border:1px solid #38bdf8;color:#7dd3fc;font-size:10px;padding:3px 7px;border-radius:4px;cursor:pointer;white-space:nowrap">↩ Restaurar</button>
+              ` : '')}
           </div>
         `;
       }).join('');
@@ -416,12 +485,7 @@
       listEl.querySelectorAll('.btn-restore-history').forEach(btn => {
         btn.onclick = () => {
           const entry = this.entries.find(it => it.id === btn.dataset.entryId);
-          if (!entry || !entry.snapshot) return;
-          if (!confirm(`¿Restaurar la topología al estado de: "${entry.action}"?`)) return;
-          window.collaborationEngine?.applyRemoteTopologySilently?.(entry.snapshot);
-          window.collaborationEngine?.pushLocalTopologyChange?.(true);
-          this.record(`Restauró versión: ${entry.action}`, 'general', false);
-          window.app?._showToast?.('Topología restaurada desde el historial.', 'success');
+          if (entry) this._applyRestoreEntry(entry);
         };
       });
     }

@@ -1,0 +1,435 @@
+/**
+ * ============================================================================
+ * JASPE NETWORK SUITE — LATIA THEME MANAGER (10 DARK + 10 LIGHT + CUSTOM)
+ * Zero "Blender" branding | Full Light/Dark contrast | Interactive Custom Editor
+ * ============================================================================
+ */
+(function (window) {
+  'use strict';
+
+  const THEME_STORAGE_KEY = 'jaspe_app_theme';
+  const CUSTOM_STORAGE_KEY = 'jaspe_custom_theme_colors';
+
+  const THEMES = [
+    // ==================== 10 TEMAS OSCUROS ====================
+    {
+      id: 'latia-dark', mode: 'dark', name: 'Latia Dark (Original)', tag: 'Oscuro • Por defecto',
+      bg900: '#181818', bg850: '#1e1e1e', bg800: '#242424', bg700: '#2d2d2d', bg600: '#383838', bg500: '#454545',
+      accent: '#ea7600', accent2: '#38bdf8', textPrimary: '#f1f5f9', textMuted: '#94a3b8',
+      borderDark: '#121212', borderLight: '#363636', canvasBg: '#12141a'
+    },
+    {
+      id: 'nord-dark', mode: 'dark', name: 'Nord Dark', tag: 'Oscuro • Ártico',
+      bg900: '#242933', bg850: '#2e3440', bg800: '#3b4252', bg700: '#434c5e', bg600: '#4c566a', bg500: '#5e81ac',
+      accent: '#88c0d0', accent2: '#81a1c1', textPrimary: '#eceff4', textMuted: '#d8dee9',
+      borderDark: '#1d2129', borderLight: '#4c566a', canvasBg: '#20252e'
+    },
+    {
+      id: 'dracula', mode: 'dark', name: 'Dracula Official', tag: 'Oscuro • Púrpura',
+      bg900: '#1e1f29', bg850: '#282a36', bg800: '#303341', bg700: '#3b3e4f', bg600: '#44475a', bg500: '#6272a4',
+      accent: '#bd93f9', accent2: '#50fa7b', textPrimary: '#f8f8f2', textMuted: '#b9c0d9',
+      borderDark: '#181922', borderLight: '#44475a', canvasBg: '#1a1b24'
+    },
+    {
+      id: 'tokyo-night', mode: 'dark', name: 'Tokyo Night', tag: 'Oscuro • Neón',
+      bg900: '#13141c', bg850: '#1a1b26', bg800: '#24283b', bg700: '#292e42', bg600: '#333952', bg500: '#414868',
+      accent: '#7aa2f7', accent2: '#bb9af7', textPrimary: '#c0caf5', textMuted: '#9aa5ce',
+      borderDark: '#0f1017', borderLight: '#363d59', canvasBg: '#11121a'
+    },
+    {
+      id: 'catppuccin-mocha', mode: 'dark', name: 'Catppuccin Mocha', tag: 'Oscuro • Pastel',
+      bg900: '#11111b', bg850: '#181825', bg800: '#1e1e2e', bg700: '#313244', bg600: '#45475a', bg500: '#585b70',
+      accent: '#fab387', accent2: '#89b4fa', textPrimary: '#cdd6f4', textMuted: '#a6adc8',
+      borderDark: '#0d0d15', borderLight: '#45475a', canvasBg: '#12121d'
+    },
+    {
+      id: 'gruvbox-dark', mode: 'dark', name: 'Gruvbox Dark', tag: 'Oscuro • Retro',
+      bg900: '#1d2021', bg850: '#282828', bg800: '#32302f', bg700: '#3c3836', bg600: '#504945', bg500: '#665c54',
+      accent: '#fe8019', accent2: '#b8bb26', textPrimary: '#ebdbb2', textMuted: '#bdae93',
+      borderDark: '#161819', borderLight: '#504945', canvasBg: '#1b1d1e'
+    },
+    {
+      id: 'one-dark', mode: 'dark', name: 'One Dark Pro', tag: 'Oscuro • Clásico',
+      bg900: '#1e2127', bg850: '#21252b', bg800: '#282c34', bg700: '#313640', bg600: '#3e4451', bg500: '#4b5263',
+      accent: '#61afef', accent2: '#98c379', textPrimary: '#abb2bf', textMuted: '#828997',
+      borderDark: '#16191e', borderLight: '#3e4451', canvasBg: '#1a1d23'
+    },
+    {
+      id: 'monokai-pro', mode: 'dark', name: 'Monokai Pro', tag: 'Oscuro • Contraste',
+      bg900: '#1e1f1c', bg850: '#272822', bg800: '#2e2f29', bg700: '#383a32', bg600: '#49483e', bg500: '#5e5d52',
+      accent: '#ffd866', accent2: '#ff6188', textPrimary: '#fcfcfa', textMuted: '#c1c0b8',
+      borderDark: '#151614', borderLight: '#49483e', canvasBg: '#1b1c19'
+    },
+    {
+      id: 'solarized-dark', mode: 'dark', name: 'Solarized Dark', tag: 'Oscuro • Precisión',
+      bg900: '#001e26', bg850: '#002b36', bg800: '#073642', bg700: '#0d4554', bg600: '#175464', bg500: '#266878',
+      accent: '#2aa198', accent2: '#b58900', textPrimary: '#eee8d5', textMuted: '#93a1a1',
+      borderDark: '#00171d', borderLight: '#175464', canvasBg: '#00222b'
+    },
+    {
+      id: 'rose-pine', mode: 'dark', name: 'Rosé Pine', tag: 'Oscuro • Elegante',
+      bg900: '#13111c', bg850: '#191724', bg800: '#1f1d2e', bg700: '#26233a', bg600: '#403d52', bg500: '#524f67',
+      accent: '#ebbcba', accent2: '#c4a7e7', textPrimary: '#e0def4', textMuted: '#908caa',
+      borderDark: '#0f0d16', borderLight: '#403d52', canvasBg: '#151320'
+    },
+
+    // ==================== 10 TEMAS CLAROS ====================
+    {
+      id: 'latia-light', mode: 'light', name: 'Latia Light (Oficial)', tag: 'Claro • Por defecto',
+      bg900: '#e2e8f0', bg850: '#f1f5f9', bg800: '#ffffff', bg700: '#e8edf3', bg600: '#cbd5e1', bg500: '#94a3b8',
+      accent: '#d97706', accent2: '#0284c7', textPrimary: '#0f172a', textMuted: '#475569',
+      borderDark: '#cbd5e1', borderLight: '#94a3b8', canvasBg: '#f8fafc'
+    },
+    {
+      id: 'nord-light', mode: 'light', name: 'Nord Light (Snow Storm)', tag: 'Claro • Nórdico',
+      bg900: '#d8dee9', bg850: '#e5e9f0', bg800: '#eceff4', bg700: '#d8dee9', bg600: '#c7d0df', bg500: '#aebacf',
+      accent: '#5e81ac', accent2: '#88c0d0', textPrimary: '#2e3440', textMuted: '#4c566a',
+      borderDark: '#c0c8d6', borderLight: '#aebacf', canvasBg: '#f4f6f9'
+    },
+    {
+      id: 'github-light', mode: 'light', name: 'GitHub Light', tag: 'Claro • Limpio',
+      bg900: '#eaeef2', bg850: '#f6f8fa', bg800: '#ffffff', bg700: '#eef2f6', bg600: '#d0d7de', bg500: '#afb8c1',
+      accent: '#0969da', accent2: '#1a7f37', textPrimary: '#1f2328', textMuted: '#59636e',
+      borderDark: '#d0d7de', borderLight: '#afb8c1', canvasBg: '#ffffff'
+    },
+    {
+      id: 'catppuccin-latte', mode: 'light', name: 'Catppuccin Latte', tag: 'Claro • Suave',
+      bg900: '#dce0e8', bg850: '#e6e9ef', bg800: '#eff1f5', bg700: '#ccd0da', bg600: '#bcc0cc', bg500: '#9ca0b0',
+      accent: '#fe640b', accent2: '#1e66f5', textPrimary: '#4c4f69', textMuted: '#6c6f85',
+      borderDark: '#bcc0cc', borderLight: '#9ca0b0', canvasBg: '#f5f6fa'
+    },
+    {
+      id: 'gruvbox-light', mode: 'light', name: 'Gruvbox Light', tag: 'Claro • Cálido',
+      bg900: '#ebdbb2', bg850: '#f2e5bc', bg800: '#fbf1c7', bg700: '#d5c4a1', bg600: '#bdae93', bg500: '#a89984',
+      accent: '#af3a03', accent2: '#076678', textPrimary: '#3c3836', textMuted: '#665c54',
+      borderDark: '#d5c4a1', borderLight: '#bdae93', canvasBg: '#fdf6dc'
+    },
+    {
+      id: 'one-light', mode: 'light', name: 'One Light', tag: 'Claro • Técnico',
+      bg900: '#e5e5e6', bg850: '#f0f0f2', bg800: '#fafafa', bg700: '#e3e4e8', bg600: '#d0d1d7', bg500: '#a0a1a7',
+      accent: '#4078f2', accent2: '#50a14f', textPrimary: '#383a42', textMuted: '#696c77',
+      borderDark: '#d0d1d7', borderLight: '#b8b9c0', canvasBg: '#fcfcfc'
+    },
+    {
+      id: 'solarized-light', mode: 'light', name: 'Solarized Light', tag: 'Claro • Crema',
+      bg900: '#eee8d5', bg850: '#f5efdc', bg800: '#fdf6e3', bg700: '#e3ddc9', bg600: '#d3ccb7', bg500: '#93a1a1',
+      accent: '#268bd2', accent2: '#cb4b16', textPrimary: '#073642', textMuted: '#586e75',
+      borderDark: '#d8d0ba', borderLight: '#b8b19c', canvasBg: '#fef9eb'
+    },
+    {
+      id: 'rose-pine-dawn', mode: 'light', name: 'Rosé Pine Dawn', tag: 'Claro • Editorial',
+      bg900: '#f2e9e1', bg850: '#faf4ed', bg800: '#fffaf3', bg700: '#dfdad9', bg600: '#cecacd', bg500: '#9893a5',
+      accent: '#d7827e', accent2: '#286983', textPrimary: '#575279', textMuted: '#797593',
+      borderDark: '#dfdad9', borderLight: '#cecacd', canvasBg: '#fcf7f1'
+    },
+    {
+      id: 'paper-daylight', mode: 'light', name: 'Paper Daylight', tag: 'Claro • Aula',
+      bg900: '#e5e7eb', bg850: '#f3f4f6', bg800: '#ffffff', bg700: '#e5e7eb', bg600: '#d1d5db', bg500: '#9ca3af',
+      accent: '#2563eb', accent2: '#ea580c', textPrimary: '#111827', textMuted: '#4b5563',
+      borderDark: '#d1d5db', borderLight: '#9ca3af', canvasBg: '#f9fafb'
+    },
+    {
+      id: 'ayu-light', mode: 'light', name: 'Ayu Light', tag: 'Claro • Minimal',
+      bg900: '#ededed', bg850: '#f3f4f5', bg800: '#fafafa', bg700: '#e7e8eb', bg600: '#d8d9dd', bg500: '#abb0b6',
+      accent: '#ff9940', accent2: '#399ee6', textPrimary: '#575f66', textMuted: '#787b80',
+      borderDark: '#d8d9dd', borderLight: '#c2c5cb', canvasBg: '#fcfcfc'
+    }
+  ];
+
+  const DEFAULT_CUSTOM = {
+    bg900: '#161922',
+    bg850: '#1e222e',
+    bg800: '#252a38',
+    accent: '#ea7600',
+    textPrimary: '#f8fafc',
+    textMuted: '#94a3b8',
+    borderLight: '#334155',
+    canvasBg: '#12151e'
+  };
+
+  function _hexLuminance(hex) {
+    try {
+      const clean = (hex || '#000000').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) / 255;
+      const g = parseInt(full.slice(2, 4), 16) / 255;
+      const b = parseInt(full.slice(4, 6), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    } catch (e) { return 0.1; }
+  }
+
+  class ThemeManager {
+    constructor() {
+      this.themes = THEMES;
+      this.customColors = this.loadCustomColors();
+      const saved = (localStorage.getItem(THEME_STORAGE_KEY) || 'latia-dark');
+      this.currentThemeId = saved === 'blender-dark' ? 'latia-dark' : saved;
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => this.applyTheme(this.currentThemeId));
+      } else {
+        this.applyTheme(this.currentThemeId);
+      }
+    }
+
+    getCatalogForCards() {
+      const list = THEMES.map(t => ({
+        id: t.id,
+        mode: t.mode,
+        name: t.name,
+        tag: t.tag,
+        colors: [t.bg900, t.bg800, t.accent, t.accent2]
+      }));
+      const c = this.customColors;
+      list.push({
+        id: 'custom',
+        mode: _hexLuminance(c.bg800) > 0.5 ? 'light' : 'dark',
+        name: 'Custom (Personalizado)',
+        tag: 'Editor libre',
+        colors: [c.bg900, c.bg800, c.accent, c.canvasBg]
+      });
+      return list;
+    }
+
+    loadCustomColors() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+        if (raw) return Object.assign({}, DEFAULT_CUSTOM, JSON.parse(raw));
+      } catch (e) { }
+      return Object.assign({}, DEFAULT_CUSTOM);
+    }
+
+    saveCustomColors(colors) {
+      this.customColors = Object.assign({}, DEFAULT_CUSTOM, colors);
+      try { localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(this.customColors)); } catch (e) { }
+    }
+
+    _resolveThemeSpec(themeId) {
+      const cleanId = themeId === 'blender-dark' ? 'latia-dark' : themeId;
+      if (cleanId === 'custom') {
+        const c = this.customColors;
+        const isLight = _hexLuminance(c.bg800) > 0.5;
+        return {
+          id: 'custom',
+          mode: isLight ? 'light' : 'dark',
+          bg900: c.bg900,
+          bg850: c.bg850,
+          bg800: c.bg800,
+          bg700: isLight ? c.bg900 : c.bg800,
+          bg600: c.borderLight,
+          bg500: c.accent,
+          accent: c.accent,
+          accent2: c.accent,
+          textPrimary: c.textPrimary,
+          textMuted: c.textMuted,
+          borderDark: c.borderLight,
+          borderLight: c.borderLight,
+          canvasBg: c.canvasBg
+        };
+      }
+      return THEMES.find(t => t.id === cleanId) || THEMES[0];
+    }
+
+    applyTheme(themeId) {
+      const spec = this._resolveThemeSpec(themeId);
+      this.currentThemeId = spec.id;
+      const root = document.documentElement;
+      root.setAttribute('data-theme', spec.id);
+      root.setAttribute('data-theme-mode', spec.mode);
+      if (document.body) {
+        document.body.setAttribute('data-theme', spec.id);
+        document.body.setAttribute('data-theme-mode', spec.mode);
+        document.body.classList.toggle('theme-light-mode', spec.mode === 'light');
+      }
+
+      // Apply tokens directly to CSS variables
+      const vars = {
+        '--blender-dark-900': spec.bg900,
+        '--blender-dark-850': spec.bg850,
+        '--blender-dark-800': spec.bg800,
+        '--blender-dark-700': spec.bg700,
+        '--blender-dark-600': spec.bg600,
+        '--blender-dark-500': spec.bg500,
+        '--blender-orange': spec.accent,
+        '--text-primary': spec.textPrimary,
+        '--text-secondary': spec.textMuted,
+        '--text-white': spec.mode === 'light' ? '#0f172a' : '#ffffff',
+        '--blender-border-dark': spec.borderDark,
+        '--blender-border-light': spec.borderLight,
+        '--latia-canvas-bg': spec.canvasBg,
+        '--latia-input-bg': spec.mode === 'light' ? spec.bg800 : spec.bg900,
+        '--latia-border': spec.borderLight,
+        '--latia-focus-border': spec.accent
+      };
+      Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
+
+      this._injectModeStylesheet(spec);
+
+      // Keep canvas background & redraw synced
+      const canvas = document.getElementById('network-canvas');
+      if (canvas) canvas.style.background = spec.canvasBg;
+      if (window.app?.canvasRenderer) window.app.canvasRenderer.render();
+      if (window.canvasTextAndTables) window.canvasTextAndTables.render();
+
+      try { localStorage.setItem(THEME_STORAGE_KEY, spec.id); } catch (e) { }
+    }
+
+    _injectModeStylesheet(spec) {
+      let style = document.getElementById('latia-dynamic-theme-styles');
+      if (!style) {
+        style = document.createElement('style');
+        style.id = 'latia-dynamic-theme-styles';
+        document.head.appendChild(style);
+      }
+      const isLight = spec.mode === 'light';
+      style.textContent = `
+        body { background-color: ${spec.bg900}; color: ${spec.textPrimary}; }
+        #top-menu-bar, #main-toolbar, #bottom-dock-container, #pt-device-dock {
+          background-color: ${spec.bg850} !important;
+          border-color: ${spec.borderLight} !important;
+          color: ${spec.textPrimary} !important;
+        }
+        #canvas-container, #network-canvas {
+          background-color: ${spec.canvasBg} !important;
+        }
+        ${isLight ? `
+          .blender-ws-tab, .menu-item, .tb-btn, .dock-cat-btn, .ws-tool-btn, .top-menu-right, .blender-scene-stats {
+            color: ${spec.textPrimary} !important;
+          }
+          .blender-ws-tab.active, .dock-cat-btn.active {
+            background-color: ${spec.bg700} !important;
+            color: ${spec.accent} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          #right-sidebar, .sidebar-panel, #dock-bottom-drawer, .dock-models-area {
+            background-color: ${spec.bg850} !important;
+            border-color: ${spec.borderLight} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          .modal-box, .suite-modal-window, .device-card-dock, .cisco-modal-window {
+            background-color: ${spec.bg800} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          .modal-header, .suite-modal-header, .modal-footer, .suite-modal-footer {
+            background-color: ${spec.bg850} !important;
+            border-color: ${spec.borderLight} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          .modal-header h3, .suite-modal-title, .device-name-dock, label, p, span {
+            color: ${spec.textPrimary};
+          }
+          input:not([type="color"]), select, textarea {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          #home-hub-view, .hub-topbar, .hub-main-container {
+            background-color: ${spec.bg900} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          .hub-action-card, .hub-section-block, .hub-hero-banner, .hub-project-item {
+            background-color: ${spec.bg800} !important;
+            border-color: ${spec.borderLight} !important;
+            color: ${spec.textPrimary} !important;
+          }
+        ` : ''}
+      `;
+    }
+
+    populateSelect(selectEl) {
+      if (!selectEl) return;
+      const darks = THEMES.filter(t => t.mode === 'dark');
+      const lights = THEMES.filter(t => t.mode === 'light');
+      selectEl.innerHTML = `
+        <optgroup label="Temas Oscuros (${darks.length})">
+          ${darks.map(t => `<option value="${t.id}">${t.name} — ${t.tag}</option>`).join('')}
+        </optgroup>
+        <optgroup label="Temas Claros (${lights.length})">
+          ${lights.map(t => `<option value="${t.id}">${t.name} — ${t.tag}</option>`).join('')}
+        </optgroup>
+        <optgroup label="Personalizado">
+          <option value="custom">Custom (Editor de Colores)</option>
+        </optgroup>
+      `;
+      selectEl.value = this.currentThemeId;
+    }
+
+    openCustomThemeModal() {
+      let modal = document.getElementById('modal-custom-theme-editor');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-custom-theme-editor';
+        modal.className = 'modal-dialog-backdrop';
+        modal.style.zIndex = '200000';
+        document.body.appendChild(modal);
+      }
+      modal.style.display = 'flex';
+      const c = this.customColors;
+      const pickers = [
+        { key: 'bg900', label: 'Fondo Principal / Ventanas' },
+        { key: 'bg850', label: 'Barras y Paneles Laterales' },
+        { key: 'bg800', label: 'Tarjetas y Modales' },
+        { key: 'canvasBg', label: 'Fondo del Lienzo de Red' },
+        { key: 'accent', label: 'Color de Acento y Botones' },
+        { key: 'textPrimary', label: 'Texto Principal' },
+        { key: 'textMuted', label: 'Texto Secundario' },
+        { key: 'borderLight', label: 'Bordes y Separadores' }
+      ];
+
+      modal.innerHTML = `
+        <div class="suite-modal-window" style="max-width:520px">
+          <div class="suite-modal-header">
+            <h3 class="suite-modal-title">Editor de Tema Personalizado (Custom)</h3>
+            <button class="suite-modal-close" id="btn-close-custom-theme">×</button>
+          </div>
+          <div class="suite-modal-body" style="padding:16px;gap:10px;max-height:70vh;overflow-y:auto">
+            <p style="font-size:12px;color:#94a3b8;margin:0 0 6px">Elige los colores para cada parte del simulador (los cambios se previsualizan al instante):</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              ${pickers.map(p => `
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--blender-dark-850,#181c24);border:1px solid var(--blender-border-light,#334155);padding:8px 10px;border-radius:6px;font-size:11.5px;cursor:pointer">
+                  <span>${p.label}</span>
+                  <input type="color" class="custom-theme-picker" data-key="${p.key}" value="${c[p.key] || '#181818'}" style="width:32px;height:24px;border:none;background:transparent;cursor:pointer">
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="suite-modal-footer" style="display:flex;justify-content:space-between">
+            <button class="hub-section-action-btn" id="btn-reset-custom-theme">Restablecer Valores</button>
+            <div style="display:flex;gap:8px">
+              <button class="hub-section-action-btn" id="btn-cancel-custom-theme">Cerrar</button>
+              <button class="hub-btn-open-proj" id="btn-save-custom-theme">Guardar y Aplicar Custom</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const draft = Object.assign({}, this.customColors);
+      modal.querySelectorAll('.custom-theme-picker').forEach(inp => {
+        inp.oninput = () => {
+          draft[inp.dataset.key] = inp.value;
+          this.saveCustomColors(draft);
+          this.applyTheme('custom');
+        };
+      });
+
+      const close = () => { modal.style.display = 'none'; };
+      modal.querySelector('#btn-close-custom-theme').onclick = close;
+      modal.querySelector('#btn-cancel-custom-theme').onclick = close;
+      modal.querySelector('#btn-reset-custom-theme').onclick = () => {
+        this.saveCustomColors(DEFAULT_CUSTOM);
+        this.applyTheme('custom');
+        this.openCustomThemeModal();
+      };
+      modal.querySelector('#btn-save-custom-theme').onclick = () => {
+        this.saveCustomColors(draft);
+        this.applyTheme('custom');
+        const sel = document.getElementById('pref-theme-select');
+        if (sel) sel.value = 'custom';
+        close();
+        window.app?._showToast?.('Tema personalizado guardado y aplicado.', 'success');
+      };
+    }
+  }
+
+  window.themeManager = new ThemeManager();
+})(window);

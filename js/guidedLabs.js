@@ -3788,39 +3788,42 @@ class GuidedLabsManager {
               </div>
             </div>
 
-            <!-- DESCRIPTION -->
-            <div style="background:#080d17;border:1px solid #1e293b;border-left:3px solid #ea7600;border-radius:5px;padding:12px 14px;max-height:160px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ea7600 #080d17">
-              <strong style="font-size:10.5px;color:#ea7600;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:5px">Descripción Técnica del Reto Cisco:</strong>
-              <p style="font-size:12px;color:#cbd5e1;line-height:1.6;margin:0;white-space:pre-line">
-                ${currentLab.description}
-              </p>
+            <!-- DESCRIPTION (Full natural height, never squished by flexbox) -->
+            <div style="flex-shrink:0;background:#080d17;border:1px solid #1e293b;border-left:3px solid #ea7600;border-radius:6px;padding:14px 16px">
+              <strong style="font-size:11px;color:#ea7600;text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:6px">Descripción Técnica Completa del Reto Cisco</strong>
+              <p style="font-size:12.5px;color:#e2e8f0;line-height:1.65;margin:0;white-space:pre-line">${currentLab.description}</p>
+              ${currentLab.objectives && currentLab.objectives.length > 0 ? `
+                <div style="margin-top:10px;padding-top:8px;border-top:1px solid #1e293b;font-size:11.5px;color:#94a3b8;line-height:1.55">
+                  <strong style="color:#7dd3fc">Alcance de implementación:</strong> Debes completar los ${currentLab.objectives.length} hitos técnicos listados abajo (${currentLab.objectives.map(o => o.label || o.title || '').filter(Boolean).slice(0, 4).join(' • ')}${currentLab.objectives.length > 4 ? ' ...' : ''}) para validar el escenario y obtener la certificación de esta práctica.
+                </div>
+              ` : ''}
             </div>
 
             <!-- EXAM BANNER OR KEY CONCEPT -->
             ${currentLab.isExam ? `
-              <div style="background:rgba(234,179,8,0.12);border:1px solid #eab308;padding:10px 14px;border-radius:5px;color:#fef08a;font-size:11.5px;line-height:1.5">
+              <div style="flex-shrink:0;background:rgba(234,179,8,0.12);border:1px solid #eab308;padding:12px 14px;border-radius:5px;color:#fef08a;font-size:12px;line-height:1.55">
                 <strong>EXAMEN DE CERTIFICACIÓN PROFESIONAL:</strong>
                 <p style="margin:4px 0 0 0">En este reto oficial las pistas automáticas están desactivadas. Aplica los estándares de configuración de Cisco para aprobar y obtener tu certificación de Nivel ${currentLab.levelNum}.</p>
               </div>
             ` : `
-              <div style="background:#09121f;border-left:3px solid #ea7600;padding:10px 14px;border-radius:4px;font-size:11.5px;color:#94a3b8;line-height:1.5">
+              <div style="flex-shrink:0;background:#09121f;border-left:3px solid #ea7600;padding:12px 14px;border-radius:4px;font-size:12px;color:#cbd5e1;line-height:1.55">
                 <strong style="color:#ea7600">Principio Técnico Clave:</strong> ${currentLab.concept}
               </div>
             `}
 
             <!-- CLI COMMANDS SECTION -->
             ${(!currentLab.isExam && currentLab.cliGuide) ? `
-              <div style="background:#070a10;border:1px solid #1e293b;border-radius:6px;padding:12px 14px">
+              <div style="flex-shrink:0;background:#070a10;border:1px solid #1e293b;border-radius:6px;padding:12px 14px">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                  <span style="font-size:11px;font-weight:700;color:#38bdf8"> Guía de Comandos Cisco IOS para la Práctica:</span>
-                  <button class="btn-xs btn-secondary" id="btn-copy-cli-guide" style="font-size:10px;padding:3px 8px;background:#1e293b;border:1px solid #334155;color:#f1f5f9;border-radius:3px;cursor:pointer"> Copiar Comandos</button>
+                  <span style="font-size:11px;font-weight:700;color:#38bdf8">Guía de Comandos Cisco IOS para la Práctica:</span>
+                  <button class="btn-xs btn-secondary" id="btn-copy-cli-guide" style="font-size:10px;padding:3px 8px;background:#1e293b;border:1px solid #334155;color:#f1f5f9;border-radius:3px;cursor:pointer">Copiar Comandos</button>
                 </div>
-                <pre id="cli-guide-code" style="margin:0;font-family:var(--font-mono, monospace);font-size:11px;color:#4ade80;background:#030508;padding:10px 12px;border-radius:4px;overflow-x:auto;line-height:1.5;max-height:150px;border:1px solid #172554">${currentLab.cliGuide}</pre>
+                <pre id="cli-guide-code" style="margin:0;font-family:var(--font-mono, monospace);font-size:11.5px;color:#4ade80;background:#030508;padding:10px 12px;border-radius:4px;overflow-x:auto;line-height:1.5;border:1px solid #172554">${currentLab.cliGuide}</pre>
               </div>
             ` : ''}
 
             <!-- PROGRESS BAR -->
-            <div style="background:#111827;border:1px solid #1e293b;padding:10px 14px;border-radius:6px">
+            <div style="flex-shrink:0;background:#111827;border:1px solid #1e293b;padding:10px 14px;border-radius:6px">
               <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:6px">
                 <span style="color:#cbd5e1">Progreso: <strong style="color:#f8fafc">${evalResult.completed} de ${evalResult.total} objetivos cumplidos</strong></span>
                 <strong style="color:${evalResult.isFinished ? '#4ade80' : '#ea7600'}">${evalResult.percent}%</strong>

@@ -4837,6 +4837,10 @@ class App {
     }
   }
 
+  saveStateForUndo() {
+    return this.saveUndoSnapshot();
+  }
+
   saveUndoSnapshot() {
 
     try {
@@ -4889,6 +4893,7 @@ class App {
     this.updateSceneStats();
 
     this.updateDiagnosticsUI();
+    window.collaborationEngine?.pushLocalTopologyChange?.(true);
 
     this._showToast('↩ Acción deshecha.', 'info');
 
@@ -4925,6 +4930,7 @@ class App {
     this.updateSceneStats();
 
     this.updateDiagnosticsUI();
+    window.collaborationEngine?.pushLocalTopologyChange?.(true);
 
     this._showToast('↪ Acción rehecha.', 'info');
 
@@ -6006,6 +6012,15 @@ class App {
     const saveBtn = document.getElementById('btn-save-pref');
     const advBtn = document.getElementById('btn-open-advanced-discord-settings');
 
+    const selThemeEl = document.getElementById('pref-theme-select');
+    const customBtn = document.getElementById('btn-open-custom-theme-editor');
+    window.themeManager?.populateSelect?.(selThemeEl);
+    selThemeEl?.addEventListener('change', (e) => {
+      window.themeManager?.applyTheme?.(e.target.value);
+      if (e.target.value === 'custom') window.themeManager?.openCustomThemeModal?.();
+    });
+    customBtn?.addEventListener('click', () => window.themeManager?.openCustomThemeModal?.());
+
     closeBtn?.addEventListener('click', () => {
       modal?.classList.add('hidden');
       if (modal) modal.style.display = 'none';
@@ -6057,8 +6072,9 @@ class App {
     if (chkGrid && this.canvasRenderer) chkGrid.checked = this.canvasRenderer.showGrid !== false;
     if (selSpeed && this.engine) selSpeed.value = String(this.engine.simSpeed || 1.0);
     if (selTheme) {
-      const currentTheme = localStorage.getItem('jaspe_app_theme') || 'blender-dark';
-      selTheme.value = currentTheme;
+      window.themeManager?.populateSelect?.(selTheme);
+      const rawTheme = localStorage.getItem('jaspe_app_theme') || 'latia-dark';
+      selTheme.value = rawTheme === 'blender-dark' ? 'latia-dark' : rawTheme;
     }
   }
 
@@ -8261,20 +8277,27 @@ class App {
 
 
     const showMCP = (e) => {
-
       if (e) e.preventDefault();
-
-      modal?.classList.remove('hidden');
-
+      if (modal) {
+        if (typeof this.restoreModal === 'function') this.restoreModal(modal);
+        modal.classList.remove('hidden');
+        modal.style.display = 'flex';
+        modal.style.pointerEvents = '';
+        if (typeof this.bringToFront === 'function') this.bringToFront(modal);
+      }
       consoleInp?.focus();
-
     };
 
     window.openMCPConsoleModal = showMCP;
 
     [openBtn, menuBtn, wsTab].forEach(el => el?.addEventListener('click', showMCP));
 
-    closeBtn?.addEventListener('click', () => modal?.classList.add('hidden'));
+    closeBtn?.addEventListener('click', () => {
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+      }
+    });
 
 
 

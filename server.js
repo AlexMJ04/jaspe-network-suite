@@ -419,7 +419,9 @@ function handleWsMessage(sock, msg) {
         action: String(msg.action || 'Cambio en topología').slice(0, 180),
         category: String(msg.category || 'general'),
         timestamp: msg.timestamp || new Date().toISOString(),
-        snapshot: msg.snapshot || null
+        snapshot: msg.snapshot || null,
+        restoreDelta: msg.restoreDelta || null,
+        restored: Boolean(msg.restored)
       };
 
       // 1. Persist in active Cloud Room

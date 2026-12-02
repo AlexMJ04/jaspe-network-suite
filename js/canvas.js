@@ -764,6 +764,7 @@ class CanvasRenderer {
               const n = this.engine.nodes.get(id);
               if (n) this.selectionDragOffsets.set(id, { dx: n.x - worldPos.x, dy: n.y - worldPos.y });
             });
+            window.canvasTextAndTables?.beginGroupDrag?.(worldPos.x, worldPos.y);
           }
         }
       } else {
@@ -789,6 +790,7 @@ class CanvasRenderer {
         // Click on empty canvas
         if (!e.shiftKey) {
           this.selectedNodes.clear();
+          window.canvasTextAndTables?.clearSelection?.();
           if (window.app) window.app.onNodeDeselected();
         }
         // Begin box-select or pan
@@ -834,6 +836,7 @@ class CanvasRenderer {
             }
           }
         });
+        window.canvasTextAndTables?.applyGroupDrag?.(worldPos.x, worldPos.y);
         this.canvas.style.cursor = 'grabbing';
         return;
       }
@@ -926,6 +929,7 @@ class CanvasRenderer {
         }
       }
       if (this.isDraggingSelection) {
+        window.canvasTextAndTables?.endGroupDrag?.();
         window.collaborationEngine?.pushLocalTopologyChange?.();
       }
       this.isDraggingSelection = false;
@@ -1063,21 +1067,24 @@ class CanvasRenderer {
         }
       }
 
-      // Ctrl+A - Select All
-      if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
+      const activeEl = document.activeElement;
+      const isTextEditing = Boolean(activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable));
+
+      // Ctrl+A - Select All (only on canvas, never when typing in text/input)
+      if (!isTextEditing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         this.selectedNodes.clear();
         this.engine.nodes.forEach(n => this.selectedNodes.add(n.id));
         if (window.app) window.app.updateOutlinerUI();
       }
-      // Ctrl+Z - Undo
-      if (matchShortcut('undo', () => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey)) {
+      // Ctrl+Z - Undo (let native text undo restore deleted words inside text/table editing!)
+      if (!isTextEditing && matchShortcut('undo', () => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey)) {
         e.preventDefault();
         if (window.app && typeof window.app.undo === 'function') window.app.undo();
       }
 
       // Ctrl+Y or Ctrl+Shift+Z - Redo
-      if (matchShortcut('redo', () => (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')))) {
+      if (!isTextEditing && matchShortcut('redo', () => (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z')))) {
         e.preventDefault();
         if (window.app && typeof window.app.redo === 'function') window.app.redo();
       }
@@ -1174,6 +1181,7 @@ class CanvasRenderer {
         this.selectedNodes.add(node.id);
       }
     });
+    window.canvasTextAndTables?.selectInWorldBox?.(minX, maxX, minY, maxY, addToExisting);
 
     if (window.app) window.app.updateOutlinerUI();
   }
@@ -1630,6 +1638,11 @@ class CanvasRenderer {
     // Wi-Fi coverage hover inspector tooltip (dBm, mW, frequency, throughput)
     if (this.wifiEngine) {
       this.wifiEngine.drawSelectedTooltip(this.ctx, effZoom);
+    }
+
+    // Pixel-locked transform sync for transparent canvas texts & Word-style tables
+    if (window.canvasTextAndTables && typeof window.canvasTextAndTables.syncWorldTransform === 'function') {
+      window.canvasTextAndTables.syncWorldTransform(this.panX, this.panY, effZoom);
     }
 
     this.engine.stepSimulation(0.016);

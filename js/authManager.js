@@ -143,16 +143,15 @@
     }
   };
 
-  const THEMES_CATALOG = [
-    { id: 'blender-dark', name: 'Blender Dark (Original)', tag: 'Por Defecto', colors: ['#1e1e1e', '#282828', '#ea7600', '#265787'] },
-    { id: 'obsidian-slate', name: 'Obsidian Slate', tag: 'Minimalista', colors: ['#16171a', '#22252a', '#38bdf8', '#10b981'] },
-    { id: 'engine-graph', name: 'Engine Graph', tag: 'Visual Scripting', colors: ['#181818', '#252526', '#2196f3', '#4caf50'] },
-    { id: 'cyber-abyss', name: 'Cyber Abyss / APDO', tag: 'Neón Sci-Fi', colors: ['#070d18', '#0f1b33', '#00e5ff', '#ff4d6d'] },
-    { id: 'monokai', name: 'Monokai Pro', tag: 'Warm Code', colors: ['#272822', '#383830', '#f92672', '#a6e22e'] },
-    { id: 'one-dark', name: 'One Dark Pro', tag: 'VS Code', colors: ['#282c34', '#2c313a', '#61afef', '#98c379'] },
-    { id: 'dracula', name: 'Dracula Official', tag: 'Gothic Dark', colors: ['#282a36', '#44475a', '#bd93f9', '#50fa7b'] },
-    { id: 'tokyo-night', name: 'Tokyo Night', tag: 'Cyberpunk', colors: ['#1a1b26', '#24283b', '#7aa2f7', '#bb9af7'] }
-  ];
+  const getThemesCatalog = () => {
+    if (window.themeManager && typeof window.themeManager.getCatalogForCards === 'function') {
+      return window.themeManager.getCatalogForCards();
+    }
+    return [
+      { id: 'latia-dark', mode: 'dark', name: 'Latia Dark (Original)', tag: 'Oscuro', colors: ['#181818', '#242424', '#ea7600', '#38bdf8'] },
+      { id: 'latia-light', mode: 'light', name: 'Latia Light (Oficial)', tag: 'Claro', colors: ['#e2e8f0', '#ffffff', '#d97706', '#0284c7'] }
+    ];
+  };
 
   class AuthManager {
     constructor() {
@@ -435,15 +434,21 @@
        THEME MANAGEMENT
        ------------------------------------------------------------------------ */
     loadTheme() {
-      const savedTheme = localStorage.getItem(THEME_KEY) || 'blender-dark';
+      const raw = localStorage.getItem(THEME_KEY) || 'latia-dark';
+      const savedTheme = raw === 'blender-dark' ? 'latia-dark' : raw;
       this.applyTheme(savedTheme);
     }
 
     applyTheme(themeId) {
-      document.documentElement.setAttribute('data-theme', themeId);
-      document.body.setAttribute('data-theme', themeId);
+      const cleanId = themeId === 'blender-dark' ? 'latia-dark' : themeId;
+      if (window.themeManager && typeof window.themeManager.applyTheme === 'function') {
+        window.themeManager.applyTheme(cleanId);
+        return;
+      }
+      document.documentElement.setAttribute('data-theme', cleanId);
+      document.body.setAttribute('data-theme', cleanId);
       try {
-        localStorage.setItem(THEME_KEY, themeId);
+        localStorage.setItem(THEME_KEY, cleanId);
       } catch (e) { }
     }
 
@@ -1465,9 +1470,10 @@
             <!-- TAB 1: APPEARANCE -->
             <div class="discord-tab-content" id="tab-appearance" style="display:${initialTab === 'appearance' ? 'block' : 'none'}">
               <h2 style="font-size:18px;font-weight:700;color:var(--text-primary);margin:0 0 6px">${t.appearance}</h2>
-              <p style="font-size:12px;color:var(--text-secondary);margin:0 0 20px">Personaliza la paleta visual del simulador. Se guarda permanentemente en este equipo.</p>
+              <p style="font-size:12px;color:var(--text-secondary);margin:0 0 14px">Elige entre 10 temas Oscuros, 10 temas Claros o crea tu propia paleta en Custom:</p>
+              <div style="margin-bottom:12px"><button id="btn-settings-open-custom" class="hub-btn-open-proj" style="font-size:11.5px;padding:6px 14px">Abrir Editor de Tema Custom</button></div>
               <div class="themes-grid">
-                ${THEMES_CATALOG.map(th => `
+                ${getThemesCatalog().map(th => `
                   <div class="theme-card ${th.id === currentTheme ? 'active' : ''}" data-theme-id="${th.id}">
                     <div class="theme-card-preview">
                       ${th.colors.map(c => `<div class="theme-palette-slice" style="background:${c}"></div>`).join('')}
@@ -1593,7 +1599,11 @@
           modal.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
           card.classList.add('active');
           this.applyTheme(card.dataset.themeId);
+          if (card.dataset.themeId === 'custom') window.themeManager?.openCustomThemeModal?.();
         };
+      });
+      modal.querySelector('#btn-settings-open-custom')?.addEventListener('click', () => {
+        window.themeManager?.openCustomThemeModal?.();
       });
 
       modal.querySelectorAll('input[name="program-lang"]').forEach(radio => {

@@ -1821,7 +1821,7 @@ Command: node "c:/Users/User/Desktop/Jaspe Packet Tracer God Edition Pro Plus Ex
       <div class="modal-box" style="width:480px;max-width:92vw;background:#0d121c;border:1px solid #1e293b;border-radius:8px;box-shadow:0 16px 48px rgba(0,0,0,0.85)">
         <div class="modal-header" style="background:#090d14;border-bottom:1px solid #1e293b;padding:12px 16px;display:flex;justify-content:space-between;align-items:center">
           <div style="display:flex;align-items:center;gap:8px">
-            <span style="font-size:16px">⚙️</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ff9d33" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <h3 style="margin:0;font-size:14px;color:#f8fafc">Preferencias del Programa</h3>
           </div>
           <button class="modal-close" id="btn-close-pref-modal" style="background:transparent;border:none;color:#94a3b8;font-size:20px;cursor:pointer">&times;</button>
@@ -1849,22 +1849,18 @@ Command: node "c:/Users/User/Desktop/Jaspe Packet Tracer God Edition Pro Plus Ex
             </select>
           </div>
           <div class="form-group">
-            <label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:4px">Tema Visual de la Aplicación:</label>
-            <select id="pref-theme-select" class="select-input" style="width:100%;background:#090d16;color:#f8fafc;border:1px solid #334155;padding:7px;border-radius:4px">
-              <option value="blender-dark">Blender Dark (Original)</option>
-              <option value="obsidian-slate">Obsidian Slate (Pixelz Minimalista)</option>
-              <option value="engine-graph">Engine Graph (Blueprint Visual)</option>
-              <option value="cyber-abyss">Cyber Abyss / APDO (Deep Marine)</option>
-              <option value="monokai">Monokai Pro</option>
-              <option value="one-dark">One Dark Pro</option>
-              <option value="dracula">Dracula Official</option>
-              <option value="tokyo-night">Tokyo Night</option>
-            </select>
+            <label style="font-size:12px;color:#94a3b8;display:block;margin-bottom:4px">Tema Visual de la Aplicación (10 Oscuros + 10 Claros + Custom):</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select id="pref-theme-select" class="select-input" style="flex:1;background:#090d16;color:#f8fafc;border:1px solid #334155;padding:7px;border-radius:4px">
+                <option value="latia-dark">Latia Dark (Original)</option>
+              </select>
+              <button type="button" id="btn-open-custom-theme-editor" class="hub-section-action-btn" style="padding:7px 10px;font-size:11px;white-space:nowrap;border-color:#ea7600;color:#ffaa55">Custom</button>
+            </div>
           </div>
         </div>
         <div class="modal-footer" style="background:#090d14;border-top:1px solid #1e293b;padding:12px 16px;display:flex;justify-content:space-between;align-items:center">
           <button class="hub-section-action-btn" id="btn-open-advanced-discord-settings" style="font-size:11px;padding:6px 12px;border-color:#38bdf8;color:#38bdf8">
-            ⚙️ Ajustes Completos & Atajos
+            Ajustes Completos &amp; Atajos
           </button>
           <button class="btn-primary" id="btn-save-pref" style="background:#ea7600;color:#fff;border:none;border-radius:4px;padding:7px 18px;font-weight:700;cursor:pointer">Guardar</button>
         </div>
@@ -2408,7 +2404,8 @@ Nmap scan report ready. Configure target IP and press 'Iniciar Escaneo Nmap'.
   <script src="js/guidedLabs.js?v=1794467000000"></script>
   <script src="js/mcpBundle.js?v=1794467000000"></script>
   <script src="js/ciscoDeviceDialogManager.js?v=1794467000000"></script>
-  <script src="js/networkConfig.js?v=1795600000000"></script>
+  <script src="js/networkConfig.js?v=1796100000000"></script>
+  <script src="js/themeManager.js?v=1796100000000"></script>
   <script src="js/authManager.js?v=1795600000000"></script>
   <script src="js/homeHub.js?v=1795500000000"></script>
   <script src="js/onboardingTutorial.js?v=1795500000000"></script>
