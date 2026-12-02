@@ -1106,13 +1106,15 @@ async function handleApiRequest(req, res, parsedUrl) {
           password: crypto.randomUUID(),
           role: body.role || 'profesional',
           avatar: body.avatar || 'avatar-1',
+          theme: body.theme || '',
+          customThemeColors: body.customThemeColors || null,
           authProvider: 'google',
           createdAt: new Date().toISOString()
         };
         db.users[cleanUser] = existing;
       } else {
-        existing.fullName = body.fullName || existing.fullName;
-        if (body.avatar) existing.avatar = body.avatar;
+        if (!existing.fullName && body.fullName) existing.fullName = body.fullName;
+        if (!existing.avatar && body.avatar) existing.avatar = body.avatar;
       }
       saveDb(true);
       const safeUser = Object.assign({}, existing);
@@ -1123,24 +1125,46 @@ async function handleApiRequest(req, res, parsedUrl) {
     if (route === '/api/auth/profile' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const oldUser = (body.oldUsername || body.username || '').trim().toLowerCase();
-      const newUserKey = (body.username || oldUser).trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-      if (db.users[oldUser]) {
-        const rec = db.users[oldUser];
-        if (newUserKey !== oldUser && db.users[newUserKey]) {
+      const newUserKey = (body.username || oldUser).trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || oldUser;
+      const email = (body.email || '').trim().toLowerCase();
+      let rec = db.users[oldUser] || (email ? Object.values(db.users).find(u => u.email && u.email.toLowerCase() === email) : null);
+      if (rec) {
+        const currentKey = (rec.username || oldUser).toLowerCase();
+        if (newUserKey && newUserKey !== currentKey && db.users[newUserKey]) {
           return sendJson(res, 409, { success: false, message: `El usuario @${newUserKey} ya está en uso.` });
         }
-        rec.fullName = body.fullName || rec.fullName;
-        rec.birthdate = body.birthdate !== undefined ? body.birthdate : rec.birthdate;
-        rec.role = body.role || rec.role;
-        rec.avatar = body.avatar || rec.avatar;
-        if (newUserKey && newUserKey !== oldUser) {
+        if (body.fullName !== undefined && body.fullName !== '') rec.fullName = body.fullName;
+        if (body.birthdate !== undefined) rec.birthdate = body.birthdate;
+        if (body.role !== undefined && body.role !== '') rec.role = body.role;
+        if (body.avatar !== undefined && body.avatar !== '') rec.avatar = body.avatar;
+        if (body.theme !== undefined && body.theme !== '') rec.theme = body.theme;
+        if (body.customThemeColors !== undefined) rec.customThemeColors = body.customThemeColors;
+        if (newUserKey && newUserKey !== currentKey) {
           rec.username = newUserKey;
           db.users[newUserKey] = rec;
-          delete db.users[oldUser];
+          delete db.users[currentKey];
         }
         saveDb(true);
+      } else if (newUserKey) {
+        rec = {
+          fullName: body.fullName || newUserKey,
+          username: newUserKey,
+          email,
+          birthdate: body.birthdate || '',
+          password: crypto.randomUUID(),
+          role: body.role || 'profesional',
+          avatar: body.avatar || 'avatar-1',
+          theme: body.theme || '',
+          customThemeColors: body.customThemeColors || null,
+          authProvider: email ? 'google' : 'local',
+          createdAt: new Date().toISOString()
+        };
+        db.users[newUserKey] = rec;
+        saveDb(true);
       }
-      return sendJson(res, 200, { success: true });
+      const safeUser = rec ? Object.assign({}, rec) : null;
+      if (safeUser) delete safeUser.password;
+      return sendJson(res, 200, { success: true, user: safeUser });
     }
 
     // 3. ONLINE FRIENDS & COLLABORATIVE ROOMS (Strictly real registered accounts)

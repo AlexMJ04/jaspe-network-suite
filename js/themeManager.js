@@ -162,12 +162,12 @@
     constructor() {
       this.themes = THEMES;
       this.customColors = this.loadCustomColors();
-      const saved = (localStorage.getItem(THEME_STORAGE_KEY) || 'latia-dark');
+      const saved = (localStorage.getItem(THEME_STORAGE_KEY) || localStorage.getItem('jaspe_theme') || 'latia-dark');
       this.currentThemeId = saved === 'blender-dark' ? 'latia-dark' : saved;
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => this.applyTheme(this.currentThemeId));
+        document.addEventListener('DOMContentLoaded', () => this.applyTheme(this.currentThemeId, false));
       } else {
-        this.applyTheme(this.currentThemeId);
+        this.applyTheme(this.currentThemeId, false);
       }
     }
 
@@ -229,7 +229,7 @@
       return THEMES.find(t => t.id === cleanId) || THEMES[0];
     }
 
-    applyTheme(themeId) {
+    applyTheme(themeId, persistRemote = true) {
       const spec = this._resolveThemeSpec(themeId);
       this.currentThemeId = spec.id;
       const root = document.documentElement;
@@ -277,6 +277,12 @@
       Object.entries(vars).forEach(([k, v]) => root.style.setProperty(k, v));
 
       this._injectModeStylesheet(spec);
+      if (isLight) {
+        this._ensureLightObserver();
+        this._scheduleLightSweep(spec);
+      } else {
+        this._clearLightSweep();
+      }
 
       // Keep canvas background & redraw synced
       const canvas = document.getElementById('network-canvas');
@@ -284,7 +290,32 @@
       if (window.app?.canvasRenderer) window.app.canvasRenderer.render();
       if (window.canvasTextAndTables) window.canvasTextAndTables.render();
 
-      try { localStorage.setItem(THEME_STORAGE_KEY, spec.id); } catch (e) { }
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, spec.id);
+        localStorage.setItem('jaspe_theme', spec.id);
+      } catch (e) { }
+
+      // Sync theme permanently to authenticated user's profile (local + cloud DB)
+      if (persistRemote && window.authManager?.currentUser && !window.authManager.currentUser.isGuest) {
+        const u = window.authManager.currentUser;
+        if (u.theme !== spec.id) {
+          u.theme = spec.id;
+          try { window.authManager.saveSession(u); } catch (e) { }
+        }
+        try {
+          fetch(`${window.authManager.getApiBase()}/api/auth/profile`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              oldUsername: u.username,
+              username: u.username,
+              email: u.email || '',
+              theme: spec.id,
+              customThemeColors: spec.id === 'custom' ? this.customColors : undefined
+            })
+          }).catch(() => { });
+        } catch (e) { }
+      }
     }
 
     _injectModeStylesheet(spec) {
@@ -349,21 +380,31 @@
             color: ${spec.accent} !important;
           }
 
-          /* Segmented Controls & Toolbar Buttons */
+          /* Segmented Controls (2D/3D, Lógica/Racks 19") & Toolbar Buttons */
           .segmented-control, .toolbar-segmented {
             background: ${spec.bg900} !important;
-            border: 1px solid ${spec.borderDark} !important;
+            border: 1px solid ${spec.borderLight} !important;
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08) !important;
           }
-          .segmented-btn, .toolbar-seg-btn, .tb-btn {
+          .segmented-btn, .toolbar-seg-btn {
+            background: transparent !important;
+            color: ${spec.textMuted} !important;
+            border-color: transparent !important;
+          }
+          .tb-btn {
             background: ${spec.bg800} !important;
             color: ${spec.textPrimary} !important;
             border-color: ${spec.borderDark} !important;
           }
           .segmented-btn.active, .toolbar-seg-btn.active {
-            background: ${spec.bg800} !important;
-            color: ${spec.accent} !important;
+            background: ${spec.accent} !important;
+            color: #ffffff !important;
             border-color: ${spec.accent} !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+            font-weight: 700 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22) !important;
+          }
+          .segmented-btn.active span, .toolbar-seg-btn.active span {
+            color: #ffffff !important;
           }
 
           /* Left Workspace Tools Sidebar */
@@ -629,11 +670,18 @@
             cursor: pointer;
           }
 
-          /* Inputs, Selects, Search Boxes & Home Hub */
-          input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea {
+          /* Inputs, Selects, Search Boxes (High specificity to override inline dark styles in Preferences/Nmap/etc.) */
+          body.theme-light-mode input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+          body.theme-light-mode select,
+          body.theme-light-mode textarea {
+            background: #ffffff !important;
             background-color: #ffffff !important;
             color: ${spec.textPrimary} !important;
-            border-color: ${spec.borderLight} !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          body.theme-light-mode select option {
+            background: #ffffff !important;
+            color: ${spec.textPrimary} !important;
           }
           .app-search-box {
             background: #ffffff !important;
@@ -642,17 +690,190 @@
           .app-search-box .search-icon {
             color: ${spec.textMuted} !important;
           }
+
+          /* Home Hub Complete Light Coverage */
           #home-hub-view, .hub-topbar, .hub-main-container {
+            background: ${spec.bg900} !important;
             background-color: ${spec.bg900} !important;
             color: ${spec.textPrimary} !important;
           }
-          .hub-action-card, .hub-section-block, .hub-hero-banner, .hub-project-item {
-            background-color: ${spec.bg800} !important;
-            border-color: ${spec.borderDark} !important;
+          .hub-topbar *, .hub-brand-text, .hub-brand-title {
             color: ${spec.textPrimary} !important;
           }
-          .hub-action-card *, .hub-section-block *, .hub-hero-banner *, .hub-project-item * {
+          .hub-action-card, .hub-section-block, .hub-hero-banner, .hub-project-item,
+          #home-hub-view .hub-hero-banner,
+          #home-hub-view .hub-action-card,
+          #home-hub-view .hub-section-block > div,
+          #home-hub-view [style*="background:#1"],
+          #home-hub-view [style*="background:#0"],
+          #home-hub-view [style*="background: #1"],
+          #home-hub-view [style*="background: #0"],
+          #home-hub-view [style*="linear-gradient"] {
+            background: ${spec.bg800} !important;
+            background-color: ${spec.bg800} !important;
+            border: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          #home-hub-view .hub-hero-banner *,
+          #home-hub-view .hub-action-card *,
+          #home-hub-view .hub-section-block * {
+            color: ${spec.textPrimary} !important;
+          }
+          #home-hub-view button[style*="background:#2563eb"],
+          #home-hub-view .btn-go-canvas {
+            background: #2563eb !important;
+            color: #ffffff !important;
+          }
+
+          /* Complete Light Coverage for ALL App Windows & Dynamic Panels:
+             Budget, CAD Zones, History, Nmap, Wireshark, Flow Graph, Guided Labs, Subnets,
+             AI Assistant, MCP Server, PC Virtual OS, Device Config, Modules, Attributes,
+             Program Settings & Edit User Profile */
+          body.theme-light-mode [id*="modal"] .modal-box,
+          body.theme-light-mode [id*="modal"] .modal-body,
+          body.theme-light-mode [id*="modal"] .modal-content,
+          body.theme-light-mode #modal-budget *,
+          body.theme-light-mode #modal-cad-zones *,
+          body.theme-light-mode #change-history-modal *,
+          body.theme-light-mode #modal-flow-graph *,
+          body.theme-light-mode #modal-wireshark .ws-detail-pane,
+          body.theme-light-mode #modal-wireshark #ws-detail-panel,
+          body.theme-light-mode #modal-wireshark #ws-packet-details,
+          body.theme-light-mode #modal-guided-labs .lab-desc-box,
+          body.theme-light-mode #modal-guided-labs .lab-concept-box,
+          body.theme-light-mode #modal-subnet-calc .modal-body,
+          body.theme-light-mode #modal-subnet-calc .subnet-card,
+          body.theme-light-mode #modal-asistente-ia .modal-box,
+          body.theme-light-mode #modal-asistente-ia .ai-chat-area,
+          body.theme-light-mode #modal-asistente-ia .ai-message,
+          body.theme-light-mode #modal-mcp-console .mcp-tabs,
+          body.theme-light-mode #modal-mcp-console .mcp-banner,
+          body.theme-light-mode .pc-desktop-screen,
+          body.theme-light-mode .pc-desktop-grid,
+          body.theme-light-mode .pc-app-card,
+          body.theme-light-mode .pc-desktop-header,
+          body.theme-light-mode .module-card,
+          body.theme-light-mode .modules-banner,
+          body.theme-light-mode .device-attributes-panel,
+          body.theme-light-mode .device-config-sidebar,
+          body.theme-light-mode .auth-profile-card,
+          body.theme-light-mode .profile-photo-box {
+            border-color: ${spec.borderDark} !important;
+          }
+
+          /* Catch ALL remaining dark-background containers inside modals, side-panel & views (except CLI/code terminals) */
+          body.theme-light-mode .modal-box div:not(.cli-terminal):not(.ios-terminal):not(#nmap-terminal-output):not(.binary-bit):not([class*="terminal"]):not([id*="terminal"]):not([class*="led"]):not([class*="dot"]),
+          body.theme-light-mode .modal-box section,
+          body.theme-light-mode .modal-box aside,
+          body.theme-light-mode .modal-box header,
+          body.theme-light-mode .modal-box footer,
+          body.theme-light-mode #change-history-modal > div,
+          body.theme-light-mode #change-history-modal div,
+          body.theme-light-mode #side-panel div:not([class*="led"]):not([class*="dot"]),
+          body.theme-light-mode #subnet-view div:not(.binary-bit) {
             color: ${spec.textPrimary};
+          }
+
+          /* Specific dark surfaces converted cleanly to light surfaces */
+          body.theme-light-mode #modal-budget .modal-box,
+          body.theme-light-mode #modal-budget .modal-body,
+          body.theme-light-mode #modal-budget .modal-footer,
+          body.theme-light-mode #modal-budget [style*="background:#0"],
+          body.theme-light-mode #modal-budget [style*="background:#1"],
+          body.theme-light-mode #modal-cad-zones .modal-box,
+          body.theme-light-mode #modal-cad-zones [style*="background:#0"],
+          body.theme-light-mode #modal-cad-zones [style*="background:#1"],
+          body.theme-light-mode #change-history-modal > div,
+          body.theme-light-mode #change-history-modal [style*="background:#0"],
+          body.theme-light-mode #change-history-modal [style*="background:#1"],
+          body.theme-light-mode #modal-flow-graph [style*="background:#0"],
+          body.theme-light-mode #modal-flow-graph [style*="background:#1"],
+          body.theme-light-mode #modal-wireshark [style*="background:#0"],
+          body.theme-light-mode #modal-wireshark [style*="background:#1"],
+          body.theme-light-mode #modal-nmap-scanner [style*="background:#0"]:not(#nmap-terminal-output):not(pre),
+          body.theme-light-mode #modal-nmap-scanner [style*="background:#1"]:not(#nmap-terminal-output):not(pre),
+          body.theme-light-mode #modal-guided-labs [style*="background:#0"]:not(pre):not(code),
+          body.theme-light-mode #modal-guided-labs [style*="background:#1"]:not(pre):not(code),
+          body.theme-light-mode #modal-subnet-calc [style*="background:#0"],
+          body.theme-light-mode #modal-subnet-calc [style*="background:#1"],
+          body.theme-light-mode #modal-asistente-ia [style*="background:#0"],
+          body.theme-light-mode #modal-asistente-ia [style*="background:#1"],
+          body.theme-light-mode #modal-mcp-console [style*="background:#0"]:not(pre):not(code),
+          body.theme-light-mode #modal-mcp-console [style*="background:#1"]:not(pre):not(code),
+          body.theme-light-mode #modal-cisco-device [style*="background:#0"]:not(.cli-terminal):not(.ios-terminal):not(pre):not(code),
+          body.theme-light-mode #modal-cisco-device [style*="background:#1"]:not(.cli-terminal):not(.ios-terminal):not(pre):not(code),
+          body.theme-light-mode #side-panel [style*="background:#0"],
+          body.theme-light-mode #side-panel [style*="background:#1"],
+          body.theme-light-mode .auth-modal-overlay [style*="background:#0"],
+          body.theme-light-mode .auth-modal-overlay [style*="background:#1"],
+          body.theme-light-mode .suite-modal-overlay [style*="background:#0"],
+          body.theme-light-mode .suite-modal-overlay [style*="background:#1"],
+          body.theme-light-mode .pc-desktop-screen,
+          body.theme-light-mode .pc-app-card,
+          body.theme-light-mode .module-card,
+          body.theme-light-mode .device-attributes-panel,
+          body.theme-light-mode .ai-chat-messages,
+          body.theme-light-mode .ai-message-bubble,
+          body.theme-light-mode .mcp-tabs-container,
+          body.theme-light-mode .ws-detail-panel {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+
+          /* Device Config Left Sidebar (Settings, Algorithm Settings, Static, RIP, Interfaces) */
+          body.theme-light-mode .device-config-nav-item,
+          body.theme-light-mode .config-tree-item,
+          body.theme-light-mode .cisco-config-nav button,
+          body.theme-light-mode .cisco-config-nav li,
+          body.theme-light-mode #device-config-sidebar button,
+          body.theme-light-mode #device-config-sidebar div,
+          body.theme-light-mode #device-config-sidebar span {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .config-tree-item.active,
+          body.theme-light-mode .device-config-nav-item.active {
+            background: ${spec.bg700} !important;
+            color: ${spec.textPrimary} !important;
+            font-weight: 700 !important;
+          }
+
+          /* Program Settings Sidebar & Edit Profile Avatars/Labels/Buttons */
+          body.theme-light-mode .auth-label,
+          body.theme-light-mode .settings-nav-item,
+          body.theme-light-mode .settings-nav-item.active,
+          body.theme-light-mode #btn-cancel-profile {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .settings-nav-item.active {
+            background: ${spec.bg700} !important;
+            font-weight: 700 !important;
+          }
+          body.theme-light-mode .avatar-preset-btn,
+          body.theme-light-mode [data-avatar-id] {
+            background: ${spec.bg700} !important;
+            color: ${spec.textPrimary} !important;
+            border: 2px solid ${spec.borderLight} !important;
+          }
+          body.theme-light-mode [data-avatar-id] svg {
+            stroke: ${spec.textPrimary} !important;
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* Preserve dark terminal readability ONLY inside actual CLI/Nmap/Code outputs */
+          body.theme-light-mode pre,
+          body.theme-light-mode #nmap-terminal-output,
+          body.theme-light-mode .cli-terminal,
+          body.theme-light-mode .ios-terminal {
+            background: #0d1117 !important;
+            color: #e6edf3 !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          body.theme-light-mode pre *,
+          body.theme-light-mode .cli-terminal *,
+          body.theme-light-mode .ios-terminal * {
+            color: inherit;
           }
         ` : ''}
       `;
@@ -750,6 +971,94 @@
         close();
         window.app?._showToast?.('Tema personalizado guardado y aplicado.', 'success');
       };
+    }
+
+    /* ========================================================================
+       AUTOMATIC LIGHT-MODE CONTRAST SWEEP (Guarantees zero dark patches or
+       invisible pale text in ANY modal, panel, hub, or dynamically injected UI)
+       ======================================================================== */
+    _parseRgb(str) {
+      if (!str || str === 'transparent' || str === 'rgba(0, 0, 0, 0)') return null;
+      const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
+      if (a < 0.15) return null;
+      const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      return { r, g, b, a, lum, sat };
+    }
+
+    _isExcludedFromLightSweep(el) {
+      if (!el || el.nodeType !== 1) return true;
+      const tag = el.tagName;
+      if (tag === 'CANVAS' || tag === 'SVG' || tag === 'PATH' || tag === 'PRE' || tag === 'CODE' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IMG') return true;
+      if (el.closest('#canvas-rich-annotations-layer, .cli-terminal, .ios-terminal, #nmap-terminal-output, pre, .btn-primary, .badge-pt, .ws-tool-btn.active, .dock-cat-btn.active, .segmented-btn.active, .tb-transport-btn.btn-play-orange, .sim-digital-stopwatch, .timeline-frame-counter')) return true;
+      return false;
+    }
+
+    _ensureLightObserver() {
+      if (this._lightObserver || !document.body) return;
+      this._lightObserver = new MutationObserver(() => {
+        const spec = this._resolveThemeSpec(this.currentThemeId);
+        if (spec.mode === 'light') this._scheduleLightSweep(spec);
+      });
+      this._lightObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    }
+
+    _scheduleLightSweep(spec) {
+      if (this._sweepTimer) clearTimeout(this._sweepTimer);
+      this._sweepTimer = setTimeout(() => this._runLightSweep(spec), 60);
+    }
+
+    _runLightSweep(spec) {
+      if (!document.body || !document.body.classList.contains('theme-light-mode')) return;
+      const roots = document.querySelectorAll('.modal-overlay:not(.hidden), .modal-box, .suite-modal-overlay, .auth-modal-overlay, #change-history-modal, #home-hub-view, #side-panel, #subnet-view, #physical-view, #pdu-floating-mini-widget');
+      roots.forEach(root => {
+        const stRoot = window.getComputedStyle(root);
+        if (stRoot.display === 'none' || stRoot.visibility === 'hidden') return;
+        const nodes = [root, ...root.querySelectorAll('div, section, aside, header, footer, article, ul, li, table, thead, tbody, tr, td, th, button, label, p, span, h1, h2, h3, h4, h5, a, select, input, textarea')];
+        for (let i = 0; i < nodes.length; i++) {
+          const el = nodes[i];
+          if (this._isExcludedFromLightSweep(el)) continue;
+          const cs = window.getComputedStyle(el);
+          // 1. Convert dark charcoal/navy backgrounds (low luminance & low saturation) into light theme surfaces
+          const bg = this._parseRgb(cs.backgroundColor);
+          if (bg && bg.lum < 0.24 && bg.sat < 0.28) {
+            if (!el.classList.contains('modal-overlay') && !el.classList.contains('suite-modal-overlay') && !el.classList.contains('auth-modal-overlay')) {
+              const targetBg = (el.tagName === 'BUTTON' || el.tagName === 'TH' || el.tagName === 'HEADER') ? spec.bg850 : spec.bg800;
+              el.setAttribute('data-lt-bg', '1');
+              el.style.setProperty('background', targetBg, 'important');
+              el.style.setProperty('background-color', targetBg, 'important');
+              if (cs.borderColor) el.style.setProperty('border-color', spec.borderDark, 'important');
+            }
+          }
+          // 2. Convert pale/invisible light text on light surfaces into crisp dark text
+          const fg = this._parseRgb(cs.color);
+          if (fg && fg.lum > 0.58 && fg.sat < 0.25) {
+            // Skip if element sits on a saturated solid button (orange/blue/green/red)
+            const curBg = this._parseRgb(window.getComputedStyle(el).backgroundColor);
+            if (!(curBg && curBg.sat >= 0.30 && curBg.lum < 0.55)) {
+              el.setAttribute('data-lt-fg', '1');
+              el.style.setProperty('color', spec.textPrimary, 'important');
+            }
+          }
+        }
+      });
+    }
+
+    _clearLightSweep() {
+      if (this._sweepTimer) clearTimeout(this._sweepTimer);
+      document.querySelectorAll('[data-lt-bg]').forEach(el => {
+        el.removeAttribute('data-lt-bg');
+        el.style.removeProperty('background');
+        el.style.removeProperty('background-color');
+        el.style.removeProperty('border-color');
+      });
+      document.querySelectorAll('[data-lt-fg]').forEach(el => {
+        el.removeAttribute('data-lt-fg');
+        el.style.removeProperty('color');
+      });
     }
   }
 

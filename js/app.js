@@ -8685,52 +8685,33 @@ class App {
 
   initBlenderUI() {
 
-    // 1. Blender Workspace Tabs
-
+    // 1. Latia Workspace Tabs (modal tabs only flash on click, never stay stuck selected after close)
     const wsTabs = document.querySelectorAll('.blender-ws-tab');
-
     wsTabs.forEach(tab => {
-
       tab.addEventListener('click', () => {
-
-        wsTabs.forEach(t => t.classList.remove('active'));
-
-        tab.classList.add('active');
-
         const ws = tab.dataset.ws;
-
-        
+        wsTabs.forEach(t => t.classList.remove('active'));
+        if (ws === 'logical' || ws === 'physical') {
+          tab.classList.add('active');
+        } else {
+          // Brief click feedback, then clear so tab never remains stuck active when modal closes/minimizes
+          tab.classList.add('active');
+          setTimeout(() => tab.classList.remove('active'), 180);
+        }
 
         if (ws === 'logical') {
-
           this.switchWorkspaceView('logical');
-
         } else if (ws === 'physical') {
-
           this.switchWorkspaceView('physical');
-
         } else if (ws === 'subnet') {
-
           this.switchWorkspaceView('logical');
-
-          tab.classList.remove('active');
-
-          document.querySelector('.blender-ws-tab[data-ws="logical"]')?.classList.add('active');
-
           this.openSubnetCalcModal();
-
         } else if (ws === 'wireshark') {
-
           this.openWiresharkModal();
-
         } else if (ws === 'cli') {
-
           this.switchWorkspaceView('logical');
-
           if (this.selectedNode) {
-
             this.openDeviceDialog(this.selectedNode);
-
             document.querySelector('.dev-dialog-tab[data-devtab="cli"]')?.click();
 
           } else {
@@ -10720,7 +10701,18 @@ class App {
   openNmapScannerModal(defaultTargetIp = null) {
     const modal = document.getElementById('modal-nmap-scanner');
     if (!modal) return;
+    if (typeof this.restoreModal === 'function') this.restoreModal(modal);
+    document.getElementById('min-chip-modal-nmap-scanner')?.remove();
     modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+    modal.style.pointerEvents = 'auto';
+    const box = modal.querySelector('.modal-box');
+    if (box) {
+      box.classList.remove('minimized');
+      box.style.display = 'flex';
+      box.style.pointerEvents = 'auto';
+    }
+    this.bringToFront(modal);
 
     const srcSel = document.getElementById('nmap-source-select');
     const targetInp = document.getElementById('nmap-target-input');
@@ -11307,6 +11299,7 @@ class App {
   openWiresharkModal() {
     const modal = document.getElementById('modal-wireshark');
     if (!modal) return;
+    if (typeof this.restoreModal === 'function') this.restoreModal(modal);
     document.getElementById('min-chip-modal-wireshark')?.remove();
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
@@ -11330,6 +11323,7 @@ class App {
     modal.classList.add('hidden');
     modal.style.display = 'none';
     document.getElementById('min-chip-modal-wireshark')?.remove();
+    document.getElementById('ws-tab-wireshark')?.classList.remove('active');
   }
 
   minimizeWiresharkModal() {
@@ -11337,6 +11331,7 @@ class App {
     if (!modal) return;
     modal.classList.add('hidden');
     modal.style.display = 'none';
+    document.getElementById('ws-tab-wireshark')?.classList.remove('active');
 
     const dock = document.getElementById('minimized-windows-dock');
     const chipId = 'min-chip-modal-wireshark';

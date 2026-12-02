@@ -13,7 +13,7 @@
   const STORAGE_KEY = 'jaspe_user_session';
   const USERS_DB_KEY = 'jaspe_registered_users';
   const PREFS_KEY = 'jaspe_program_settings';
-  const THEME_KEY = 'jaspe_theme';
+  const THEME_KEY = 'jaspe_app_theme';
   const DIAGNOSTIC_KEY = 'jaspe_diagnostic_completed';
   const STATION_ID_KEY = 'jaspe_station_install_id';
   const LAN_MASTER_PERMANENT_KEY = 'jaspe_lan_is_master_station';
@@ -434,21 +434,22 @@
        THEME MANAGEMENT
        ------------------------------------------------------------------------ */
     loadTheme() {
-      const raw = localStorage.getItem(THEME_KEY) || 'latia-dark';
+      const raw = localStorage.getItem(THEME_KEY) || localStorage.getItem('jaspe_theme') || this.currentUser?.theme || 'latia-dark';
       const savedTheme = raw === 'blender-dark' ? 'latia-dark' : raw;
-      this.applyTheme(savedTheme);
+      this.applyTheme(savedTheme, false);
     }
 
-    applyTheme(themeId) {
+    applyTheme(themeId, persistRemote = true) {
       const cleanId = themeId === 'blender-dark' ? 'latia-dark' : themeId;
       if (window.themeManager && typeof window.themeManager.applyTheme === 'function') {
-        window.themeManager.applyTheme(cleanId);
+        window.themeManager.applyTheme(cleanId, persistRemote);
         return;
       }
       document.documentElement.setAttribute('data-theme', cleanId);
       document.body.setAttribute('data-theme', cleanId);
       try {
         localStorage.setItem(THEME_KEY, cleanId);
+        localStorage.setItem('jaspe_theme', cleanId);
       } catch (e) { }
     }
 
@@ -1879,7 +1880,17 @@
           const resp = await fetch(`${this.getApiBase()}/api/auth/profile`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ oldUsername, username: cleanNewUser, fullName: name, birthdate, role, avatar: selectedAv })
+            body: JSON.stringify({
+              oldUsername,
+              username: cleanNewUser,
+              email: u.email || '',
+              fullName: name,
+              birthdate,
+              role,
+              avatar: selectedAv,
+              theme: window.themeManager?.currentThemeId || localStorage.getItem(THEME_KEY) || 'latia-dark',
+              customThemeColors: window.themeManager?.customColors || null
+            })
           });
           if (resp.status === 409) {
             window.app?._showToast(`El usuario @${cleanNewUser} ya está ocupado por otra cuenta.`, 'warning');
@@ -1888,26 +1899,26 @@
         } catch (e) { }
 
         this.usersDb = this.loadUsersDb();
-        if (this.usersDb[oldUsername]) {
-          const rec = this.usersDb[oldUsername];
-          rec.fullName = name;
-          rec.birthdate = birthdate;
-          rec.role = role;
-          rec.avatar = selectedAv;
-          if (cleanNewUser !== oldUsername) {
-            rec.username = cleanNewUser;
-            this.usersDb[cleanNewUser] = rec;
-            delete this.usersDb[oldUsername];
-          }
-          this.saveUsersDb(this.usersDb);
+        const existingRec = this.usersDb[oldUsername] || Object.assign({}, this.currentUser);
+        existingRec.fullName = name;
+        existingRec.username = cleanNewUser;
+        existingRec.birthdate = birthdate;
+        existingRec.role = role;
+        existingRec.avatar = selectedAv;
+        existingRec.theme = window.themeManager?.currentThemeId || localStorage.getItem(THEME_KEY) || 'latia-dark';
+        if (cleanNewUser !== oldUsername) {
+          delete this.usersDb[oldUsername];
         }
+        this.usersDb[cleanNewUser] = existingRec;
+        this.saveUsersDb(this.usersDb);
 
         this.saveSession(Object.assign({}, this.currentUser, {
           fullName: name,
           username: cleanNewUser,
           birthdate,
           role,
-          avatar: selectedAv
+          avatar: selectedAv,
+          theme: existingRec.theme
         }));
 
         this.syncRoleMenuVisibility();

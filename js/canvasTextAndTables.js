@@ -200,6 +200,38 @@
 
     _ensureFormatBar() {
       if (this.formatBarEl && document.body.contains(this.formatBarEl)) return this.formatBarEl;
+      if (!document.getElementById('ct-format-bar-reset-css')) {
+        const st = document.createElement('style');
+        st.id = 'ct-format-bar-reset-css';
+        st.textContent = `
+          #canvas-text-format-bar select {
+            height: 26px !important;
+            min-height: 26px !important;
+            padding: 0 4px !important;
+            margin: 0 !important;
+            line-height: 1.2 !important;
+            font-size: 11.5px !important;
+            box-sizing: border-box !important;
+            vertical-align: middle !important;
+          }
+          #canvas-text-format-bar button {
+            height: 26px !important;
+            min-height: 26px !important;
+            padding: 0 6px !important;
+            margin: 0 !important;
+            line-height: 1 !important;
+            box-sizing: border-box !important;
+          }
+          #canvas-text-format-bar #ct-btn-bold,
+          #canvas-text-format-bar #ct-btn-italic,
+          #canvas-text-format-bar #ct-btn-underline,
+          #canvas-text-format-bar #ct-btn-delete-sel {
+            padding: 0 !important;
+            width: 26px !important;
+          }
+        `;
+        document.head.appendChild(st);
+      }
       const bar = document.createElement('div');
       bar.id = 'canvas-text-format-bar';
       // Strictly ONE SINGLE HORIZONTAL LINE (flex-wrap: nowrap)
