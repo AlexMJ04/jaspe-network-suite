@@ -880,13 +880,13 @@
                 </button>
               </div>
 
-              <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:#cccccc;line-height:1.5">
-                <div style="background:#242424;padding:12px;border-radius:6px;border:1px solid #333">
-                  <strong style="color:#ffffff;display:block;margin-bottom:4px">Modo de Operación:</strong>
+              <div style="display:flex;flex-direction:column;gap:12px;font-size:12px;color:var(--text-secondary,#cccccc);line-height:1.5">
+                <div style="background:var(--blender-dark-850,#242424);padding:12px;border-radius:6px;border:1px solid var(--blender-border-light,#333)">
+                  <strong style="color:var(--text-primary,#ffffff);display:block;margin-bottom:4px">Modo de Operación:</strong>
                   ${connectivityStatusHtml}
                 </div>
-                <div style="background:#242424;padding:12px;border-radius:6px;border:1px solid #333">
-                  <strong style="color:#ffffff;display:block;margin-bottom:4px">Identidad Activa:</strong>
+                <div style="background:var(--blender-dark-850,#242424);padding:12px;border-radius:6px;border:1px solid var(--blender-border-light,#333)">
+                  <strong style="color:var(--text-primary,#ffffff);display:block;margin-bottom:4px">Identidad Activa:</strong>
                   ${this.escapeHtml(u.fullName)} ${isGuest ? '' : `(<strong>@${this.escapeHtml(u.username)}</strong>)`}
                 </div>
               </div>

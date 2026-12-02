@@ -3765,24 +3765,24 @@ class GuidedLabsManager {
           <div id="lab-active-content" style="padding:18px 22px;overflow-y:auto;min-height:0;height:100%;background:var(--blender-dark-800,#0d121c);display:flex;flex-direction:column;gap:14px;scrollbar-width:thin">
             
             <!-- LAB HEADER & ACTIONS -->
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:1px solid #1e293b;padding-bottom:14px">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:1px solid var(--blender-border-dark,#1e293b);padding-bottom:14px">
               <div style="display:flex;align-items:center;gap:12px">
-                <div style="width:36px;height:36px;border-radius:6px;background:rgba(234,118,0,0.15);border:1px solid #ea7600;display:flex;align-items:center;justify-content:center;color:#ea7600;font-weight:800;font-size:13px">${currentLab.id.replace('lab-', '')}</div>
+                <div style="width:36px;height:36px;border-radius:6px;background:rgba(234,118,0,0.15);border:1px solid var(--blender-orange,#ea7600);display:flex;align-items:center;justify-content:center;color:var(--blender-orange,#ea7600);font-weight:800;font-size:13px">${currentLab.id.replace('lab-', '')}</div>
                 <div>
-                  <h3 style="color:#f8fafc;font-size:16px;font-weight:700;margin:0 0 4px 0">${currentLab.title}</h3>
+                  <h3 style="color:var(--text-primary,#f8fafc);font-size:16px;font-weight:700;margin:0 0 4px 0">${currentLab.title}</h3>
                   <div style="display:flex;align-items:center;gap:8px">
-                    <span class="badge-pt" style="background:${currentLab.isExam ? '#eab308' : '#ea7600'};color:#000;font-weight:700;font-size:10px;padding:2px 8px;border-radius:3px">${currentLab.badge}</span>
-                    <span style="font-size:11px;color:#94a3b8">Nivel: <strong style="color:#38bdf8">${currentLab.level}</strong></span>
+                    <span class="badge-pt" style="background:${currentLab.isExam ? '#eab308' : 'var(--blender-orange,#ea7600)'};color:${currentLab.isExam ? '#000' : '#fff'};font-weight:700;font-size:10px;padding:2px 8px;border-radius:3px">${currentLab.badge}</span>
+                    <span style="font-size:11px;color:var(--text-secondary,#94a3b8)">Nivel: <strong style="color:var(--blender-orange,#38bdf8)">${currentLab.level}</strong></span>
                   </div>
                 </div>
               </div>
 
               <!-- ACTION BUTTONS -->
               <div style="display:flex;gap:8px;flex-shrink:0">
-                <button class="btn-primary btn-sm" id="btn-lab-start-tutorial" style="display:flex;align-items:center;gap:6px;font-size:12px;padding:7px 18px;background:#ea7600;color:#ffffff;border:none;border-radius:4px;cursor:pointer;font-weight:700" title="Iniciar tutorial interactivo paso a paso">
+                <button class="btn-primary btn-sm" id="btn-lab-start-tutorial" style="display:flex;align-items:center;gap:6px;font-size:12px;padding:7px 18px;background:var(--blender-orange,#ea7600);color:#ffffff;border:1px solid var(--blender-orange,#ea7600);border-radius:4px;cursor:pointer;font-weight:700" title="Iniciar tutorial interactivo paso a paso">
                   <span>Tutorial</span>
                 </button>
-                <button class="btn-primary btn-sm" id="btn-lab-verify" style="display:flex;align-items:center;gap:6px;font-size:12px;padding:7px 16px;background:#2563eb;color:#ffffff;border:none;border-radius:4px;cursor:pointer;font-weight:700" title="Validar objetivos">
+                <button class="btn-primary btn-sm" id="btn-lab-verify" style="display:flex;align-items:center;gap:6px;font-size:12px;padding:7px 16px;background:var(--blender-dark-700,#2563eb);color:var(--text-primary,#ffffff);border:1px solid var(--blender-border-light,#3b82f6);border-radius:4px;cursor:pointer;font-weight:700" title="Validar objetivos">
                   <span>Comprobar Práctica</span>
                 </button>
               </div>
@@ -3851,8 +3851,8 @@ class GuidedLabsManager {
                     </div>
                   </div>
                   ${(!currentLab.isExam && (task.tutorial || task.hint)) ? `
-                    <div style="font-size:11px;color:#93c5fd;line-height:1.45;background:rgba(14,165,233,0.08);padding:7px 10px;border-radius:4px;border-left:3px solid #0284c7;white-space:pre-line">
-                      <strong style="color:#38bdf8">Paso a paso detallado:</strong>
+                    <div style="font-size:11.5px;color:var(--text-primary,#e2e8f0);line-height:1.5;background:rgba(14,165,233,0.10);padding:8px 10px;border-radius:4px;border-left:3px solid #0284c7;white-space:pre-line">
+                      <strong style="color:#0284c7">Paso a paso detallado:</strong>
 ${task.tutorial || task.hint}
                     </div>
                   ` : ''}

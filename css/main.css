@@ -2076,7 +2076,7 @@ input:checked+.slider:before {
   overflow-y: auto !important;
   max-height: 100% !important;
   scrollbar-width: thin;
-  scrollbar-color: #ea7600 #070a10;
+  scrollbar-color: var(--blender-border-light) var(--blender-dark-900);
 }
 
 #lab-active-content {
@@ -4240,13 +4240,13 @@ input[type="radio"] {
   display: flex;
   gap: 8px;
   padding: 8px 18px 0;
-  background: #0d1524;
-  border-bottom: 1px solid #1e2b3e;
+  background: var(--blender-dark-900, #0d1524);
+  border-bottom: 1px solid var(--blender-border-dark, #1e2b3e);
 }
 
 .mcp-nav-tab {
   background: transparent;
-  color: #94a3b8;
+  color: var(--text-secondary, #94a3b8);
   border: none;
   border-bottom: 2px solid transparent;
   padding: 8px 14px;
@@ -4257,27 +4257,27 @@ input[type="radio"] {
 }
 
 .mcp-nav-tab:hover {
-  color: #f1f5f9;
+  color: var(--text-primary, #f1f5f9);
 }
 
 .mcp-nav-tab.active {
-  color: #fbbf24;
-  border-bottom-color: #f59e0b;
+  color: var(--blender-orange, #fbbf24);
+  border-bottom-color: var(--blender-orange, #f59e0b);
 }
 
 .mcp-guide-banner {
-  background: #101726;
-  border: 1px solid #1e2e4a;
+  background: var(--blender-dark-850, #101726);
+  border: 1px solid var(--blender-border-light, #1e2e4a);
   border-radius: 6px;
   padding: 10px 14px;
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: var(--text-primary, #cbd5e1);
   margin-bottom: 12px;
   line-height: 1.5;
 }
 
 .mcp-guide-banner strong {
-  color: #fbbf24;
+  color: var(--blender-orange, #fbbf24);
   display: block;
   margin-bottom: 4px;
 }
@@ -4290,9 +4290,9 @@ input[type="radio"] {
 }
 
 .mcp-client-btn {
-  background: #0d1422;
-  color: #94a3b8;
-  border: 1px solid #1e293b;
+  background: var(--blender-dark-850, #0d1422);
+  color: var(--text-secondary, #94a3b8);
+  border: 1px solid var(--blender-border-light, #1e293b);
   border-radius: 4px;
   padding: 5px 12px;
   font-size: 11px;

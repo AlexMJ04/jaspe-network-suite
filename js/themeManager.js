@@ -731,6 +731,9 @@
           }
           #home-hub-view .hub-hero-banner *,
           #home-hub-view .hub-action-card *,
+          #home-hub-view .hub-action-card h4,
+          #home-hub-view .hub-card-title,
+          #home-hub-view .hub-card-desc,
           #home-hub-view .hub-section-block * {
             color: ${spec.textPrimary} !important;
           }
@@ -738,6 +741,46 @@
           #home-hub-view .btn-go-canvas {
             background: #2563eb !important;
             color: #ffffff !important;
+          }
+
+          /* Explicit Zero-Dark-Strip Overrides for CAD Header, MCP Tabs/Banner & Labs Scrollbar */
+          body.theme-light-mode .cad-dialog-header,
+          body.theme-light-mode #cad-main-window-box .cad-dialog-header,
+          body.theme-light-mode #budget-main-window-box .cad-dialog-header {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            background-image: none !important;
+            border-bottom: 1px solid ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .cad-dialog-header h3,
+          body.theme-light-mode .cad-dialog-header span {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .mcp-tabs-nav,
+          body.theme-light-mode #modal-mcp-console .mcp-tabs-nav,
+          body.theme-light-mode .mcp-guide-banner,
+          body.theme-light-mode #modal-mcp-console .mcp-guide-banner {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            background-image: none !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .mcp-guide-banner strong {
+            color: ${spec.accent} !important;
+          }
+          body.theme-light-mode #labs-list-sidebar,
+          body.theme-light-mode #lab-active-content {
+            scrollbar-color: ${spec.borderLight} ${spec.bg900} !important;
+          }
+          body.theme-light-mode #labs-list-sidebar::-webkit-scrollbar-track,
+          body.theme-light-mode #lab-active-content::-webkit-scrollbar-track {
+            background: ${spec.bg900} !important;
+          }
+          body.theme-light-mode #labs-list-sidebar::-webkit-scrollbar-thumb,
+          body.theme-light-mode #lab-active-content::-webkit-scrollbar-thumb {
+            background: ${spec.borderLight} !important;
           }
 
           /* Complete Light Coverage for ALL App Windows & Dynamic Panels:
