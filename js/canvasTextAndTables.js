@@ -208,34 +208,34 @@
       const sizeOpts = FONT_SIZES.map(sz => `<option value="${sz}">${sz}</option>`).join('');
 
       bar.innerHTML = `
-        <select id="ct-font-family" title="Fuente" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;max-width:104px;flex-shrink:0">
+        <select id="ct-font-family" title="Fuente" style="border-radius:4px;padding:0 5px;font-size:11px;height:26px;line-height:24px;box-sizing:border-box;max-width:108px;flex-shrink:0">
           <option value="Inter, system-ui, sans-serif">Inter</option>
           <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
           <option value="Arial, sans-serif">Arial</option>
           <option value="Georgia, serif">Georgia</option>
           <option value="'Courier New', monospace">Courier New</option>
         </select>
-        <select id="ct-font-size" title="Tamaño de letra (10 a 34)" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;width:46px;flex-shrink:0">
+        <select id="ct-font-size" title="Tamaño de letra (10 a 34)" style="border-radius:4px;padding:0 4px;font-size:11px;height:26px;line-height:24px;box-sizing:border-box;width:48px;flex-shrink:0">
           ${sizeOpts}
         </select>
-        <input type="color" id="ct-font-color" value="#f8fafc" title="Color de texto" style="width:22px;height:22px;background:transparent;cursor:pointer;border-radius:4px;padding:0;flex-shrink:0">
-        <button id="ct-btn-bold" title="Negrita" style="font-weight:800;width:23px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">B</button>
-        <button id="ct-btn-italic" title="Cursiva" style="font-style:italic;width:23px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">I</button>
-        <button id="ct-btn-underline" title="Subrayado" style="text-decoration:underline;width:23px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">U</button>
-        <select id="ct-align" title="Alineación" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;width:58px;flex-shrink:0">
+        <input type="color" id="ct-font-color" value="#f8fafc" title="Color de texto" style="width:24px;height:24px;background:transparent;cursor:pointer;border-radius:4px;padding:0;flex-shrink:0">
+        <button id="ct-btn-bold" title="Negrita" style="font-weight:800;width:24px;height:25px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">B</button>
+        <button id="ct-btn-italic" title="Cursiva" style="font-style:italic;width:24px;height:25px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">I</button>
+        <button id="ct-btn-underline" title="Subrayado" style="text-decoration:underline;width:24px;height:25px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">U</button>
+        <select id="ct-align" title="Alineación" style="border-radius:4px;padding:0 4px;font-size:11px;height:26px;line-height:24px;box-sizing:border-box;width:62px;flex-shrink:0">
           <option value="left">Izq</option>
           <option value="center">Centro</option>
           <option value="right">Der</option>
         </select>
         <span style="width:1px;height:16px;background:var(--blender-border-light,#334155);flex-shrink:0;margin:0 1px"></span>
-        <button id="ct-btn-border" title="Activar o quitar borde" style="display:inline-flex;align-items:center;gap:3px;padding:0 6px;height:23px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.border}<span>Borde</span></button>
-        <input type="color" id="ct-border-color" value="#64748b" title="Color de borde" style="width:21px;height:21px;background:transparent;cursor:pointer;border-radius:4px;padding:0;flex-shrink:0">
-        <select id="ct-border-style" title="Tipo de borde" style="border-radius:4px;padding:2px 4px;font-size:11px;height:24px;width:68px;flex-shrink:0">
+        <button id="ct-btn-border" title="Activar o quitar borde" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:25px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.border}<span>Borde</span></button>
+        <input type="color" id="ct-border-color" value="#64748b" title="Color de borde" style="width:22px;height:22px;background:transparent;cursor:pointer;border-radius:4px;padding:0;flex-shrink:0">
+        <select id="ct-border-style" title="Tipo de borde" style="border-radius:4px;padding:0 4px;font-size:11px;height:26px;line-height:24px;box-sizing:border-box;width:74px;flex-shrink:0">
           <option value="solid">Sólido</option>
           <option value="dashed">Rayado</option>
           <option value="dotted">Punteado</option>
         </select>
-        <select id="ct-border-width" title="Grosor del borde" style="border-radius:4px;padding:2px 3px;font-size:11px;height:24px;width:36px;flex-shrink:0">
+        <select id="ct-border-width" title="Grosor del borde" style="border-radius:4px;padding:0 4px;font-size:11px;height:26px;line-height:24px;box-sizing:border-box;width:40px;flex-shrink:0">
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="3">3</option>
@@ -243,13 +243,13 @@
           <option value="5">5</option>
         </select>
         <span id="ct-table-colors-wrap" style="display:none;align-items:center;gap:4px;flex-shrink:0">
-          <label title="Fondo de encabezado de tabla" style="font-size:10px;display:inline-flex;align-items:center;gap:2px;cursor:pointer">Enc:<input type="color" id="ct-tbl-hdr-bg" value="#0f172a" style="width:19px;height:19px;background:transparent;cursor:pointer;padding:0"></label>
-          <label title="Fondo de celdas de tabla" style="font-size:10px;display:inline-flex;align-items:center;gap:2px;cursor:pointer">Celdas:<input type="color" id="ct-tbl-cell-bg" value="#0f172a" style="width:19px;height:19px;background:transparent;cursor:pointer;padding:0"></label>
+          <label title="Fondo de encabezado de tabla" style="font-size:10.5px;display:inline-flex;align-items:center;gap:2px;cursor:pointer">Enc:<input type="color" id="ct-tbl-hdr-bg" value="#0f172a" style="width:20px;height:20px;background:transparent;cursor:pointer;padding:0"></label>
+          <label title="Fondo de celdas de tabla" style="font-size:10.5px;display:inline-flex;align-items:center;gap:2px;cursor:pointer">Celdas:<input type="color" id="ct-tbl-cell-bg" value="#0f172a" style="width:20px;height:20px;background:transparent;cursor:pointer;padding:0"></label>
         </span>
         <span style="width:1px;height:16px;background:var(--blender-border-light,#334155);flex-shrink:0;margin:0 1px"></span>
-        <button id="ct-btn-ip-table-direct" title="Insertar Tabla IP desde Topología" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:23px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.ipNet}<span>Tabla IP</span></button>
-        <button id="ct-btn-table-menu" title="Insertar o dibujar tabla" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:23px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.table}<span>Tabla</span>${ICONS.chevDown}</button>
-        <button id="ct-btn-delete-sel" title="Eliminar seleccionado" style="display:inline-flex;align-items:center;justify-content:center;background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;width:24px;height:23px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">${ICONS.trash}</button>
+        <button id="ct-btn-ip-table-direct" title="Insertar Tabla IP desde Topología" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:25px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.ipNet}<span>Tabla IP</span></button>
+        <button id="ct-btn-table-menu" title="Insertar o dibujar tabla" style="display:inline-flex;align-items:center;gap:3px;padding:0 7px;height:25px;border-radius:4px;font-size:11px;cursor:pointer;flex-shrink:0">${ICONS.table}<span>Tabla</span>${ICONS.chevDown}</button>
+        <button id="ct-btn-delete-sel" title="Eliminar seleccionado" style="display:inline-flex;align-items:center;justify-content:center;background:#3b1d22;border:1px solid #7f1d1d;color:#fca5a5;width:25px;height:25px;border-radius:4px;cursor:pointer;flex-shrink:0;padding:0">${ICONS.trash}</button>
       `;
       document.body.appendChild(bar);
       this.formatBarEl = bar;
@@ -325,10 +325,10 @@
         this.tableDropdownEl = dd;
         document.addEventListener('mousedown', (ev) => {
           if (this.tableDropdownEl && this.tableDropdownEl.style.display === 'block' &&
-              !this.tableDropdownEl.contains(ev.target) &&
-              ev.target.id !== 'tool-table-dropdown' &&
-              !ev.target.closest?.('#tool-table-dropdown') &&
-              !ev.target.closest?.('#ct-btn-table-menu')) {
+            !this.tableDropdownEl.contains(ev.target) &&
+            ev.target.id !== 'tool-table-dropdown' &&
+            !ev.target.closest?.('#tool-table-dropdown') &&
+            !ev.target.closest?.('#ct-btn-table-menu')) {
             this.tableDropdownEl.style.display = 'none';
           }
         });
@@ -541,14 +541,14 @@
             if (dx >= dy) {
               const yMid = Math.round((state.startY + state.curY) / 2);
               if (yMid > state.frame.y + 18 && yMid < state.frame.y + state.frame.h - 18 &&
-                  !state.hLines.some(y => Math.abs(y - yMid) < 16)) {
+                !state.hLines.some(y => Math.abs(y - yMid) < 16)) {
                 state.hLines.push(yMid);
                 state.history.push({ axis: 'h', val: yMid });
               }
             } else {
               const xMid = Math.round((state.startX + state.curX) / 2);
               if (xMid > state.frame.x + 36 && xMid < state.frame.x + state.frame.w - 36 &&
-                  !state.vLines.some(x => Math.abs(x - xMid) < 28)) {
+                !state.vLines.some(x => Math.abs(x - xMid) < 28)) {
                 state.vLines.push(xMid);
                 state.history.push({ axis: 'v', val: xMid });
               }
@@ -824,6 +824,11 @@
 
     addTableAtCenter(title, rows, defaultColWidths = null) {
       window.app?.saveStateForUndo?.();
+      // Remove any empty open text box so inserting a table never leaves a stray empty text box behind
+      this.texts = this.texts.filter(t => String(t.text || '').trim().length > 0);
+      this.selectedTexts.clear();
+      this.editingTextId = null;
+
       const cr = window.app?.canvasRenderer;
       const w = cr?.canvas?.width || 800;
       const h = cr?.canvas?.height || 600;
@@ -1056,25 +1061,20 @@
             if (e.target.classList.contains('ct-text-resize-handle')) return;
             if (this.editingTextId === t.id) return;
             e.stopPropagation();
-            if (e.shiftKey) {
-              if (this.selectedTexts.has(t.id)) this.selectedTexts.delete(t.id);
-              else this.selectedTexts.add(t.id);
-            } else if (!this.selectedTexts.has(t.id)) {
-              window.app?.canvasRenderer?.selectedNodes?.clear();
-              this.selectedTexts.clear();
-              this.selectedTables.clear();
-              this.selectedTexts.add(t.id);
-            }
-            this.editingTableId = null;
-            this.selectItem('text', t.id);
-            this._updateSelectionVisuals();
+            const wasAlreadySelected = (this.selectedKind === 'text' && this.selectedId === t.id);
 
+            // Prepare group drag (include this box temporarily if unselected so dragging works directly)
             const cr = window.app?.canvasRenderer;
             const rect = cr?.canvas?.getBoundingClientRect();
             const startWorld = (cr && rect)
               ? cr.screenToWorld(e.clientX - rect.left, e.clientY - rect.top)
               : { x: e.clientX, y: e.clientY };
-            this.beginGroupDrag(startWorld.x, startWorld.y);
+
+            if (!this.selectedTexts.has(t.id) && !e.shiftKey) {
+              this._groupDragOffsets = { texts: new Map([[t.id, { dx: t.x - startWorld.x, dy: t.y - startWorld.y }]]), tables: new Map(), nodes: new Map() };
+            } else {
+              this.beginGroupDrag(startWorld.x, startWorld.y);
+            }
 
             let moved = false;
             const startX = e.clientX, startY = e.clientY;
@@ -1093,7 +1093,25 @@
               document.removeEventListener('mousemove', onMove);
               document.removeEventListener('mouseup', onUp);
               this.endGroupDrag();
-              if (moved) this._syncOut('Movió texto en el lienzo');
+              if (moved) {
+                // Dragging an unselected text box just moves it — never pops up format bar!
+                this._syncOut('Movió texto en el lienzo');
+              } else {
+                // Clean click without dragging: select & open format bar + resize handles
+                if (e.shiftKey) {
+                  if (this.selectedTexts.has(t.id)) this.selectedTexts.delete(t.id);
+                  else this.selectedTexts.add(t.id);
+                } else {
+                  window.app?.canvasRenderer?.selectedNodes?.clear();
+                  this.selectedTexts.clear();
+                  this.selectedTables.clear();
+                  this.selectedTexts.add(t.id);
+                }
+                this.editingTableId = null;
+                this.selectItem('text', t.id);
+                if (!wasAlreadySelected) this.render();
+                else this._updateSelectionVisuals();
+              }
             };
             document.addEventListener('mousemove', onMove);
             document.addEventListener('mouseup', onUp);
@@ -1222,8 +1240,8 @@
               td.onblur = () => this._syncOut(`Editó tabla «${tb.title}»`);
             }
 
-            // Word / Google Docs per-cell border hover & drag resizing!
-            if (canEdit) {
+            // Word / Google Docs per-cell border hover & drag resizing — ONLY when table is in Edit mode!
+            if (canEdit && isEditing) {
               td.addEventListener('mousemove', (e) => {
                 if (td._resizing) return;
                 const r = td.getBoundingClientRect();
@@ -1232,7 +1250,7 @@
                 if (nearRight && nearBottom) td.style.cursor = 'nwse-resize';
                 else if (nearRight) td.style.cursor = 'col-resize';
                 else if (nearBottom) td.style.cursor = 'row-resize';
-                else td.style.cursor = isEditing ? 'text' : 'move';
+                else td.style.cursor = 'text';
               });
 
               td.addEventListener('mousedown', (e) => {
@@ -1289,21 +1307,16 @@
           dragTrigger.onmousedown = (e) => {
             if (e.target.closest('button') || e.target.classList.contains('ct-tbl-title-edit')) return;
             e.stopPropagation();
-            if (e.shiftKey) {
-              if (this.selectedTables.has(tb.id)) this.selectedTables.delete(tb.id);
-              else this.selectedTables.add(tb.id);
-            } else if (!this.selectedTables.has(tb.id)) {
-              window.app?.canvasRenderer?.selectedNodes?.clear();
-              this.selectedTexts.clear();
-              this.selectedTables.clear();
-              this.selectedTables.add(tb.id);
-            }
-            this.selectItem('table', tb.id);
 
             const cr = window.app?.canvasRenderer;
             const rect = cr?.canvas?.getBoundingClientRect();
             const startW = (cr && rect) ? cr.screenToWorld(e.clientX - rect.left, e.clientY - rect.top) : { x: e.clientX, y: e.clientY };
-            this.beginGroupDrag(startW.x, startW.y);
+
+            if (!this.selectedTables.has(tb.id) && !e.shiftKey) {
+              this._groupDragOffsets = { texts: new Map(), tables: new Map([[tb.id, { dx: tb.x - startW.x, dy: tb.y - startW.y }]]), nodes: new Map() };
+            } else {
+              this.beginGroupDrag(startW.x, startW.y);
+            }
 
             let moved = false;
             const startX = e.clientX, startY = e.clientY;
@@ -1320,7 +1333,25 @@
               document.removeEventListener('mousemove', onMove);
               document.removeEventListener('mouseup', onUp);
               this.endGroupDrag();
-              if (moved) this._syncOut(`Movió tabla «${tb.title}»`);
+              if (moved) {
+                // Dragging an unselected table ONLY moves it — never pops up format bar or header!
+                this._syncOut(`Movió tabla «${tb.title}»`);
+              } else if (!isEditing) {
+                // Clean click on an unselected table: enter Edit mode -> shows header (+Fila/+Col/×), format bar & cell-border resize!
+                if (e.shiftKey) {
+                  if (this.selectedTables.has(tb.id)) this.selectedTables.delete(tb.id);
+                  else this.selectedTables.add(tb.id);
+                } else {
+                  window.app?.canvasRenderer?.selectedNodes?.clear();
+                  this.selectedTexts.clear();
+                  this.selectedTables.clear();
+                  this.selectedTables.add(tb.id);
+                }
+                this.editingTableId = tb.id;
+                this.editingTextId = null;
+                this.selectItem('table', tb.id);
+                this.render();
+              }
             };
             document.addEventListener('mousemove', onMove);
             document.addEventListener('mouseup', onUp);

@@ -1024,41 +1024,7 @@ class App {
       this.redo();
     });
 
-    // PDU Floating Mini-Widget Dragging & Controls
-    const pduWidget = document.getElementById('pdu-floating-mini-widget');
-    const pduHeader = pduWidget?.querySelector('.pdu-mini-header');
-    if (pduWidget && pduHeader) {
-      let isPduDragging = false;
-      let pduStartX, pduStartY, pduInitLeft, pduInitTop;
-
-      pduHeader.addEventListener('mousedown', (e) => {
-        if (e.target.closest('button')) return;
-        isPduDragging = true;
-        pduStartX = e.clientX;
-        pduStartY = e.clientY;
-        const rect = pduWidget.getBoundingClientRect();
-        pduInitLeft = rect.left;
-        pduInitTop = rect.top;
-        pduWidget.style.right = 'auto';
-        pduWidget.style.bottom = 'auto';
-        pduWidget.style.left = pduInitLeft + 'px';
-        pduWidget.style.top = pduInitTop + 'px';
-        e.preventDefault();
-      });
-
-      window.addEventListener('mousemove', (e) => {
-        if (!isPduDragging) return;
-        const dx = e.clientX - pduStartX;
-        const dy = e.clientY - pduStartY;
-        pduWidget.style.left = Math.max(10, Math.min(window.innerWidth - 300, pduInitLeft + dx)) + 'px';
-        pduWidget.style.top = Math.max(10, Math.min(window.innerHeight - 100, pduInitTop + dy)) + 'px';
-      });
-
-      window.addEventListener('mouseup', () => {
-        isPduDragging = false;
-      });
-    }
-
+    // PDU Floating Mini-Widget Controls (dragging & resizing handled cleanly in initPduWidgetDraggable)
     document.getElementById('btn-pdu-mini-close')?.addEventListener('click', () => {
       document.getElementById('pdu-floating-mini-widget')?.classList.add('hidden');
     });
@@ -11394,7 +11360,48 @@ class App {
   initPduWidgetDraggable() {
     const widget = document.getElementById('pdu-floating-mini-widget');
     const header = widget?.querySelector('.pdu-mini-header');
-    if (!widget || !header) return;
+    if (!widget || !header || widget._pduDragInit) return;
+    widget._pduDragInit = true;
+
+    // Make PDU widget cleanly resizable (bottom-right handle + flex body)
+    widget.style.display = '';
+    widget.style.minWidth = '340px';
+    widget.style.minHeight = '170px';
+    widget.style.maxWidth = '92vw';
+    widget.style.maxHeight = '82vh';
+    const bodyEl = widget.querySelector('.pdu-mini-body');
+    if (bodyEl) {
+      bodyEl.style.flex = '1 1 auto';
+      bodyEl.style.overflow = 'auto';
+      bodyEl.style.maxHeight = 'none';
+    }
+    if (!widget.querySelector('.pdu-mini-resizer')) {
+      const resizer = document.createElement('div');
+      resizer.className = 'pdu-mini-resizer';
+      resizer.title = 'Arrastra para redimensionar ventana PDU';
+      resizer.style.cssText = 'position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize;z-index:20;background:linear-gradient(135deg,transparent 50%,rgba(234,118,0,0.8) 50%);border-bottom-right-radius:6px';
+      widget.appendChild(resizer);
+
+      let isResizing = false, rStartX = 0, rStartY = 0, rInitW = 0, rInitH = 0;
+      resizer.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        isResizing = true;
+        rStartX = e.clientX;
+        rStartY = e.clientY;
+        const r = widget.getBoundingClientRect();
+        rInitW = r.width;
+        rInitH = r.height;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isResizing) return;
+        const nextW = Math.max(340, Math.min(window.innerWidth - 40, Math.round(rInitW + (e.clientX - rStartX))));
+        const nextH = Math.max(170, Math.min(window.innerHeight - 100, Math.round(rInitH + (e.clientY - rStartY))));
+        widget.style.width = nextW + 'px';
+        widget.style.height = nextH + 'px';
+      });
+      window.addEventListener('mouseup', () => { isResizing = false; });
+    }
 
     let isDragging = false;
     let startX = 0;
@@ -11412,6 +11419,7 @@ class App {
       const curLeft = rect.left - parentRect.left;
       const curTop = rect.top - parentRect.top;
 
+      widget.style.transform = 'none';
       widget.style.right = 'auto';
       widget.style.bottom = 'auto';
       widget.style.left = curLeft + 'px';

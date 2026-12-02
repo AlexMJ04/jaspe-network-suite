@@ -409,9 +409,12 @@ class BlueprintManager {
     ctx.save();
     ctx.lineWidth = 1 / zoom;
 
-    // 1. Minor 1-meter grid lines
+    // 1. Minor 1-meter grid lines (adapts to Light & Dark themes)
+    const isLight = document.body?.classList.contains('theme-light-mode');
     ctx.beginPath();
-    ctx.strokeStyle = this.image ? 'rgba(56, 189, 248, 0.28)' : 'rgba(255, 255, 255, 0.05)';
+    ctx.strokeStyle = this.image
+      ? 'rgba(56, 189, 248, 0.28)'
+      : (isLight ? 'rgba(15, 23, 42, 0.09)' : 'rgba(255, 255, 255, 0.05)');
     for (let x = startX; x <= endX; x += gridPx) {
       ctx.moveTo(x, startY);
       ctx.lineTo(x, endY);
@@ -424,7 +427,9 @@ class BlueprintManager {
 
     // 2. Major 5-meter grid lines
     ctx.beginPath();
-    ctx.strokeStyle = this.image ? 'rgba(234, 118, 0, 0.45)' : 'rgba(234, 118, 0, 0.20)';
+    ctx.strokeStyle = this.image
+      ? 'rgba(234, 118, 0, 0.45)'
+      : (isLight ? 'rgba(15, 23, 42, 0.20)' : 'rgba(234, 118, 0, 0.20)');
     const majorStartX = Math.floor(viewLeft / majorStepPx) * majorStepPx;
     const majorEndX = Math.ceil(viewRight / majorStepPx) * majorStepPx;
     const majorStartY = Math.floor(viewTop / majorStepPx) * majorStepPx;

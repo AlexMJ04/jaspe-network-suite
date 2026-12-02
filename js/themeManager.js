@@ -494,21 +494,143 @@
             border-color: ${spec.accent} !important;
           }
 
-          /* Modals, Inputs & Home Hub */
-          .modal-box, .suite-modal-window, .cisco-modal-window {
+          /* Modals, Panels, Dedicated Views & ALL Sub-Windows (History, Nmap, Wireshark, CAD, Budget, Labs, Subnets, AI, MCP, Blueprint, Device Config, PDU) */
+          .modal-box, .modal-content, .suite-modal-window, .cisco-modal-window,
+          .device-dialog-box, .ai-gemini-box, .mcp-modal-box,
+          #pdu-floating-mini-widget, .pdu-mini-body, .pdu-mini-details-drawer,
+          #subnet-view, #physical-view, #physical-content-area, #subnet-content-area,
+          .physical-toolbar, .subnet-workspace-content,
+          #change-history-modal .modal-box, #nmap-modal .modal-box, #wireshark-modal .modal-box,
+          #flow-graph-modal .modal-box, #cad-zones-modal .modal-box, #budget-modal .modal-box,
+          #guided-labs-modal .modal-box, #modal-asistente-ia .modal-box, #modal-mcp-console .modal-box,
+          #modal-pref .modal-box, #modal-cisco-device .modal-box {
+            background: ${spec.bg800} !important;
             background-color: ${spec.bg800} !important;
             color: ${spec.textPrimary} !important;
             border-color: ${spec.borderLight} !important;
           }
-          .modal-header, .suite-modal-header, .modal-footer, .suite-modal-footer {
+          .modal-header, .suite-modal-header, .modal-footer, .suite-modal-footer,
+          .device-dialog-header, .mcp-header, .pdu-mini-header,
+          .device-tabs-bar, .cisco-tabs-bar, .physical-toolbar {
+            background: ${spec.bg850} !important;
             background-color: ${spec.bg850} !important;
             border-color: ${spec.borderDark} !important;
             color: ${spec.textPrimary} !important;
           }
-          .modal-header h3, .suite-modal-title {
+          .modal-body, .mcp-modal-content, .device-dialog-body, .side-panel-content {
+            background: ${spec.bg800} !important;
             color: ${spec.textPrimary} !important;
           }
-          input:not([type="color"]), select, textarea {
+          .modal-header h3, .modal-header h2, .modal-header h4, .suite-modal-title,
+          .modal-box h1, .modal-box h2, .modal-box h3, .modal-box h4, .modal-box h5,
+          .modal-box label, .modal-box p, .modal-box li, .modal-box td, .modal-box th,
+          #side-panel label, #side-panel p, #side-panel span, #side-panel strong, #side-panel div,
+          #subnet-view h1, #subnet-view h2, #subnet-view h3, #subnet-view label, #subnet-view td, #subnet-view th,
+          #physical-view h1, #physical-view h2, #physical-view h3, #physical-view label,
+          .pdu-mini-table td, .pdu-mini-table th, #pdu-drawer-content {
+            color: ${spec.textPrimary} !important;
+          }
+          .modal-box table, #subnet-view table, .pdu-mini-table {
+            border-color: ${spec.borderDark} !important;
+          }
+          .modal-box th, #subnet-view th, .pdu-mini-table th {
+            background: ${spec.bg850} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          .modal-box td, #subnet-view td, .pdu-mini-table td {
+            border-color: ${spec.borderDark} !important;
+          }
+
+          /* Global Remapper for Inline Dark Backgrounds in Dynamic JS Modals (History, Nmap, CAD, Budget, Labs, AI, MCP, Blueprint, Device Config) */
+          body.theme-light-mode [style*="background:#0f172a"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background: #0f172a"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#0d121c"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#090d14"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#111827"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#161920"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#1e293b"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background: #1e293b"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#18181b"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#12151e"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#0b0f19"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:#0a0e17"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:rgba(15,23,42"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background: rgba(15, 23, 42"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background:rgba(30,41,59"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background: rgba(30, 41, 59"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background-color:#0f172a"]:not(.cli-terminal):not(.ios-terminal):not(pre),
+          body.theme-light-mode [style*="background-color:#1e293b"]:not(.cli-terminal):not(.ios-terminal):not(pre) {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            border-color: ${spec.borderDark} !important;
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* Global Remapper for Inline Pale/White Text Colors so NOTHING is invisible on Light Surfaces */
+          body.theme-light-mode [style*="color:#f8fafc"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color: #f8fafc"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color:#f1f5f9"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color: #f1f5f9"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color:#e2e8f0"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color: #e2e8f0"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color:#cbd5e1"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color: #cbd5e1"]:not(.btn-primary):not(.badge-pt):not(.ws-tool-btn.active):not(.dock-cat-btn.active):not(.cli-terminal *),
+          body.theme-light-mode [style*="color:#94a3b8"]:not(.cli-terminal *),
+          body.theme-light-mode [style*="color: #94a3b8"]:not(.cli-terminal *) {
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* Keep white text ONLY on explicit solid accent buttons/badges */
+          body.theme-light-mode .btn-primary,
+          body.theme-light-mode .badge-pt,
+          body.theme-light-mode [style*="background:#ea7600"],
+          body.theme-light-mode [style*="background: #ea7600"],
+          body.theme-light-mode [style*="background:#EA7600"],
+          body.theme-light-mode [style*="background:#16a34a"],
+          body.theme-light-mode [style*="background:#2563eb"],
+          body.theme-light-mode [style*="background:#dc2626"],
+          body.theme-light-mode [style*="background:linear-gradient(135deg,#ea7600"],
+          body.theme-light-mode [style*="background: linear-gradient(135deg, #ea7600"] {
+            color: #ffffff !important;
+          }
+
+          /* Secondary & Modal Buttons (Preferences, Blueprint, Device Config, etc.) */
+          .btn-secondary, .btn-cancel, .btn-outline, .modal-box button:not(.btn-primary):not(.btn-danger):not(.modal-close) {
+            background: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+          }
+          .btn-secondary:hover, .btn-cancel:hover, .modal-box button:not(.btn-primary):not(.btn-danger):not(.modal-close):hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+          }
+          .modal-close, .suite-modal-close {
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* Range Sliders (Blueprint Calibration & Preferences) */
+          input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px !important;
+            border-radius: 4px !important;
+            background: ${spec.borderDark} !important;
+            outline: none;
+          }
+          input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: ${spec.accent};
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+            cursor: pointer;
+          }
+
+          /* Inputs, Selects, Search Boxes & Home Hub */
+          input:not([type="color"]):not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea {
             background-color: #ffffff !important;
             color: ${spec.textPrimary} !important;
             border-color: ${spec.borderLight} !important;
@@ -528,6 +650,9 @@
             background-color: ${spec.bg800} !important;
             border-color: ${spec.borderDark} !important;
             color: ${spec.textPrimary} !important;
+          }
+          .hub-action-card *, .hub-section-block *, .hub-hero-banner *, .hub-project-item * {
+            color: ${spec.textPrimary};
           }
         ` : ''}
       `;
