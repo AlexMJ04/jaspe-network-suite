@@ -9662,19 +9662,10 @@ class App {
     });
 
     menu.querySelector('#ctx-add-note')?.addEventListener('click', () => {
-
-      const text = prompt('Ingrese el texto para la nueva nota de topología:', 'Subred 192.168.1.0/24');
-
-      if (text && this._ctxWorldPos) {
-
-        this.engine.addNote(text, Math.round(this._ctxWorldPos.x), Math.round(this._ctxWorldPos.y));
-
-        this.canvasRenderer.render();
-
+      if (this._ctxWorldPos && window.canvasTextAndTables) {
+        window.canvasTextAndTables.addTextAt(Math.round(this._ctxWorldPos.x), Math.round(this._ctxWorldPos.y), '', true);
       }
-
       menu.classList.add('hidden');
-
     });
 
 

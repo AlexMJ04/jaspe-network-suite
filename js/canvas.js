@@ -721,15 +721,14 @@ class CanvasRenderer {
         return;
       }
 
-      // Note Tool
+      // Note / Direct Transparent Text Tool (replaces legacy yellow sticky note)
       if (window.app?.activeTool === 'note') {
         if (this.isModificationBlocked() || !this.canAddNodes()) {
           this._notifyModificationBlocked();
           return;
         }
-        const text = prompt('Ingrese el texto para la nueva nota de topología:', 'Red LAN 192.168.1.0/24');
-        if (text) {
-          this.engine.addNote(text, Math.round(worldPos.x), Math.round(worldPos.y));
+        if (window.canvasTextAndTables && typeof window.canvasTextAndTables.addTextAt === 'function') {
+          window.canvasTextAndTables.addTextAt(Math.round(worldPos.x), Math.round(worldPos.y), '', true);
           window.app.activeTool = 'select';
           document.querySelectorAll('.ws-tool-btn').forEach(b => b.classList.remove('active'));
           document.getElementById('tool-select')?.classList.add('active');

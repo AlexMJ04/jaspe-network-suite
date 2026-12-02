@@ -1380,7 +1380,7 @@
         <span style="width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 6px #ef4444;display:inline-block"></span>
         <span style="color:#38bdf8">EN VIVO:</span>
         <span>${this._esc(msg.teacherName || 'Docente')}</span>
-        <button id="btn-broadcast-goto-hub" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:10px;padding:2px 8px;font-size:10.5px;cursor:pointer">🏠 Hub</button>
+        <button id="btn-broadcast-goto-hub" style="display:inline-flex;align-items:center;gap:4px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:10px;padding:2px 8px;font-size:10.5px;cursor:pointer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>Hub</button>
       `;
       const goHub = banner.querySelector('#btn-broadcast-goto-hub');
       if (goHub) goHub.onclick = () => window.homeHub?.show?.();
@@ -1415,8 +1415,9 @@
       bar.innerHTML = `
         <span style="width:8px;height:8px;border-radius:50%;background:#ef4444;display:inline-block"></span>
         <span>Transmitiendo a Alumnos</span>
-        <button id="btn-toggle-hd-video-stream" style="background:${isVideoOn ? '#dc2626' : '#0284c7'};color:#fff;border:none;border-radius:12px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer">
-          ${isVideoOn ? '⏹️ Detener Video HD' : '🎥 Activar Video HD (Tipo Discord)'}
+        <button id="btn-toggle-hd-video-stream" style="display:inline-flex;align-items:center;gap:5px;background:${isVideoOn ? '#dc2626' : '#0284c7'};color:#fff;border:none;border-radius:12px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${isVideoOn ? '<rect x="6" y="6" width="12" height="12" rx="1"></rect>' : '<polygon points="23 7 16 12 23 17 23 7"></polygon><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>'}</svg>
+          <span>${isVideoOn ? 'Detener Video HD' : 'Activar Video HD'}</span>
         </button>
       `;
       bar.querySelector('#btn-toggle-hd-video-stream').onclick = () => {
@@ -1718,12 +1719,12 @@
         const u = window.authManager?.getCurrentUser();
         const myKey = (u?.username || '').toLowerCase();
         const isOwner = Boolean(myKey && (this.activeRoomMeta?.owner || '').toLowerCase() === myKey);
-        const roleTag = isOwner ? '👑 Dueño' : '🤝 Colaborador';
+        const roleTag = isOwner ? 'Dueño' : 'Colaborador';
         banner.innerHTML = `
           <span style="color:#4ade80">●</span>
-          <span>☁️ <strong style="color:#c084fc">${this._esc(this.activeRoomMeta?.name || this.activeCollabRoom)}</strong> <span style="font-size:10px;color:#cbd5e1">(${roleTag} • ${peerCount} en línea)</span></span>
-          ${isOwner ? `<button id="btn-open-member-perms" style="background:#1e293b;color:#7dd3fc;border:1px solid #38bdf8;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">⚙️ Permisos</button>` : ''}
-          <button id="btn-save-detached-local-copy" title="Guardar copia independiente en mi dispositivo (no altera el proyecto en la nube)" style="background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">💾 Copia Local</button>
+          <span style="display:inline-flex;align-items:center;gap:5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg><strong style="color:#c084fc">${this._esc(this.activeRoomMeta?.name || this.activeCollabRoom)}</strong> <span style="font-size:10px;color:#cbd5e1">(${roleTag} • ${peerCount} en línea)</span></span>
+          ${isOwner ? `<button id="btn-open-member-perms" style="display:inline-flex;align-items:center;gap:4px;background:#1e293b;color:#7dd3fc;border:1px solid #38bdf8;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Permisos</button>` : ''}
+          <button id="btn-save-detached-local-copy" title="Guardar copia independiente en mi dispositivo (no altera el proyecto en la nube)" style="display:inline-flex;align-items:center;gap:4px;background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>Copia Local</button>
           <button id="btn-exit-live-room-banner" style="background:#581c87;color:#f3e8ff;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Salir</button>
         `;
         const btnPerms = banner.querySelector('#btn-open-member-perms');

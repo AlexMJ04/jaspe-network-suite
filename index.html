@@ -118,8 +118,8 @@
 
       <!-- Latia Workspace Tabs -->
       <nav class="blender-workspaces" id="blender-workspaces-bar">
-        <button class="blender-ws-tab" data-ws="wireshark" id="ws-tab-wireshark">🦈 Wireshark</button>
-        <button class="blender-ws-tab" data-ws="labs" id="ws-tab-labs">🎒 Prácticas</button>
+        <button class="blender-ws-tab" data-ws="wireshark" id="ws-tab-wireshark" style="display:inline-flex;align-items:center;gap:5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Wireshark</button>
+        <button class="blender-ws-tab" data-ws="labs" id="ws-tab-labs" style="display:inline-flex;align-items:center;gap:5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>Prácticas</button>
         <button class="blender-ws-tab" data-ws="subnet" id="ws-tab-subnet">Subredes</button>
         <button class="blender-ws-tab" data-ws="ai" id="ws-tab-ai">Asistente IA</button>
         <button class="blender-ws-tab" data-ws="mcp" id="ws-tab-mcp">Servidor MCP</button>
@@ -251,7 +251,7 @@
       <div class="toolbar-group" id="teacher-broadcast-group" style="display:none">
         <button class="tb-btn" id="btn-broadcast-teacher-screen" style="border-color:#38bdf8;color:#38bdf8;background:rgba(56,189,248,0.12)" title="Transmitir mi topología y pantalla a todos los alumnos en vivo">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
-          <span style="margin-left:4px;font-weight:700">📡 Transmitir Clase</span>
+          <span style="margin-left:4px;font-weight:700">Transmitir Clase</span>
         </button>
       </div>
 
@@ -597,7 +597,7 @@
               <span>Tiempo Real</span>
             </button>
             <button class="sim-tab" id="tab-mode-simulation" title="Modo Simulación (Inspección didáctica de tramas paso a paso)">
-              <span>⏱ Simulación</span>
+              <span style="display:inline-flex;align-items:center;gap:4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M9 2h6"></path></svg>Simulación</span>
             </button>
           </div>
 
@@ -609,7 +609,7 @@
 
           <div class="sim-telemetry-row">
             <div class="sim-digital-stopwatch" id="sim-stopwatch" title="Cronómetro / Tiempo transcurrido">
-              <span class="stopwatch-icon">⏱️</span>
+              <span class="stopwatch-icon" style="display:inline-flex;align-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M9 2h6"></path></svg></span>
               <span class="stopwatch-digits" id="sim-stopwatch-display">00:00.00</span>
             </div>
             <span class="timeline-frame-counter" id="timeline-step-counter" title="Contador de Pasos / Frames">0001</span>
