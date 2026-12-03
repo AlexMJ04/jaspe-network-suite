@@ -34,7 +34,7 @@ class NetworkEngine {
     this.notes = this.notes.filter(n => n.id !== id);
   }
 
-  
+
   // =========================================================================
   // STRUCTURED CABLING & CONDUIT INFRASTRUCTURE (CANALETAS & TUBOS EMT)
   // =========================================================================
@@ -107,7 +107,7 @@ class NetworkEngine {
     return true;
   }
 
-  
+
   // =========================================================================
   // EMI (ELECTROMAGNETIC INTERFERENCE) & FARADAY SHIELDING PHYSICS
   // =========================================================================
@@ -571,7 +571,7 @@ class NetworkEngine {
     const existing = this.links.find(l =>
       l.cableType === 'wireless' &&
       ((l.srcNodeId === clientNodeId && l.dstNodeId === apNodeId) ||
-       (l.dstNodeId === clientNodeId && l.srcNodeId === apNodeId))
+        (l.dstNodeId === clientNodeId && l.srcNodeId === apNodeId))
     );
     if (existing) return true;
 
@@ -1573,7 +1573,7 @@ class NetworkEngine {
     return null;
   }
 
-  
+
   logSTPEvent(info, link) {
     if (!this.packetHistory) this.packetHistory = [];
     const srcNode = link ? this.nodes.get(link.srcNodeId) : null;
@@ -1623,8 +1623,8 @@ class NetworkEngine {
       const n1 = this.nodes.get(l.srcNodeId);
       const n2 = this.nodes.get(l.dstNodeId);
       return (n1?.category === 'switches' || n1?.type?.includes('switch')) &&
-             (n2?.category === 'switches' || n2?.type?.includes('switch')) &&
-             Boolean(n1?.powerOn) && Boolean(n2?.powerOn);
+        (n2?.category === 'switches' || n2?.type?.includes('switch')) &&
+        Boolean(n1?.powerOn) && Boolean(n2?.powerOn);
     });
 
     // Spanning Tree spanning using BFS from rootBridge
@@ -1716,7 +1716,7 @@ class NetworkEngine {
     return true;
   }
 
-    requestDHCP(clientNodeId) {
+  requestDHCP(clientNodeId) {
     const clientNode = this.nodes.get(clientNodeId);
     if (!clientNode) return null;
 
@@ -1736,7 +1736,7 @@ class NetworkEngine {
           }
 
           const clientIface = Object.values(clientNode.interfaces)[0];
-          const clientMac = clientIface?.mac || '0001.C7A1.' + Math.floor(Math.random()*0xffff).toString(16).padStart(4, '0');
+          const clientMac = clientIface?.mac || '0001.C7A1.' + Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
           const srvIp = Object.values(srv.interfaces)[0]?.ip || '192.168.1.100';
 
           // Register in Server active leases
@@ -1952,9 +1952,9 @@ class NetworkEngine {
         if (!hasSviIp) {
           this.diagnostics.push({
             type: 'SWITCH_NO_SVI',
-            severity: 'WARNING',
-            title: `Switch ${node.name}: Sin IP de Administración (SVI Vlan1)`,
-            description: `El switch ${node.name} conmuta tramas pero carece de IP de gestión en la VLAN 1 (interface Vlan1 sin IP). Imposibilita administración remota por SSH/Telnet y SNMP.`,
+            severity: 'SUGGESTION',
+            title: `Sugerencia: Switch ${node.name} sin IP de Administración (SVI Vlan1)`,
+            description: `El switch ${node.name} funciona normalmente en Capa 2 sin IP. Si deseas administrarlo remotamente por SSH/Telnet/SNMP, puedes asignarle una IP opcional en interface Vlan1.`,
             fixAction: () => {
               node.interfaces['Vlan1'] = {
                 name: 'Vlan1',

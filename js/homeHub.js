@@ -164,15 +164,15 @@
       const rawList = !storageKey
         ? (this._guestMemoryProjects || [])
         : (() => {
-            try {
-              const raw = localStorage.getItem(storageKey);
-              if (raw) {
-                const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed)) return parsed;
-              }
-            } catch (e) { }
-            return [];
-          })();
+          try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) return parsed;
+            }
+          } catch (e) { }
+          return [];
+        })();
       // Always sort newest saved / edited / opened first
       return [...rawList].sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
     }
@@ -523,10 +523,10 @@
               <div class="hub-project-item" style="padding:14px 16px;background:var(--blender-dark-850,#191919);border:1px solid var(--blender-border-light,#333);border-left:3px solid ${tpl.color};gap:16px">
                 <div style="flex:1">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    <span style="font-size:13.5px;font-weight:700;color:#ffffff">${tpl.title}</span>
-                    <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,0.06);color:${tpl.color};border:1px solid ${tpl.color}44">${tpl.badge}</span>
+                    <span style="font-size:13.5px;font-weight:700;color:var(--text-primary,#ffffff)">${tpl.title}</span>
+                    <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--blender-dark-750,rgba(128,128,128,0.12));color:${tpl.color};border:1px solid ${tpl.color}44">${tpl.badge}</span>
                   </div>
-                  <p style="font-size:11.5px;color:#9ca3af;margin:5px 0 0;line-height:1.45">${tpl.desc}</p>
+                  <p style="font-size:11.5px;color:var(--text-secondary,#9ca3af);margin:5px 0 0;line-height:1.45">${tpl.desc}</p>
                 </div>
                 <button class="hub-btn-open-proj" data-load-template="${tpl.key}" style="padding:7px 14px;font-size:11.5px;white-space:nowrap;flex-shrink:0">
                   Cargar Escenario
@@ -1274,7 +1274,7 @@
       if (btnTutorial) {
         btnTutorial.onclick = () => {
           this.hide();
-          if (window.onboardingTutorial) window.onboardingTutorial.start();
+          if (window.onboardingTutorial) window.onboardingTutorial.start(true);
         };
       }
 

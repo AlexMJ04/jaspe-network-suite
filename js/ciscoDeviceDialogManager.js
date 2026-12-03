@@ -49,15 +49,29 @@ class CiscoDeviceWindowInstance {
     this.syncReadOnlyObserverState();
   }
 
+  isReadOnlyMode() {
+    const collab = window.collaborationEngine;
+    const collabLocked = Boolean(
+      collab?.activeCollabRoom &&
+      collab?.enforcedRoomPermissions &&
+      !collab.canUserPerform('canAddNodes') &&
+      !collab.canUserPerform('canMoveNodes') &&
+      !collab.canUserPerform('canConnectCables')
+    );
+    return Boolean(this.app?.canvasRenderer?.isReadOnly || this.app?.canvasRenderer?.isLockedByBroadcast || collabLocked);
+  }
+
   syncReadOnlyObserverState() {
-    const ro = Boolean(this.app?.canvasRenderer?.isReadOnly || this.app?.canvasRenderer?.isLockedByBroadcast);
+    const ro = this.isReadOnlyMode();
     this.box.querySelectorAll('input, select, textarea, button').forEach(el => {
-      // Always allow window controls, tabs, and diagnostic CLI/ping inputs
-      if (el.closest('.device-dialog-header') || el.closest('.modal-header') || el.classList.contains('dev-dialog-tab') || el.closest('.cli-input-row') || el.closest('[data-desktop-app="cmd"]')) {
+      // Always allow window controls and tab switching
+      if (el.closest('.device-dialog-header') || el.closest('.modal-header') || el.classList.contains('dev-dialog-tab')) {
         return;
       }
       if (ro) {
-        el.dataset.wasDisabledBeforeRo = el.disabled ? '1' : '0';
+        if (el.dataset.wasDisabledBeforeRo === undefined) {
+          el.dataset.wasDisabledBeforeRo = el.disabled ? '1' : '0';
+        }
         el.disabled = true;
       } else if (el.dataset.wasDisabledBeforeRo !== undefined) {
         el.disabled = el.dataset.wasDisabledBeforeRo === '1';
@@ -443,6 +457,10 @@ class CiscoDeviceWindowInstance {
     if (powerBtn) {
       this.updatePowerButtonState(powerBtn);
       powerBtn.addEventListener('click', () => {
+        if (this.isReadOnlyMode()) {
+          this.app?._showToast?.('Modo solo lectura: no tienes permisos para encender/apagar equipos.', 'warning');
+          return;
+        }
         this.app.toggleNodePower?.(this.node);
         this.updatePowerButtonState(powerBtn);
         this.renderPhysical();
@@ -605,6 +623,10 @@ class CiscoDeviceWindowInstance {
 
     // Save Global Config
     this.get('btn-save-cfg-gui')?.addEventListener('click', () => {
+      if (this.isReadOnlyMode()) {
+        this.app?._showToast?.('Modo solo lectura: no tienes permisos para guardar cambios de configuración.', 'warning');
+        return;
+      }
       this.app.saveUndoSnapshot();
       const oldHost = this.node.cliState?.hostname || this.node.name;
       if (dispNameEl) this.node.name = dispNameEl.value.trim() || this.node.name;
@@ -1117,6 +1139,10 @@ class CiscoDeviceWindowInstance {
     }
 
     const handleCLISubmit = () => {
+      if (this.isReadOnlyMode()) {
+        this.app?._showToast?.('Modo solo lectura: la consola CLI está bloqueada.', 'warning');
+        return;
+      }
       const val = cliInp?.value.trim();
       if (!val) return;
       this.node.cliHistory.push(val);
@@ -2162,6 +2188,12 @@ destroyWindow(nodeId) {
 
 closeAllWindows() {
   this.windows.forEach(w => w.hide());
+}
+
+syncAllWindowsReadOnlyState() {
+  this.windows.forEach(w => {
+    try { w.syncReadOnlyObserverState?.(); } catch {}
+  });
 }
 
 setupForDevice(node) {

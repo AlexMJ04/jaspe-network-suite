@@ -49,6 +49,13 @@
       this._initBroadcastChannel();
       this._connectWebSocket();
 
+      // Keep-alive ping every 5 minutes so active sessions stay awake on Render
+      if (!this._keepAliveTimer) {
+        this._keepAliveTimer = setInterval(() => {
+          fetch('/api/ping').catch(() => {});
+        }, 5 * 60 * 1000);
+      }
+
       if (window.authManager) {
         window.authManager.on('login', () => {
           this.reconnectForCurrentMode();
@@ -606,6 +613,7 @@
             const u = window.authManager?.getCurrentUser();
             if (msg.permissions && (!u || this.activeRoomMeta?.owner !== u.username)) {
               this.enforcedRoomPermissions = msg.permissions;
+              window.app?.ciscoDeviceDialogManager?.syncAllWindowsReadOnlyState?.();
             }
             this.applyRemoteTopologySilently(msg.topology);
           }
@@ -620,8 +628,11 @@
               this.activeRoomMeta.memberPermissions = msg.memberPermissions;
             }
             const isOwner = Boolean(myKey && (this.activeRoomMeta?.owner || '').toLowerCase() === myKey);
-            if (!isOwner && (!msg.targetUsername || msg.targetUsername === myKey)) {
+            const targetKey = (msg.targetUsername || '').toLowerCase().replace(/^@/, '');
+            if (!isOwner && (!targetKey || targetKey === myKey)) {
               this.enforcedRoomPermissions = msg.permissions;
+              this._renderActiveRoomBanner();
+              window.app?.ciscoDeviceDialogManager?.syncAllWindowsReadOnlyState?.();
               this.showToast('El dueño actualizó tus permisos en este proyecto en la nube.', 'info');
             }
           }
@@ -1946,52 +1957,52 @@
       const activeRoom = this.activeCollabRoom || this.currentRoomId;
 
       const friendsHtml = friends.length > 0 ? friends.map(f => `
-        <div class="hub-project-item" style="padding:10px 14px;background:#181818;border:1px solid #333333;margin-bottom:6px">
+        <div class="hub-project-item" style="padding:10px 14px;background:var(--blender-dark-800,#181818);border:1px solid var(--blender-border,#333333);margin-bottom:6px">
           <div>
-            <div style="font-size:12.5px;font-weight:700;color:#ffffff">
-              <span style="color:${f.online ? '#4ade80' : '#64748b'}">●</span> ${this._esc(f.fullName)}
-              <span style="color:#888888;font-weight:400;font-size:11px">(@${this._esc(f.username)})</span>
+            <div style="font-size:12.5px;font-weight:700;color:var(--text-primary,#ffffff)">
+              <span style="color:${f.online ? '#16a34a' : '#64748b'}">●</span> ${this._esc(f.fullName)}
+              <span style="color:var(--text-secondary,#888888);font-weight:400;font-size:11px">(@${this._esc(f.username)})</span>
             </div>
-            <div style="font-size:10.5px;color:${f.online ? '#4ade80' : '#94a3b8'}">
+            <div style="font-size:10.5px;color:${f.online ? '#16a34a' : 'var(--text-secondary,#94a3b8)'}">
               ${f.online ? 'En línea ahora — Disponible para colaborar' : 'Desconectado — Recibirá acceso al proyecto compartido'}
             </div>
           </div>
           <div style="display:flex;gap:6px">
-            <button class="hub-btn-open-proj" data-action="invite-friend" data-username="${this._esc(f.username)}" style="background:#265787;font-size:11px;padding:5px 10px">
+            <button class="hub-btn-open-proj" data-action="invite-friend" data-username="${this._esc(f.username)}" style="background:#265787;color:#ffffff;font-size:11px;padding:5px 10px">
               Trabajar Juntos en Sala
             </button>
-            <button class="hub-section-action-btn" data-action="remove-friend" data-username="${this._esc(f.username)}" style="border-color:#ef4444;color:#f87171;font-size:11px;padding:4px 8px" title="Eliminar de mis amigos">
+            <button class="hub-section-action-btn" data-action="remove-friend" data-username="${this._esc(f.username)}" style="border-color:#ef4444;color:#ef4444;font-size:11px;padding:4px 8px" title="Eliminar de mis amigos">
               ✕
             </button>
           </div>
         </div>
       `).join('') : `
-        <div style="text-align:center;padding:20px 16px;background:#141414;border:1px dashed #333333;border-radius:6px;color:#888888;font-size:12px">
+        <div style="text-align:center;padding:20px 16px;background:var(--blender-dark-850,#141414);border:1px dashed var(--blender-border,#333333);border-radius:6px;color:var(--text-secondary,#888888);font-size:12px">
           No tienes amigos agregados todavía. Agrega a tus compañeros usando su <strong>@username</strong> real registrado arriba.
         </div>
       `;
 
       const sharedRoomsHtml = rooms.length > 0 ? rooms.map(r => `
-        <div class="hub-project-item" style="padding:10px 14px;background:#181818;border:1px solid ${this.activeCollabRoom === r.id ? '#a855f7' : '#333333'};margin-bottom:6px">
+        <div class="hub-project-item" style="padding:10px 14px;background:var(--blender-dark-800,#181818);border:1px solid ${this.activeCollabRoom === r.id ? '#a855f7' : 'var(--blender-border,#333333)'};margin-bottom:6px">
           <div>
-            <div style="font-size:12.5px;font-weight:700;color:#ffffff">
-              ${this._esc(r.name)} <span style="font-family:monospace;font-size:11px;color:#c084fc">(${this._esc(r.id)})</span>
+            <div style="font-size:12.5px;font-weight:700;color:var(--text-primary,#ffffff)">
+              ${this._esc(r.name)} <span style="font-family:monospace;font-size:11px;color:#9333ea">(${this._esc(r.id)})</span>
             </div>
-            <div style="font-size:10.5px;color:#9ca3af;margin-top:2px">
+            <div style="font-size:10.5px;color:var(--text-secondary,#9ca3af);margin-top:2px">
               Integrantes: ${(r.members || []).map(m => '@' + this._esc(m)).join(', ')} • ${r.nodesCount || 0} equipos
             </div>
           </div>
           <div style="display:flex;gap:6px">
-            <button class="hub-btn-open-proj" data-action="open-shared-room" data-room-id="${this._esc(r.id)}" data-room-name="${this._esc(r.name)}" style="background:#6b21a8;border-color:#a855f7;font-size:11px;padding:5px 10px">
+            <button class="hub-btn-open-proj" data-action="open-shared-room" data-room-id="${this._esc(r.id)}" data-room-name="${this._esc(r.name)}" style="background:#6b21a8;border-color:#a855f7;color:#ffffff;font-size:11px;padding:5px 10px">
               ${this.activeCollabRoom === r.id ? '● En Sala' : 'Entrar al Proyecto'}
             </button>
-            <button class="hub-section-action-btn" data-action="delete-shared-room" data-room-id="${this._esc(r.id)}" style="border-color:#ef4444;color:#f87171;font-size:11px;padding:4px 8px" title="Salir o eliminar sala">
+            <button class="hub-section-action-btn" data-action="delete-shared-room" data-room-id="${this._esc(r.id)}" style="border-color:#ef4444;color:#ef4444;font-size:11px;padding:4px 8px" title="Salir o eliminar sala">
               🗑
             </button>
           </div>
         </div>
       `).join('') : `
-        <div style="text-align:center;padding:16px;background:#141414;border:1px dashed #333333;border-radius:6px;color:#888888;font-size:11.5px">
+        <div style="text-align:center;padding:16px;background:var(--blender-dark-850,#141414);border:1px dashed var(--blender-border,#333333);border-radius:6px;color:var(--text-secondary,#888888);font-size:11.5px">
           Aún no participas en proyectos colaborativos compartidos.
         </div>
       `;
@@ -2008,25 +2019,25 @@
 
           <div class="suite-modal-body" style="max-height:76vh;overflow-y:auto;padding:18px 20px;gap:16px">
             <!-- 1. Active Room / Join by Code -->
-            <div style="background:#181818;border:1px solid #333333;border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+            <div style="background:var(--blender-dark-800,#181818);border:1px solid var(--blender-border,#333333);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
                 <div>
-                  <span style="font-size:10.5px;color:#9ca3af;text-transform:uppercase;font-weight:700">Tu Código de Sala Colaborativa Online</span>
-                  <div style="font-size:18px;font-weight:800;color:#ffffff;letter-spacing:1px;font-family:'JetBrains Mono',monospace;margin-top:2px" id="collab-room-id-display">
+                  <span style="font-size:10.5px;color:var(--text-secondary,#9ca3af);text-transform:uppercase;font-weight:700">Tu Código de Sala Colaborativa Online</span>
+                  <div style="font-size:18px;font-weight:800;color:var(--text-primary,#ffffff);letter-spacing:1px;font-family:'JetBrains Mono',monospace;margin-top:2px" id="collab-room-id-display">
                     ${this._esc(activeRoom)}
                   </div>
                 </div>
                 <div style="display:flex;gap:8px">
                   <button class="hub-section-action-btn" id="btn-copy-room-link" style="font-size:11px;padding:6px 12px">Copiar Enlace</button>
-                  <button class="hub-btn-open-proj" id="btn-activate-my-room" style="background:#6b21a8;border-color:#a855f7;font-size:11px;padding:6px 12px">
+                  <button class="hub-btn-open-proj" id="btn-activate-my-room" style="background:#6b21a8;border-color:#a855f7;color:#ffffff;font-size:11px;padding:6px 12px">
                     ${this.activeCollabRoom === activeRoom ? '● Sala Sincronizada' : 'Iniciar Sala en Vivo'}
                   </button>
                 </div>
               </div>
 
-              <div style="display:flex;gap:8px;border-top:1px solid #2a2a2a;padding-top:10px">
+              <div style="display:flex;gap:8px;border-top:1px solid var(--blender-border-subtle,#2a2a2a);padding-top:10px">
                 <input type="text" class="auth-input" id="input-join-remote-room-code" placeholder="¿Tienes el código de sala de un amigo? Ej: SALA-4821" style="font-family:monospace;font-size:12px">
-                <button class="hub-btn-open-proj" id="btn-join-remote-room" style="white-space:nowrap;font-size:11.5px;padding:0 14px">Unirse a Sala</button>
+                <button class="hub-btn-open-proj" id="btn-join-remote-room" style="white-space:nowrap;font-size:11.5px;padding:0 14px;color:#ffffff">Unirse a Sala</button>
               </div>
             </div>
 
@@ -2035,7 +2046,7 @@
               <label class="auth-label">Agregar Amigo Registrado por Usuario (@username)</label>
               <div style="display:flex;gap:8px">
                 <input type="text" class="auth-input" id="input-collab-add-friend" placeholder="Ej. @companero_redes (debe ser una cuenta real registrada)">
-                <button class="hub-section-action-btn" id="btn-collab-add-friend" style="border-color:var(--blender-orange);color:#ffaa55;font-weight:700;white-space:nowrap;padding:0 14px">
+                <button class="hub-section-action-btn" id="btn-collab-add-friend" style="border-color:var(--blender-orange);color:var(--blender-orange,#ea7600);font-weight:700;white-space:nowrap;padding:0 14px">
                   + Agregar Amigo
                 </button>
               </div>

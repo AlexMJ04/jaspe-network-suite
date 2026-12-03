@@ -140,8 +140,30 @@ async function flushDbToSupabase() {
   }
 }
 
-if (isSupabaseEnabled()) {
-  loadDbFromSupabase();
+let supabaseReadyPromise = isSupabaseEnabled() ? loadDbFromSupabase() : Promise.resolve();
+
+async function findUserAccountAsync(rawUsername) {
+  const clean = (rawUsername || '').trim().toLowerCase().replace(/^@/, '');
+  if (!clean) return null;
+  let foundKey = Object.keys(db.users || {}).find(k => k.toLowerCase() === clean);
+  if (!foundKey && isSupabaseEnabled()) {
+    await loadDbFromSupabase();
+    foundKey = Object.keys(db.users || {}).find(k => k.toLowerCase() === clean);
+  }
+  return foundKey ? { key: foundKey, account: db.users[foundKey] } : null;
+}
+
+if (process.env.RENDER) {
+  const keepAliveTarget = (process.env.RENDER_EXTERNAL_URL || 'https://jaspe-network-suite.onrender.com').replace(/\/+$/, '') + '/api/ping';
+  setInterval(() => {
+    try {
+      const mod = keepAliveTarget.startsWith('https') ? https : http;
+      const reqPing = mod.get(keepAliveTarget, { timeout: 10000 }, (r) => {
+        r.resume();
+      });
+      reqPing.on('error', () => {});
+    } catch {}
+  }, 5 * 60 * 1000);
 }
 
 function saveDb(immediate = false) {
@@ -915,7 +937,17 @@ async function handleApiRequest(req, res, parsedUrl) {
     return res.end();
   }
 
+  await supabaseReadyPromise;
+
   const route = parsedUrl.pathname;
+  if (route === '/api/ping' || route === '/api/health') {
+    return sendJson(res, 200, {
+      ok: true,
+      status: 'awake',
+      uptimeSec: Math.round(process.uptime()),
+      timestamp: new Date().toISOString()
+    });
+  }
 
   try {
     // 0. PUBLIC AUTH CONFIG & ELECTRON EXTERNAL OAUTH HANDOFF
@@ -1249,17 +1281,19 @@ async function handleApiRequest(req, res, parsedUrl) {
     if (route === '/api/friends/add' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const me = (body.username || '').trim().toLowerCase();
-      const target = (body.friendUsername || '').trim().toLowerCase().replace(/^@/, '');
+      let target = (body.friendUsername || '').trim().toLowerCase().replace(/^@/, '');
       if (!me || !target) return sendJson(res, 400, { success: false, message: 'Ingresa un @username válido.' });
       if (me === target) return sendJson(res, 400, { success: false, message: 'No puedes agregarte a ti mismo.' });
 
-      const targetAccount = db.users[target];
-      if (!targetAccount) {
+      const found = await findUserAccountAsync(target);
+      if (!found || !found.account) {
         return sendJson(res, 404, {
           success: false,
           message: `No existe ninguna cuenta real registrada con el usuario @${target}.`
         });
       }
+      target = found.key;
+      const targetAccount = found.account;
 
       if (!db.friends[me]) db.friends[me] = [];
       if (!db.friends[target]) db.friends[target] = [];
@@ -1297,14 +1331,15 @@ async function handleApiRequest(req, res, parsedUrl) {
     if (route === '/api/collab/invite' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const me = (body.username || '').trim().toLowerCase();
-      const target = (body.targetUsername || '').trim().toLowerCase().replace(/^@/, '');
+      let target = (body.targetUsername || '').trim().toLowerCase().replace(/^@/, '');
       const roomId = (body.roomId || '').trim().toUpperCase();
       const roomName = (body.roomName || `Proyecto de @${me}`).trim();
 
-      const targetAccount = db.users[target];
-      if (!targetAccount) {
+      const found = await findUserAccountAsync(target);
+      if (!found || !found.account) {
         return sendJson(res, 404, { success: false, message: `El usuario @${target} no existe.` });
       }
+      target = found.key;
 
       if (!db.collabRooms[roomId]) {
         db.collabRooms[roomId] = {

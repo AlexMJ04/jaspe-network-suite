@@ -10101,13 +10101,20 @@ class App {
   updateDiagnosticsUI() {
     const list = document.getElementById('diagnostics-list');
     const badge = document.getElementById('error-count-badge');
-    const errors = this.engine.runDiagnostics ? this.engine.runDiagnostics() : [];
+    const sugBadge = document.getElementById('suggestion-count-badge');
+    const allItems = this.engine.runDiagnostics ? this.engine.runDiagnostics() : [];
+    const realErrors = allItems.filter(it => it.severity !== 'SUGGESTION');
+    const suggestions = allItems.filter(it => it.severity === 'SUGGESTION');
 
-    if (badge) badge.innerText = errors.length.toString();
+    if (badge) badge.innerText = realErrors.length.toString();
+    if (sugBadge) {
+      sugBadge.innerText = suggestions.length.toString();
+      sugBadge.style.display = suggestions.length > 0 ? 'inline-flex' : 'none';
+    }
     if (!list) return;
     list.innerHTML = '';
 
-    if (errors.length === 0) {
+    if (allItems.length === 0) {
       list.innerHTML = `
         <div class="diag-card success-card">
           <span class="diag-icon">
@@ -10122,13 +10129,16 @@ class App {
       return;
     }
 
-    errors.forEach(err => {
+    allItems.forEach(err => {
       const card = document.createElement('div');
       const isDanger = err.severity === 'DANGER';
-      card.className = `diag-card ${isDanger ? 'danger-card' : 'warning-card'}`;
-      const iconSvg = isDanger
-        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
-        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
+      const isSuggestion = err.severity === 'SUGGESTION';
+      card.className = `diag-card ${isSuggestion ? 'success-card' : (isDanger ? 'danger-card' : 'warning-card')}`;
+      const iconSvg = isSuggestion
+        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`
+        : (isDanger
+          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.2"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`
+          : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`);
 
       card.style.display = 'flex';
       card.style.alignItems = 'center';
