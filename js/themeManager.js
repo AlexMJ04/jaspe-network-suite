@@ -738,9 +738,22 @@
             color: ${spec.textPrimary} !important;
           }
           #home-hub-view button[style*="background:#2563eb"],
+          #home-hub-view #btn-hub-go-canvas,
           #home-hub-view .btn-go-canvas {
-            background: #2563eb !important;
+            background: ${spec.accent} !important;
+            background-color: ${spec.accent} !important;
+            background-image: none !important;
+            border-color: ${spec.accent} !important;
             color: #ffffff !important;
+          }
+          #home-hub-view #hub-btn-tutorial {
+            background: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.accent} !important;
+          }
+          #home-hub-view #hub-btn-tutorial:hover {
+            background: ${spec.bg700} !important;
+            color: ${spec.textPrimary} !important;
           }
 
           /* Explicit Zero-Dark-Strip Overrides for CAD Header, MCP Tabs/Banner & Labs Scrollbar */
@@ -781,6 +794,142 @@
           body.theme-light-mode #labs-list-sidebar::-webkit-scrollbar-thumb,
           body.theme-light-mode #lab-active-content::-webkit-scrollbar-thumb {
             background: ${spec.borderLight} !important;
+          }
+
+          /* 1. CAD Zones & Budget BOM (100% Light surface, zero dark strips or boxes) */
+          body.theme-light-mode .cad-dialog-box,
+          body.theme-light-mode .budget-dialog-box,
+          body.theme-light-mode #cad-main-window-box,
+          body.theme-light-mode #budget-main-window-box,
+          body.theme-light-mode #budget-main-window-box > div,
+          body.theme-light-mode #budget-main-window-box div:not(.win-btn):not(.window-controls):not(#budget-sync-badge):not([style*="border-radius:50%"]),
+          body.theme-light-mode #budget-main-window-box table,
+          body.theme-light-mode #budget-main-window-box thead,
+          body.theme-light-mode #budget-main-window-box tbody,
+          body.theme-light-mode #budget-main-window-box tr,
+          body.theme-light-mode #budget-main-window-box td,
+          body.theme-light-mode #budget-main-window-box th {
+            background: ${spec.bg800} !important;
+            background-color: ${spec.bg800} !important;
+            background-image: none !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          body.theme-light-mode #budget-main-window-box th,
+          body.theme-light-mode #budget-main-window-box .cad-dialog-header {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+          }
+
+          /* 2. AI Assistant (#modal-asistente-ia — full Light surface) */
+          body.theme-light-mode #modal-asistente-ia .modal-box,
+          body.theme-light-mode #modal-asistente-ia .ai-gemini-box,
+          body.theme-light-mode #modal-asistente-ia .ai-chat-body,
+          body.theme-light-mode #modal-asistente-ia .ai-chat-thread,
+          body.theme-light-mode #modal-asistente-ia .ai-chat-input-bar {
+            background: ${spec.bg800} !important;
+            background-color: ${spec.bg800} !important;
+            background-image: none !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          body.theme-light-mode #modal-asistente-ia .ai-chat-header,
+          body.theme-light-mode #modal-asistente-ia .ai-suggestions-bar,
+          body.theme-light-mode #modal-asistente-ia .ai-msg-bubble,
+          body.theme-light-mode #modal-asistente-ia .ai-chip-pill,
+          body.theme-light-mode #modal-asistente-ia .ai-input-wrapper {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            background-image: none !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderLight} !important;
+          }
+          body.theme-light-mode #modal-asistente-ia .ai-title,
+          body.theme-light-mode #modal-asistente-ia .ai-status-row,
+          body.theme-light-mode #modal-asistente-ia .ai-msg-text,
+          body.theme-light-mode #modal-asistente-ia .ai-msg-name {
+            color: ${spec.textPrimary} !important;
+          }
+
+          /* 3. Device Config Sidebar (.cfg-nav-item), Physical/Modules, Attributes, IoT, Services, GUI & Desktop OS (PC/Laptop/Phone/TV) */
+          body.theme-light-mode #devpane-config,
+          body.theme-light-mode #devpane-config > div,
+          body.theme-light-mode #devpane-physical,
+          body.theme-light-mode #devpane-physical .hardware-view-container,
+          body.theme-light-mode #devpane-physical .hardware-topbar,
+          body.theme-light-mode .modules-catalog-header,
+          body.theme-light-mode .module-spec-card,
+          body.theme-light-mode #devpane-attributes,
+          body.theme-light-mode .attributes-card-wrapper,
+          body.theme-light-mode #devpane-iot,
+          body.theme-light-mode #devpane-iot > div,
+          body.theme-light-mode #iot-actuator-section,
+          body.theme-light-mode #iot-sensor-section,
+          body.theme-light-mode #devpane-services,
+          body.theme-light-mode #devpane-services > div,
+          body.theme-light-mode #devpane-gui,
+          body.theme-light-mode #devpane-gui > div,
+          body.theme-light-mode #devpane-desktop,
+          body.theme-light-mode #devpane-desktop > div,
+          body.theme-light-mode .desktop-app-icons,
+          body.theme-light-mode .app-icon-item {
+            background: ${spec.bg800} !important;
+            background-color: ${spec.bg800} !important;
+            background-image: none !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          body.theme-light-mode .modules-catalog-header,
+          body.theme-light-mode .module-spec-card,
+          body.theme-light-mode .app-icon-item {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+          }
+          body.theme-light-mode .cfg-nav-item,
+          body.theme-light-mode .cfg-nav-item.active,
+          body.theme-light-mode #devpane-attributes label,
+          body.theme-light-mode #devpane-attributes span,
+          body.theme-light-mode #devpane-attributes h4,
+          body.theme-light-mode .modules-catalog-header h4,
+          body.theme-light-mode .modules-catalog-header span,
+          body.theme-light-mode .module-spec-card h4,
+          body.theme-light-mode .module-spec-card p,
+          body.theme-light-mode .module-spec-card span,
+          body.theme-light-mode .app-icon-item span,
+          body.theme-light-mode .app-icon-item strong {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode .cfg-nav-item.active {
+            background: ${spec.bg700} !important;
+            border-left-color: ${spec.accent} !important;
+            font-weight: 700 !important;
+          }
+
+          /* 4. Used Devices Panel Header & Acciones Rápidas (High Contrast) */
+          body.theme-light-mode #side-panel .blender-prop-nav-header,
+          body.theme-light-mode #side-panel .blender-prop-nav-header span {
+            background: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          body.theme-light-mode #side-panel .btn-blender-action {
+            background: ${spec.bg850} !important;
+            background-color: ${spec.bg850} !important;
+            color: ${spec.textPrimary} !important;
+            border: 1px solid ${spec.borderLight} !important;
+            font-weight: 700 !important;
+          }
+          body.theme-light-mode #side-panel .btn-blender-action:hover {
+            background: ${spec.bg700} !important;
+            border-color: ${spec.accent} !important;
+          }
+          body.theme-light-mode #side-panel .btn-blender-action span {
+            color: ${spec.textPrimary} !important;
+          }
+          body.theme-light-mode #side-panel #prop-btn-delete,
+          body.theme-light-mode #side-panel #prop-btn-delete span {
+            color: #b91c1c !important;
+            border-color: rgba(185, 28, 28, 0.45) !important;
           }
 
           /* Complete Light Coverage for ALL App Windows & Dynamic Panels:

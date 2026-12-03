@@ -4238,18 +4238,20 @@ input[type="radio"] {
 /* 5. MCP Server Tabs & External Client Guide */
 .mcp-tabs-nav {
   display: flex;
-  gap: 8px;
-  padding: 8px 18px 0;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
   background: var(--blender-dark-900, #0d1524);
   border-bottom: 1px solid var(--blender-border-dark, #1e2b3e);
 }
 
 .mcp-nav-tab {
-  background: transparent;
+  background: var(--blender-dark-800, #161e2e);
   color: var(--text-secondary, #94a3b8);
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 8px 14px;
+  border: 1px solid var(--blender-border-light, #334155);
+  border-radius: 6px;
+  padding: 6px 14px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -4258,11 +4260,13 @@ input[type="radio"] {
 
 .mcp-nav-tab:hover {
   color: var(--text-primary, #f1f5f9);
+  border-color: var(--blender-orange, #ea7600);
 }
 
 .mcp-nav-tab.active {
-  color: var(--blender-orange, #fbbf24);
-  border-bottom-color: var(--blender-orange, #f59e0b);
+  background: var(--blender-orange, #ea7600);
+  color: #ffffff;
+  border-color: var(--blender-orange, #ea7600);
 }
 
 .mcp-guide-banner {
@@ -4706,8 +4710,8 @@ input[type="radio"] {
 .blender-prop-nav-header {
   height: 38px;
   min-height: 38px;
-  background: #181818 !important;
-  border-bottom: 1px solid #282828 !important;
+  background: var(--blender-dark-850, #181818) !important;
+  border-bottom: 1px solid var(--blender-border-dark, #282828) !important;
 }
 
 .btn-prop-back:hover {

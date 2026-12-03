@@ -815,7 +815,7 @@
             </div>
             ${showOnboardingBtn ? `
             <div>
-              <button class="hub-section-action-btn" id="hub-btn-tutorial" style="border-color:var(--blender-orange);color:#ffaa55;padding:7px 14px;font-size:12px">
+              <button class="hub-section-action-btn" id="hub-btn-tutorial" style="border-color:var(--blender-orange);color:var(--text-primary);padding:7px 14px;font-size:12px">
                 ✦ Guía y Onboarding Interactivo
               </button>
             </div>
