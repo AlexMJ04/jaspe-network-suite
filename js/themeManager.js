@@ -718,7 +718,6 @@
           .hub-action-card, .hub-section-block, .hub-hero-banner, .hub-project-item,
           #home-hub-view .hub-hero-banner,
           #home-hub-view .hub-action-card,
-          #home-hub-view .hub-section-block > div,
           #home-hub-view [style*="background:#1"],
           #home-hub-view [style*="background:#0"],
           #home-hub-view [style*="background: #1"],
@@ -729,6 +728,13 @@
             border: 1px solid ${spec.borderDark} !important;
             color: ${spec.textPrimary} !important;
           }
+          #home-hub-view .hub-section-header {
+            border-bottom: 1px solid ${spec.borderDark} !important;
+            border-top: none !important;
+            border-left: none !important;
+            border-right: none !important;
+            background: transparent !important;
+          }
           #home-hub-view .hub-hero-banner *,
           #home-hub-view .hub-action-card *,
           #home-hub-view .hub-action-card h4,
@@ -737,14 +743,19 @@
           #home-hub-view .hub-section-block * {
             color: ${spec.textPrimary} !important;
           }
+          #home-hub-view #hub-btn-goto-canvas,
           #home-hub-view button[style*="background:#2563eb"],
-          #home-hub-view #btn-hub-go-canvas,
           #home-hub-view .btn-go-canvas {
             background: ${spec.accent} !important;
             background-color: ${spec.accent} !important;
             background-image: none !important;
             border-color: ${spec.accent} !important;
             color: #ffffff !important;
+          }
+          #home-hub-view #hub-btn-goto-canvas *,
+          #home-hub-view #hub-btn-goto-canvas svg {
+            color: #ffffff !important;
+            stroke: #ffffff !important;
           }
           #home-hub-view #hub-btn-tutorial {
             background: ${spec.bg850} !important;
@@ -1027,6 +1038,38 @@
             background-color: ${spec.bg850} !important;
             color: ${spec.textPrimary} !important;
             border-color: ${spec.borderDark} !important;
+          }
+
+          /* Preserve high-contrast bright text inside ALL CLI / Nmap / Code Terminals */
+          body.theme-light-mode .cli-output,
+          body.theme-light-mode #dialog-cli-screen,
+          body.theme-light-mode .cli-terminal,
+          body.theme-light-mode .ios-terminal,
+          body.theme-light-mode #nmap-terminal-output {
+            background: #0d1117 !important;
+            background-color: #0d1117 !important;
+            color: #e2e8f0 !important;
+            border-color: ${spec.borderDark} !important;
+          }
+          body.theme-light-mode .cli-output .cli-line,
+          body.theme-light-mode #dialog-cli-screen .cli-line,
+          body.theme-light-mode .cli-output div,
+          body.theme-light-mode .cli-output span,
+          body.theme-light-mode .cli-terminal *,
+          body.theme-light-mode .ios-terminal * {
+            color: #e2e8f0 !important;
+          }
+          body.theme-light-mode .cli-output .cli-line.sys-msg,
+          body.theme-light-mode #dialog-cli-screen .cli-line.sys-msg {
+            color: #38bdf8 !important;
+          }
+          body.theme-light-mode .cli-output .cli-line.err-msg,
+          body.theme-light-mode #dialog-cli-screen .cli-line.err-msg {
+            color: #f87171 !important;
+          }
+          body.theme-light-mode .cli-output .cli-line.ok-msg,
+          body.theme-light-mode #dialog-cli-screen .cli-line.ok-msg {
+            color: #4ade80 !important;
           }
 
           /* MCP Code Header & Step Description (Light Mode) */

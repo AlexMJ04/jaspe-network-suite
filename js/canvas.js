@@ -1045,9 +1045,10 @@ class CanvasRenderer {
         if (window.app) window.app.duplicateSelectedNodes();
       }
 
-      // Delete, Backspace, Supr, Del, or X - Delete selected nodes
-      const isDeleteKey = e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Supr' || e.key === 'Del' || e.code === 'Delete' || e.code === 'Backspace' || e.key === 'x';
-      if (isDeleteKey && !this._isInputFocused()) {
+      // Delete / Supr - Delete selected nodes (ONLY when NOT typing in any input/text/table and NOT editing/selecting text box)
+      const isDeleteKey = e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Supr' || e.key === 'Del' || e.code === 'Delete' || e.code === 'Backspace';
+      const isEditingRichText = Boolean(window.canvasTextAndTables?.editingTextId || window.canvasTextAndTables?.editingTableId || window.canvasTextAndTables?.selectedId);
+      if (isDeleteKey && !this._isInputFocused() && !isEditingRichText) {
         if (this.selectedConduitId) {
           e.preventDefault();
           this.engine.deleteConduit(this.selectedConduitId);
@@ -1107,13 +1108,15 @@ class CanvasRenderer {
         document.getElementById('menu-new')?.click();
       }
 
-      // P - PDU Ping tool
-      if (matchShortcut('pdu_ping', () => (e.key === 'p' || e.key === 'P') && !this._isInputFocused() && !e.ctrlKey)) {
+      // Ctrl+P - PDU Ping tool (requires Ctrl so typing plain letters never triggers tools)
+      if (!this._isInputFocused() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
         document.getElementById('tool-pdu-simple')?.click();
       }
 
-      // N - Note tool
-      if (matchShortcut('note_tool', () => (e.key === 'n' || e.key === 'N') && !this._isInputFocused() && !e.ctrlKey)) {
+      // Ctrl+Shift+N - Note tool (requires Ctrl so typing plain letters never triggers tools)
+      if (!this._isInputFocused() && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
         document.getElementById('tool-note')?.click();
       }
     });
@@ -1165,7 +1168,14 @@ class CanvasRenderer {
 
   _isInputFocused() {
     const el = document.activeElement;
-    return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+    if (!el) return false;
+    return Boolean(
+      el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable ||
+      el.closest?.('[contenteditable="true"]')
+    );
   }
   _finishBoxSelect(addToExisting) {
     if (!this.boxSelectStart || !this.boxSelectCurrent) return;
