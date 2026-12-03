@@ -56,6 +56,7 @@ function createEmptyDb() {
     users: {},        // username -> { fullName, username, email, birthdate, password, role, avatar, authProvider, createdAt }
     friends: {},      // username -> [friendUsername, ...]
     collabRooms: {},  // roomId -> { id, name, owner, members: [], permissions: { canMoveNodes, canAddNodes, canConnectCables }, topology: null, updatedAt }
+    userProjects: {}, // username -> [{ id, name, storage: 'cloud', updatedAt, nodesCount, linksCount, data }]
     classrooms: [],   // [{ id, code, name, teacher, teacherName, isLan, students: [], groups: [] }]
     lanGrades: {},    // stationKey/username -> { name, username, stationId, grade, feedback, updatedAt }
     lanGroups: [],    // [{ id, name, members: [stationIdOrUsername], topology: null, createdAt }]
@@ -1165,6 +1166,53 @@ async function handleApiRequest(req, res, parsedUrl) {
       const safeUser = rec ? Object.assign({}, rec) : null;
       if (safeUser) delete safeUser.password;
       return sendJson(res, 200, { success: true, user: safeUser });
+    }
+
+    // 2.5 PERSONAL CLOUD PROJECTS (Per-User Cloud Persistence + Auto-Save)
+    if (route === '/api/projects/list' && req.method === 'GET') {
+      const u = (parsedUrl.searchParams.get('username') || '').trim().toLowerCase();
+      if (!db.userProjects) db.userProjects = {};
+      const list = Array.isArray(db.userProjects[u]) ? db.userProjects[u] : [];
+      const sorted = [...list].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+      return sendJson(res, 200, { success: true, projects: sorted });
+    }
+
+    if (route === '/api/projects/save' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const u = (body.username || '').trim().toLowerCase();
+      const proj = body.project;
+      if (!u || !proj || !proj.id) {
+        return sendJson(res, 400, { success: false, message: 'Datos de proyecto incompletos.' });
+      }
+      if (!db.userProjects) db.userProjects = {};
+      if (!Array.isArray(db.userProjects[u])) db.userProjects[u] = [];
+      const record = {
+        id: String(proj.id),
+        name: String(proj.name || 'Proyecto de Red').slice(0, 120),
+        storage: 'cloud',
+        updatedAt: proj.updatedAt || new Date().toISOString(),
+        nodesCount: Number(proj.nodesCount) || 0,
+        linksCount: Number(proj.linksCount) || 0,
+        data: proj.data || ''
+      };
+      const idx = db.userProjects[u].findIndex(p => p.id === record.id);
+      if (idx >= 0) db.userProjects[u][idx] = record;
+      else db.userProjects[u].unshift(record);
+      db.userProjects[u].sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+      if (db.userProjects[u].length > 40) db.userProjects[u].length = 40;
+      saveDb(true);
+      return sendJson(res, 200, { success: true, project: record });
+    }
+
+    if (route === '/api/projects/delete' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const u = (body.username || '').trim().toLowerCase();
+      const projectId = String(body.projectId || '');
+      if (u && projectId && db.userProjects && Array.isArray(db.userProjects[u])) {
+        db.userProjects[u] = db.userProjects[u].filter(p => p.id !== projectId);
+        saveDb(true);
+      }
+      return sendJson(res, 200, { success: true });
     }
 
     // 3. ONLINE FRIENDS & COLLABORATIVE ROOMS (Strictly real registered accounts)

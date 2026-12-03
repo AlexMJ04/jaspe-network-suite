@@ -128,10 +128,13 @@
     }
 
     /* ------------------------------------------------------------------------
-       PER-USER SCOPED PROJECTS (ZERO SAMPLE / ZERO INVENTED PROJECTS)
+       PER-USER SCOPED PROJECTS (CLOUD + LOCAL, AUTO-SORTED & AUTO-SAVED)
        ------------------------------------------------------------------------ */
     clearGuestProjects() {
       this._guestMemoryProjects = [];
+      this.activeProjectId = null;
+      this.activeProjectSource = null;
+      this._activeFileHandle = null;
     }
 
     _getUserProjectsKey() {
@@ -141,46 +144,94 @@
       return 'jaspe_user_projects_' + String(keyId || 'default').toLowerCase();
     }
 
-    getProjects() {
-      const storageKey = this._getUserProjectsKey();
-      if (!storageKey) {
-        return this._guestMemoryProjects;
-      }
-      try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) return parsed;
-        }
-      } catch (e) { }
-      return [];
+    _getApiBase() {
+      return window.authManager?.getApiBase?.() || ((window.location.protocol === 'file:' || !window.location.host) ? 'http://localhost:8080' : window.location.origin);
     }
 
-    saveProjects(projects) {
-      const storageKey = this._getUserProjectsKey();
-      if (!storageKey) {
-        this._guestMemoryProjects = projects;
-        return;
-      }
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(projects));
-      } catch (e) { }
-    }
-
-    saveCurrentAsProject(name = 'Proyecto de Red') {
-      if (!window.app || !window.app.engine) return;
-      const projects = this.getProjects();
-      const serialized = (typeof ExportImportManager !== 'undefined' && ExportImportManager.exportToJSON)
+    _serializeCurrent() {
+      if (!window.app || !window.app.engine) return '';
+      return (typeof ExportImportManager !== 'undefined' && ExportImportManager.exportToJSON)
         ? ExportImportManager.exportToJSON(window.app.engine)
         : JSON.stringify({
           version: '2026.1',
           nodes: Array.from(window.app.engine.nodes.values()),
           links: window.app.engine.links
         });
+    }
+
+    getProjects() {
+      const storageKey = this._getUserProjectsKey();
+      const rawList = !storageKey
+        ? (this._guestMemoryProjects || [])
+        : (() => {
+            try {
+              const raw = localStorage.getItem(storageKey);
+              if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+              }
+            } catch (e) { }
+            return [];
+          })();
+      // Always sort newest saved / edited / opened first
+      return [...rawList].sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+    }
+
+    saveProjects(projects) {
+      const sorted = [...projects].sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+      const storageKey = this._getUserProjectsKey();
+      if (!storageKey) {
+        this._guestMemoryProjects = sorted;
+        return;
+      }
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(sorted));
+      } catch (e) { }
+    }
+
+    async syncCloudProjects(shouldRender = false) {
+      const u = window.authManager?.getCurrentUser?.();
+      if (!u || u.isGuest || u.isLanMode || !u.username) return;
+      try {
+        const resp = await fetch(`${this._getApiBase()}/api/projects/list?username=${encodeURIComponent(u.username)}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        if (!data?.success || !Array.isArray(data.projects)) return;
+
+        const current = this.getProjects();
+        const locals = current.filter(p => (p.storage || 'local') === 'local');
+        const merged = [...data.projects.map(p => Object.assign({}, p, { storage: 'cloud' })), ...locals];
+        this.saveProjects(merged);
+        if (shouldRender && document.body.classList.contains('in-hub')) {
+          this.render();
+        }
+      } catch (e) { }
+    }
+
+    async _pushCloudProject(proj) {
+      const u = window.authManager?.getCurrentUser?.();
+      if (!u || u.isGuest || u.isLanMode || !u.username || !proj) return;
+      try {
+        await fetch(`${this._getApiBase()}/api/projects/save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: u.username, project: proj })
+        });
+      } catch (e) { }
+    }
+
+    async saveCurrentAsProject(name = 'Proyecto de Red', storageOverride = null) {
+      if (!window.app || !window.app.engine) return;
+      const u = window.authManager?.getCurrentUser?.();
+      const canCloud = Boolean(u && !u.isGuest && !u.isLanMode);
+      const storage = storageOverride || (canCloud ? 'cloud' : 'local');
+      const projects = this.getProjects();
+      const serialized = this._serializeCurrent();
 
       const newProj = {
         id: 'proj-' + Date.now() + '-' + Math.floor(Math.random() * 999),
         name: name.trim(),
+        storage,
         updatedAt: new Date().toISOString(),
         nodesCount: window.app.engine.nodes.size,
         linksCount: window.app.engine.links.length,
@@ -188,20 +239,230 @@
       };
       projects.unshift(newProj);
       this.saveProjects(projects);
+
+      this.activeProjectId = newProj.id;
+      this.activeProjectSource = storage;
+      if (storage === 'cloud') {
+        this._activeFileHandle = null;
+        await this._pushCloudProject(newProj);
+      }
+
       this.render();
-      window.app._showToast?.(`Proyecto «${newProj.name}» guardado correctamente.`, 'success');
+      window.app._showToast?.(`Proyecto «${newProj.name}» guardado en ${storage === 'cloud' ? 'la Nube' : 'Local'} (autoguardado activo).`, 'success');
     }
 
-    deleteProject(id) {
+    // Alias used by collaborationEngine "Copia Local" button
+    saveCurrentProject(name = 'Copia Local') {
+      return this.saveCurrentAsProject(name, 'local');
+    }
+
+    async importLocalProject() {
+      const processFile = async (file, fileHandle = null) => {
+        if (!file) return;
+        const text = await file.text();
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch (e) { }
+        if (!parsed || (!parsed.nodes && !parsed.topology)) {
+          window.app?._showToast?.('El archivo seleccionado no es una topología JSON válida.', 'warning');
+          return;
+        }
+        const cleanName = file.name.replace(/\.json$/i, '') || 'Proyecto Local';
+        const nodesCount = Array.isArray(parsed.nodes) ? parsed.nodes.length : Object.keys(parsed.nodes || {}).length;
+        const linksCount = Array.isArray(parsed.links) ? parsed.links.length : 0;
+
+        const projects = this.getProjects();
+        const newProj = {
+          id: 'local-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+          name: cleanName,
+          storage: 'local',
+          fileName: file.name,
+          updatedAt: new Date().toISOString(),
+          nodesCount,
+          linksCount,
+          data: text
+        };
+        projects.unshift(newProj);
+        this.saveProjects(projects);
+        this._activeFileHandle = fileHandle || null;
+        this.activeProjectId = newProj.id;
+        this.activeProjectSource = 'local';
+        this.render();
+        window.app?._showToast?.(`Proyecto local «${cleanName}» añadido${fileHandle ? ' (sobrescritura directa activa)' : ''}.`, 'success');
+      };
+
+      if (typeof window.showOpenFilePicker === 'function') {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            multiple: false,
+            types: [{ description: 'Topología Jaspe JSON', accept: { 'application/json': ['.json'] } }]
+          });
+          if (handle) {
+            const file = await handle.getFile();
+            await processFile(file, handle);
+            return;
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = '.json,application/json';
+      inp.onchange = async () => {
+        if (inp.files && inp.files[0]) await processFile(inp.files[0], null);
+      };
+      inp.click();
+    }
+
+    async saveToLocalFile() {
+      if (!window.app || !window.app.engine) return;
+      const json = this._serializeCurrent();
+      let fileName = 'topologia-jaspe.json';
+      let savedDirectly = false;
+
+      // 1. Direct overwrite if we already have an open local FileSystemFileHandle!
+      if (this._activeFileHandle) {
+        try {
+          const writable = await this._activeFileHandle.createWritable();
+          await writable.write(json);
+          await writable.close();
+          fileName = this._activeFileHandle.name || fileName;
+          savedDirectly = true;
+        } catch (e) {
+          this._activeFileHandle = null;
+        }
+      }
+
+      // 2. Otherwise use showSaveFilePicker when available so Ctrl+S keeps handle for future overwrites
+      if (!savedDirectly && typeof window.showSaveFilePicker === 'function') {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{ description: 'Topología Jaspe JSON', accept: { 'application/json': ['.json'] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(json);
+          await writable.close();
+          this._activeFileHandle = handle;
+          fileName = handle.name || fileName;
+          savedDirectly = true;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      // 3. Fallback to standard download
+      if (!savedDirectly && typeof ExportImportManager !== 'undefined') {
+        ExportImportManager.downloadFile(fileName, json, 'application/json');
+      }
+
+      // Register/Update in Mis Proyectos Recientes as LOCAL (detached from cloud)
+      const cleanName = fileName.replace(/\.json$/i, '');
+      const projects = this.getProjects();
+      let existing = (this.activeProjectSource === 'local' && this.activeProjectId)
+        ? projects.find(p => p.id === this.activeProjectId)
+        : projects.find(p => p.storage === 'local' && p.name === cleanName);
+
+      if (existing) {
+        existing.updatedAt = new Date().toISOString();
+        existing.nodesCount = window.app.engine.nodes.size;
+        existing.linksCount = window.app.engine.links.length;
+        existing.data = json;
+        existing.fileName = fileName;
+        this.activeProjectId = existing.id;
+      } else {
+        const rec = {
+          id: 'local-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+          name: cleanName,
+          storage: 'local',
+          fileName,
+          updatedAt: new Date().toISOString(),
+          nodesCount: window.app.engine.nodes.size,
+          linksCount: window.app.engine.links.length,
+          data: json
+        };
+        projects.unshift(rec);
+        this.activeProjectId = rec.id;
+      }
+      this.activeProjectSource = 'local';
+      this.saveProjects(projects);
+      window.app._showToast?.(
+        savedDirectly
+          ? `💾 Guardado directamente en «${fileName}» (Local + Autoguardado activo).`
+          : `💾 Topología guardada en tu computadora y registrada en Local.`,
+        'success'
+      );
+    }
+
+    scheduleAutoSave() {
+      if (!this.activeProjectId || !window.app?.engine) return;
+      if (this._autoSaveTimer) clearTimeout(this._autoSaveTimer);
+      this._autoSaveTimer = setTimeout(async () => {
+        if (!this.activeProjectId || !window.app?.engine) return;
+        const projects = this.getProjects();
+        const proj = projects.find(p => p.id === this.activeProjectId);
+        if (!proj) return;
+
+        const serialized = this._serializeCurrent();
+        proj.data = serialized;
+        proj.nodesCount = window.app.engine.nodes.size;
+        proj.linksCount = window.app.engine.links.length;
+        proj.updatedAt = new Date().toISOString();
+        this.saveProjects(projects);
+
+        if (proj.storage === 'cloud') {
+          await this._pushCloudProject(proj);
+        } else if (proj.storage === 'local' && this._activeFileHandle) {
+          try {
+            const writable = await this._activeFileHandle.createWritable();
+            await writable.write(serialized);
+            await writable.close();
+          } catch (e) { }
+        }
+      }, 1600);
+    }
+
+    async deleteProject(id) {
       if (!confirm('¿Deseas eliminar este proyecto guardado?')) return;
-      const updated = this.getProjects().filter(p => p.id !== id);
+      const projects = this.getProjects();
+      const target = projects.find(p => p.id === id);
+      const updated = projects.filter(p => p.id !== id);
       this.saveProjects(updated);
+      if (this.activeProjectId === id) {
+        this.activeProjectId = null;
+        this.activeProjectSource = null;
+        this._activeFileHandle = null;
+      }
+      if (target?.storage === 'cloud') {
+        const u = window.authManager?.getCurrentUser?.();
+        if (u && !u.isGuest && !u.isLanMode) {
+          try {
+            await fetch(`${this._getApiBase()}/api/projects/delete`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ username: u.username, projectId: id })
+            });
+          } catch (e) { }
+        }
+      }
       this.render();
     }
 
     loadProject(id) {
-      const proj = this.getProjects().find(p => p.id === id);
+      const projects = this.getProjects();
+      const proj = projects.find(p => p.id === id);
       if (!proj) return;
+
+      // Update last-opened timestamp so it stays at the top
+      proj.updatedAt = new Date().toISOString();
+      this.saveProjects(projects);
+      this.activeProjectId = proj.id;
+      this.activeProjectSource = proj.storage || 'local';
+      if (this.activeProjectSource === 'cloud') {
+        this._activeFileHandle = null;
+        this._pushCloudProject(proj);
+      }
 
       // Local device projects are 100% detached from Cloud Rooms (never alter cloud state)
       if (window.collaborationEngine?.activeCollabRoom) {
@@ -742,18 +1003,32 @@
         `;
       }
 
-      const projectsListHtml = projects.length > 0 ? projects.map(p => `
+      if (!this._cloudSyncedOnce) {
+        this._cloudSyncedOnce = true;
+        this.syncCloudProjects(true);
+      }
+      const trashSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+      const projectsListHtml = projects.length > 0 ? projects.map(p => {
+        const isCloud = (p.storage || 'local') === 'cloud';
+        const badgeStyle = isCloud
+          ? 'background:rgba(14,165,233,0.14);color:#0284c7;border:1px solid rgba(2,132,199,0.4)'
+          : 'background:rgba(234,118,0,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.4)';
+        return `
         <div class="hub-project-item">
           <div class="hub-project-meta">
-            <span class="hub-project-name">${this.escapeHtml(p.name)}</span>
-            <span class="hub-project-details">${p.nodesCount || 0} dispositivos • ${p.linksCount || 0} cables • Guardado: ${new Date(p.updatedAt).toLocaleString()}</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="hub-project-name">${this.escapeHtml(p.name)}</span>
+              <span class="hub-proj-storage-badge" style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;${badgeStyle}">${isCloud ? 'Nube' : 'Local'}</span>
+            </div>
+            <span class="hub-project-details">${p.nodesCount || 0} dispositivos • ${p.linksCount || 0} cables • Última vez: ${new Date(p.updatedAt).toLocaleString()}</span>
           </div>
           <div class="hub-project-actions">
             <button class="hub-btn-open-proj" data-action="load" data-id="${p.id}">Abrir</button>
-            <button class="hub-section-action-btn" data-action="delete" data-id="${p.id}" title="Eliminar">🗑</button>
+            <button class="hub-section-action-btn hub-btn-del-proj" data-action="delete" data-id="${p.id}" title="Eliminar proyecto">${trashSvg}</button>
           </div>
         </div>
-      `).join('') : `
+      `;
+      }).join('') : `
         <div style="text-align:center;padding:24px 16px;background:var(--blender-dark-850,#181818);border:1px dashed var(--blender-border-light,#333);border-radius:6px;color:var(--text-secondary,#888888);font-size:12px">
           No hay proyectos guardados en esta sesión todavía. Diseña una topología en el lienzo y pulsa «Guardar Proyecto Actual».
         </div>
@@ -861,7 +1136,10 @@
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
                   Mis Proyectos Recientes
                 </span>
-                <button class="hub-section-action-btn" id="hub-btn-save-current">Guardar Proyecto Actual</button>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <button class="hub-section-action-btn" id="hub-btn-add-local" title="Abrir archivo .json desde tu computadora y añadirlo a la lista">Añadir desde Local</button>
+                  <button class="hub-section-action-btn" id="hub-btn-save-current" title="Guardar simulación actual en tu Nube personal">Guardar Proyecto Actual</button>
+                </div>
               </div>
 
               <div class="hub-projects-list" id="hub-projects-container">
@@ -1003,9 +1281,14 @@
       const btnSaveCurrent = hubEl.querySelector('#hub-btn-save-current');
       if (btnSaveCurrent) {
         btnSaveCurrent.onclick = () => {
-          const name = prompt('Nombre para guardar este proyecto:', 'Diseño de Red ' + new Date().toLocaleDateString());
+          const name = prompt('Nombre para guardar este proyecto en tu Nube:', 'Diseño de Red ' + new Date().toLocaleDateString());
           if (name && name.trim()) this.saveCurrentAsProject(name);
         };
+      }
+
+      const btnAddLocal = hubEl.querySelector('#hub-btn-add-local');
+      if (btnAddLocal) {
+        btnAddLocal.onclick = () => this.importLocalProject();
       }
 
       hubEl.querySelectorAll('[data-action="load"]').forEach(btn => {

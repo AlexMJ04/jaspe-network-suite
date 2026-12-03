@@ -93,6 +93,19 @@
       };
     }
 
+    _resolveAdaptiveColor(item, fallbackColor) {
+      const defs = this._getThemeDefaults();
+      if (!item || !item.color || item.colorMode === 'auto') return fallbackColor || defs.textColor;
+      const c = String(item.color).trim().toLowerCase();
+      // Monochrome theme defaults automatically adapt between Light & Dark users!
+      const autoDefaults = new Set([
+        '#f8fafc', '#f1f5f9', '#ffffff', '#eceff4', '#cdd6f4', '#ebdbb2', '#e0def4', '#eee8d5', '#fcfcfa', '#abb2bf', '#c0caf5',
+        '#0f172a', '#000000', '#1f2328', '#2e3440', '#3c3836', '#073642', '#111827', '#4c4f69', '#383a42', '#575279', '#575f66'
+      ]);
+      if (autoDefaults.has(c)) return fallbackColor || defs.textColor;
+      return item.color;
+    }
+
     _measureTextWidth(text, fontSize, fontFamily, bold) {
       if (!this._measureCanvas) this._measureCanvas = document.createElement('canvas');
       const ctx = this._measureCanvas.getContext('2d');
@@ -317,7 +330,7 @@
 
       bar.querySelector('#ct-font-family').onchange = (e) => applyStyleChange(it => { it.fontFamily = e.target.value; }, 'Cambió fuente');
       bar.querySelector('#ct-font-size').onchange = (e) => applyStyleChange(it => { it.fontSize = Number(e.target.value); }, 'Cambió tamaño de letra');
-      bar.querySelector('#ct-font-color').oninput = (e) => applyStyleChange(it => { it.color = e.target.value; }, 'Cambió color de texto', false);
+      bar.querySelector('#ct-font-color').oninput = (e) => applyStyleChange(it => { it.color = e.target.value; it.colorMode = 'custom'; }, 'Cambió color de texto', false);
       bar.querySelector('#ct-btn-bold').onclick = () => applyStyleChange(it => { it.bold = !it.bold; }, 'Cambió negrita');
       bar.querySelector('#ct-btn-italic').onclick = () => applyStyleChange(it => { it.italic = !it.italic; }, 'Cambió cursiva');
       bar.querySelector('#ct-btn-underline').onclick = () => applyStyleChange(it => { it.underline = !it.underline; }, 'Cambió subrayado');
@@ -1036,7 +1049,7 @@
         body.contentEditable = isEditing ? 'true' : 'false';
         body.spellcheck = false;
         const wrapCss = t.width ? 'white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;' : 'white-space:pre;';
-        body.style.cssText = `outline:none;min-width:60px;min-height:20px;${wrapCss}font-family:${t.fontFamily};font-size:${t.fontSize}px;line-height:1.35;color:${t.color || defs.textColor};font-weight:${t.bold ? '700' : '400'};font-style:${t.italic ? 'italic' : 'normal'};text-decoration:${t.underline ? 'underline' : 'none'};text-align:${t.align || 'left'}`;
+        body.style.cssText = `outline:none;min-width:60px;min-height:20px;${wrapCss}font-family:${t.fontFamily};font-size:${t.fontSize}px;line-height:1.35;color:${this._resolveAdaptiveColor(t, defs.textColor)};font-weight:${t.bold ? '700' : '400'};font-style:${t.italic ? 'italic' : 'normal'};text-decoration:${t.underline ? 'underline' : 'none'};text-align:${t.align || 'left'}`;
         if (isEditing) {
           body.innerText = t.text || '';
         } else {
@@ -1260,7 +1273,7 @@
             td.contentEditable = isEditing ? 'true' : 'false';
             td.spellcheck = false;
             const bg = rIdx === 0 ? (tb.headerBg || defs.tableHeaderBg) : (tb.cellBg || 'transparent');
-            td.style.cssText = `position:relative;border:${bWidth}px ${bStyle} ${bColor};padding:4px 8px;height:${tb.rowHeights[rIdx] || 28}px;box-sizing:border-box;outline:none;background:${bg};font-weight:${rIdx === 0 ? '700' : (tb.bold ? '700' : '400')};font-style:${tb.italic ? 'italic' : 'normal'};text-decoration:${tb.underline ? 'underline' : 'none'};color:${rIdx === 0 ? (tb.color || defs.tableHeaderColor) : (tb.color || defs.textColor)};user-select:${isEditing ? 'text' : 'none'};vertical-align:middle;overflow-wrap:break-word;word-break:normal`;
+            td.style.cssText = `position:relative;border:${bWidth}px ${bStyle} ${bColor};padding:4px 8px;height:${tb.rowHeights[rIdx] || 28}px;box-sizing:border-box;outline:none;background:${bg};font-weight:${rIdx === 0 ? '700' : (tb.bold ? '700' : '400')};font-style:${tb.italic ? 'italic' : 'normal'};text-decoration:${tb.underline ? 'underline' : 'none'};color:${rIdx === 0 ? this._resolveAdaptiveColor(tb, defs.tableHeaderColor) : this._resolveAdaptiveColor(tb, defs.textColor)};user-select:${isEditing ? 'text' : 'none'};vertical-align:middle;overflow-wrap:break-word;word-break:normal`;
             td.innerText = cellVal || '';
             this._attachAntiImageGuards(td);
 
@@ -1478,6 +1491,7 @@
     }
 
     _syncOut(historyAction) {
+      window.homeHub?.scheduleAutoSave?.();
       window.collaborationEngine?.pushLocalTopologyChange?.(true);
       if (historyAction) {
         window.changeHistoryManager?.record?.(historyAction, 'notes', false);

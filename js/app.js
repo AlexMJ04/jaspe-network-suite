@@ -4953,15 +4953,14 @@ class App {
 
 
     document.getElementById('menu-save')?.addEventListener('click', (e) => {
-
       e?.preventDefault();
-
-      const json = ExportImportManager.exportToJSON(this.engine);
-
-      ExportImportManager.downloadFile('topologia-jaspe.json', json, 'application/json');
-
-      this._showToast('💾 Topología descargada como archivo JSON.', 'success');
-
+      if (window.homeHub && typeof window.homeHub.saveToLocalFile === 'function') {
+        window.homeHub.saveToLocalFile();
+      } else {
+        const json = ExportImportManager.exportToJSON(this.engine);
+        ExportImportManager.downloadFile('topologia-jaspe.json', json, 'application/json');
+        this._showToast('💾 Topología descargada como archivo JSON.', 'success');
+      }
     });
 
 

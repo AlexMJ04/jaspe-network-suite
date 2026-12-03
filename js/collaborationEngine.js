@@ -307,6 +307,9 @@
       // Never push changes if user is in Read-Only supervision or locked by teacher broadcast
       if (window.app?.canvasRenderer?.isReadOnly || window.app?.canvasRenderer?.isLockedByBroadcast) return;
 
+      // Auto-save active personal project (Cloud or Local) seamlessly on any edit
+      window.homeHub?.scheduleAutoSave?.();
+
       const u = window.authManager?.getCurrentUser();
       if (!u || u.isGuest) return;
 
@@ -1539,7 +1542,7 @@
         const vid = wrap.querySelector('#student-webrtc-video-el');
         if (vid) {
           vid.srcObject = stream;
-          vid.play().catch(() => {});
+          vid.play().catch(() => { });
         }
       };
 
@@ -1692,54 +1695,54 @@
     }
 
     _renderActiveRoomBanner() {
-      let banner = document.getElementById('collab-live-room-banner');
+      // Remove legacy floating bottom-right banner so canvas stays 100% unobstructed
+      document.getElementById('collab-live-room-banner')?.remove();
+      const slot = document.getElementById('hud-collab-inline-badge');
+      if (!slot) return;
       if (!this.activeCollabRoom && !this.activeGroupId) {
-        banner?.remove();
+        slot.style.display = 'none';
+        slot.innerHTML = '';
         return;
       }
 
-      if (!banner) {
-        banner = document.createElement('div');
-        banner.id = 'collab-live-room-banner';
-        banner.style.cssText = 'position:fixed;bottom:14px;right:18px;background:rgba(20,20,28,0.95);border:1px solid #a855f7;color:#f3e8ff;padding:7px 14px;border-radius:20px;font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:10px;z-index:9998;box-shadow:0 6px 20px rgba(0,0,0,0.6)';
-        document.body.appendChild(banner);
-      }
+      const isLight = document.body?.classList.contains('theme-light-mode');
+      const pillBg = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.82)';
+      const pillBorder = this.activeGroupId ? '#0284c7' : '#9333ea';
+      const txtCol = isLight ? '#0f172a' : '#f1f5f9';
+      slot.style.display = 'inline-flex';
+      slot.style.cssText = `display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:12px;background:${pillBg};border:1px solid ${pillBorder};color:${txtCol};font-size:10.5px;font-weight:600;pointer-events:auto`;
 
       if (this.activeGroupId) {
-        banner.style.borderColor = '#38bdf8';
-        banner.innerHTML = `
-          <span style="color:#4ade80">●</span>
-          <span>Trabajo en Equipo Activo: <strong style="color:#38bdf8">${this._esc(this.activeGroupName)}</strong></span>
-          <button id="btn-exit-live-room-banner" style="background:#334155;color:#f8fafc;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Trabajar Individual</button>
+        slot.innerHTML = `
+          <span style="color:#22c55e">●</span>
+          <span>${this._esc(this.activeGroupName)}</span>
+          <button id="btn-exit-live-room-banner" title="Trabajar Individual" style="background:transparent;border:none;color:${txtCol};cursor:pointer;font-size:11px;padding:0 2px;opacity:0.75">×</button>
         `;
-        banner.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveWorkGroupSpace();
+        slot.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveWorkGroupSpace();
       } else {
-        banner.style.borderColor = '#a855f7';
         const peerCount = Math.max(1, this.activeRoomPeers.length);
         const u = window.authManager?.getCurrentUser();
         const myKey = (u?.username || '').toLowerCase();
         const isOwner = Boolean(myKey && (this.activeRoomMeta?.owner || '').toLowerCase() === myKey);
-        const roleTag = isOwner ? 'Dueño' : 'Colaborador';
-        banner.innerHTML = `
-          <span style="color:#4ade80">●</span>
-          <span style="display:inline-flex;align-items:center;gap:5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg><strong style="color:#c084fc">${this._esc(this.activeRoomMeta?.name || this.activeCollabRoom)}</strong> <span style="font-size:10px;color:#cbd5e1">(${roleTag} • ${peerCount} en línea)</span></span>
-          ${isOwner ? `<button id="btn-open-member-perms" style="display:inline-flex;align-items:center;gap:4px;background:#1e293b;color:#7dd3fc;border:1px solid #38bdf8;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>Permisos</button>` : ''}
-          <button id="btn-save-detached-local-copy" title="Guardar copia independiente en mi dispositivo (no altera el proyecto en la nube)" style="display:inline-flex;align-items:center;gap:4px;background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>Copia Local</button>
-          <button id="btn-exit-live-room-banner" style="background:#581c87;color:#f3e8ff;border:none;border-radius:4px;padding:2px 8px;font-size:10.5px;cursor:pointer">Salir</button>
+        slot.innerHTML = `
+          <span style="color:#22c55e">●</span>
+          <span>En línea: <strong>${this._esc(this.activeRoomMeta?.name || this.activeCollabRoom)}</strong> (${peerCount})</span>
+          ${isOwner ? `<button id="btn-open-member-perms" title="Permisos de sala" style="background:transparent;border:1px solid #0284c7;color:#0284c7;border-radius:4px;padding:0 5px;font-size:10px;cursor:pointer">Permisos</button>` : ''}
+          <button id="btn-save-detached-local-copy" title="Guardar copia local independiente" style="background:transparent;border:1px solid #16a34a;color:#16a34a;border-radius:4px;padding:0 5px;font-size:10px;cursor:pointer">Copia Local</button>
+          <button id="btn-exit-live-room-banner" title="Salir de la sala" style="background:transparent;border:none;color:${txtCol};cursor:pointer;font-size:11px;padding:0 2px;opacity:0.75">×</button>
         `;
-        const btnPerms = banner.querySelector('#btn-open-member-perms');
+        const btnPerms = slot.querySelector('#btn-open-member-perms');
         if (btnPerms) btnPerms.onclick = () => this.openMemberPermissionsModal();
-        const btnCopy = banner.querySelector('#btn-save-detached-local-copy');
+        const btnCopy = slot.querySelector('#btn-save-detached-local-copy');
         if (btnCopy) {
           btnCopy.onclick = () => {
             const copyName = `${this.activeRoomMeta?.name || this.activeCollabRoom} (Copia Local)`;
             if (window.homeHub && typeof window.homeHub.saveCurrentProject === 'function') {
               window.homeHub.saveCurrentProject(copyName);
-              this.showToast(`💾 Copia local «${copyName}» guardada en tu dispositivo. Al abrirla desde Mis Proyectos quedará 100% independiente de la nube.`, 'success');
             }
           };
         }
-        banner.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveOnlineRoom();
+        slot.querySelector('#btn-exit-live-room-banner').onclick = () => this.leaveOnlineRoom();
       }
     }
 

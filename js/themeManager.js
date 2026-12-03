@@ -743,6 +743,7 @@
           #home-hub-view .hub-section-block * {
             color: ${spec.textPrimary} !important;
           }
+          #home-hub-view .hub-btn-open-proj,
           #home-hub-view #hub-btn-goto-canvas,
           #home-hub-view button[style*="background:#2563eb"],
           #home-hub-view .btn-go-canvas {
@@ -752,19 +753,44 @@
             border-color: ${spec.accent} !important;
             color: #ffffff !important;
           }
-          #home-hub-view #hub-btn-goto-canvas *,
-          #home-hub-view #hub-btn-goto-canvas svg {
+          #home-hub-view .hub-btn-open-proj:hover,
+          #home-hub-view #hub-btn-goto-canvas:hover {
+            filter: brightness(0.92);
+            background: ${spec.accent} !important;
             color: #ffffff !important;
-            stroke: #ffffff !important;
           }
+          #home-hub-view .hub-section-action-btn,
           #home-hub-view #hub-btn-tutorial {
             background: ${spec.bg850} !important;
             color: ${spec.textPrimary} !important;
-            border: 1px solid ${spec.accent} !important;
+            border: 1px solid ${spec.borderLight} !important;
           }
+          #home-hub-view .hub-section-action-btn:hover,
           #home-hub-view #hub-btn-tutorial:hover {
             background: ${spec.bg700} !important;
             color: ${spec.textPrimary} !important;
+            border-color: ${spec.accent} !important;
+          }
+          #home-hub-view #hub-btn-logout-alt {
+            border-color: #ef4444 !important;
+            color: #dc2626 !important;
+          }
+          #home-hub-view #hub-btn-logout-alt:hover {
+            background: rgba(239, 68, 68, 0.12) !important;
+            color: #b91c1c !important;
+            border-color: #dc2626 !important;
+          }
+          #home-hub-view .hub-btn-del-proj {
+            color: #dc2626 !important;
+            border-color: rgba(220, 38, 38, 0.35) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+          }
+          #home-hub-view .hub-btn-del-proj:hover {
+            background: rgba(239, 68, 68, 0.14) !important;
+            color: #b91c1c !important;
+            border-color: #dc2626 !important;
           }
 
           /* Explicit Zero-Dark-Strip Overrides for CAD Header, MCP Tabs/Banner & Labs Scrollbar */
