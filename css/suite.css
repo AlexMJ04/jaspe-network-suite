@@ -511,6 +511,54 @@ body.theme-light .lan-access-desc {
   display: block;
 }
 
+body.theme-light .auth-error-msg {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.auth-password-wrap .auth-input {
+  width: 100%;
+  padding-right: 38px;
+}
+
+.btn-toggle-pass {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--text-secondary, #888888);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-toggle-pass:hover {
+  color: var(--text-primary, #ffffff);
+  background: rgba(128, 128, 128, 0.16);
+}
+
+body.theme-light .btn-toggle-pass {
+  color: #4b5563;
+}
+
+body.theme-light .btn-toggle-pass:hover {
+  color: #111827;
+  background: rgba(0, 0, 0, 0.08);
+}
+
 #home-hub-view.hidden {
   display: none !important;
 }
@@ -1347,7 +1395,8 @@ body.theme-light .lan-access-desc {
    ========================================================================== */
 
 /* 1. Obsidian Slate (Inspirado en Imagen 1: Redes y Diagramas Minimalistas) */
-html[data-theme="obsidian-slate"], body[data-theme="obsidian-slate"] {
+html[data-theme="obsidian-slate"],
+body[data-theme="obsidian-slate"] {
   --blender-dark-900: #121316;
   --blender-dark-850: #16171a;
   --blender-dark-800: #1c1e22;
@@ -1371,7 +1420,8 @@ html[data-theme="obsidian-slate"], body[data-theme="obsidian-slate"] {
 }
 
 /* 2. Engine Graph (Inspirado en Imagen 2: Motor Gráfico & Nodos Visuales) */
-html[data-theme="engine-graph"], body[data-theme="engine-graph"] {
+html[data-theme="engine-graph"],
+body[data-theme="engine-graph"] {
   --blender-dark-900: #121212;
   --blender-dark-850: #181818;
   --blender-dark-800: #202020;
@@ -1395,7 +1445,8 @@ html[data-theme="engine-graph"], body[data-theme="engine-graph"] {
 }
 
 /* 3. Cyber Abyss / APDO (Inspirado en Imagen 3: Dashboard Alta Tecnología Neón) */
-html[data-theme="cyber-abyss"], body[data-theme="cyber-abyss"] {
+html[data-theme="cyber-abyss"],
+body[data-theme="cyber-abyss"] {
   --blender-dark-900: #040810;
   --blender-dark-850: #070d18;
   --blender-dark-800: #0b1325;
@@ -1420,7 +1471,8 @@ html[data-theme="cyber-abyss"], body[data-theme="cyber-abyss"] {
 }
 
 /* 4. Monokai Pro */
-html[data-theme="monokai"], body[data-theme="monokai"] {
+html[data-theme="monokai"],
+body[data-theme="monokai"] {
   --blender-dark-900: #171814;
   --blender-dark-850: #1e1f1c;
   --blender-dark-800: #272822;
@@ -1445,7 +1497,8 @@ html[data-theme="monokai"], body[data-theme="monokai"] {
 }
 
 /* 5. One Dark Pro (VS Code / Atom) */
-html[data-theme="one-dark"], body[data-theme="one-dark"] {
+html[data-theme="one-dark"],
+body[data-theme="one-dark"] {
   --blender-dark-900: #1b1d23;
   --blender-dark-850: #21252b;
   --blender-dark-800: #282c34;
@@ -1470,7 +1523,8 @@ html[data-theme="one-dark"], body[data-theme="one-dark"] {
 }
 
 /* 6. Dracula Official */
-html[data-theme="dracula"], body[data-theme="dracula"] {
+html[data-theme="dracula"],
+body[data-theme="dracula"] {
   --blender-dark-900: #191a21;
   --blender-dark-850: #1e1f29;
   --blender-dark-800: #282a36;
@@ -1495,7 +1549,8 @@ html[data-theme="dracula"], body[data-theme="dracula"] {
 }
 
 /* 7. Tokyo Night */
-html[data-theme="tokyo-night"], body[data-theme="tokyo-night"] {
+html[data-theme="tokyo-night"],
+body[data-theme="tokyo-night"] {
   --blender-dark-900: #13141c;
   --blender-dark-850: #16161e;
   --blender-dark-800: #1a1b26;
@@ -1519,7 +1574,8 @@ html[data-theme="tokyo-night"], body[data-theme="tokyo-night"] {
 }
 
 /* 8. Blender Dark (Default) */
-html[data-theme="blender-dark"], body[data-theme="blender-dark"] {
+html[data-theme="blender-dark"],
+body[data-theme="blender-dark"] {
   --blender-dark-900: #141414;
   --blender-dark-850: #1b1b1b;
   --blender-dark-800: #222222;
@@ -1964,7 +2020,8 @@ html[data-theme="blender-dark"], body[data-theme="blender-dark"] {
   transition: background 0.12s;
 }
 
-.pdu-mini-table tr.pdu-row:hover, .pdu-mini-table tr.pdu-row.selected {
+.pdu-mini-table tr.pdu-row:hover,
+.pdu-mini-table tr.pdu-row.selected {
   background: rgba(56, 189, 248, 0.12);
 }
 
