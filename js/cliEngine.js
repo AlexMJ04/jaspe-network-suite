@@ -8,6 +8,14 @@ function normalizePortName(input, interfaces) {
   const raw = input.trim();
   const clean = raw.toLowerCase().replace(/\s+/g, '');
 
+  // 0. Handle subinterfaces (e.g. GigabitEthernet0/0.10 or fa0/0.10)
+  const dotMatch = clean.match(/^(.+)\.(\d+)$/);
+  if (dotMatch) {
+    const parentPort = normalizePortName(dotMatch[1], interfaces);
+    if (parentPort) return `${parentPort}.${dotMatch[2]}`;
+    return null;
+  }
+
   // 1. Exact match
   for (const p of Object.keys(interfaces)) {
     if (p.toLowerCase() === clean) return p;
@@ -243,9 +251,12 @@ function expandCommand(mode, inputStr) {
         if (args[2] === 'vl' || args[2] === 'vlan') parts[3] = 'vlan';
       }
     }
-    if (cmd === 'encap' || (cmd === 'encapsulation' && args[0]?.startsWith('dot'))) {
+    if (cmd === 'encap' || cmd === 'encapsulation') {
       parts[0] = 'encapsulation';
-      parts[1] = 'dot1Q';
+      if (args[0]?.startsWith('dot')) parts[1] = 'dot1Q';
+      else if (args[0]?.startsWith('fr')) parts[1] = 'frame-relay';
+      else if (args[0]?.startsWith('ppp')) parts[1] = 'ppp';
+      else if (args[0]?.startsWith('hd')) parts[1] = 'hdlc';
     }
     if (cmd === 'chan' || cmd === 'channel-group') {
       parts[0] = 'channel-group';
@@ -818,7 +829,7 @@ class CLIEngine {
         }
       }
 
-      // PING (IPv4 and IPv6)
+      // PING (IPv4 and IPv6) — Real Hop-by-Hop L2/L3 Evaluation
       if (cmd === 'ping') {
         const target = args[0];
         if (!target) {
@@ -828,22 +839,58 @@ class CLIEngine {
         const isIpv6 = target.includes(':');
         output.push('Type escape sequence to abort.');
         output.push(`Sending 5, 100-byte ${isIpv6 ? 'ICMPv6' : 'ICMP'} Echos to ${target}, timeout is 2 seconds:`);
-        
-        let res = { success: false };
+
         if (isIpv6) {
-          res = this.engine.startPingIpv6 ? this.engine.startPingIpv6(nodeId, target) : { success: true };
-        } else {
-          res = this.engine.startPing(nodeId, target);
+          const res = this.engine.startPingIpv6 ? this.engine.startPingIpv6(nodeId, target) : { success: false };
+          if (res.success) {
+            output.push('!!!!!');
+            output.push('Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms');
+          } else {
+            output.push('.....');
+            output.push('Success rate is 0 percent (0/5)');
+          }
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
         }
 
-        if (res.success) {
-          output.push('!!!!!');
-          output.push('Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms');
-        } else {
-          output.push('.....');
-          output.push('Success rate is 0 percent (0/5)');
+        const symbols = [];
+        const rtts = [];
+        let okCount = 0;
+        let lastFailReason = '';
+        for (let i = 0; i < 5; i++) {
+          const probe = this.engine.probeSingleICMP(nodeId, target, { arpFirstDrop: i === 0 });
+          if (probe.success) {
+            symbols.push('!');
+            rtts.push(probe.rttMs || 2);
+            okCount++;
+          } else if (probe.reason === 'NO_ROUTE' || probe.reason === 'NO_GATEWAY') {
+            symbols.push('U');
+            lastFailReason = probe.msg || '';
+          } else {
+            symbols.push('.');
+            lastFailReason = probe.msg || '';
+          }
         }
-        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        const pct = Math.round((okCount / 5) * 100);
+        const symLine = symbols.join('');
+        let statsLine = `Success rate is ${pct} percent (${okCount}/5)`;
+        if (rtts.length > 0) {
+          const minR = Math.min(...rtts);
+          const maxR = Math.max(...rtts);
+          const avgR = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
+          statsLine += `, round-trip min/avg/max = ${minR}/${avgR}/${maxR} ms`;
+        }
+        output.push(symLine);
+        output.push(statsLine);
+        return {
+          output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output),
+          prompt: this.getPromptSymbol(node),
+          progressivePing: {
+            mode: 'ios',
+            symbols,
+            statsLine,
+            failReason: lastFailReason
+          }
+        };
       }
 
       // TRACEROUTE
@@ -854,21 +901,15 @@ class CLIEngine {
           return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
         }
         output.push(`Tracing the route to ${target} over a maximum of 30 hops:`);
-        let targetNode = null;
-        this.engine.nodes.forEach(n => Object.values(n.interfaces).forEach(i => { if (i.ip === target) targetNode = n; }));
-        if (targetNode) {
-          const path = this.engine.findPath(node.id, targetNode.id);
-          if (path) {
-            path.forEach((hopId, idx) => {
-              const hop = this.engine.nodes.get(hopId);
-              const hopIp = Object.values(hop.interfaces).find(i => i.ip)?.ip || '10.0.0.1';
-              output.push(`  ${idx + 1}  ${hopIp} 1 msec 2 msec 1 msec [${hop.name}]`);
-            });
-          } else {
-            output.push('  1  * * * Request timed out.');
-          }
-        } else {
-          output.push('  1  * * * Destination unreachable.');
+        const res = this.engine.resolveL3Route(node.id, target);
+        const hops = res.traceHops || [];
+        hops.forEach((h, idx) => {
+          output.push(`  ${idx + 1}  ${h.ip} 2 msec 1 msec 2 msec [${h.name}]`);
+        });
+        if (res.success && res.targetIface && res.targetNode.id !== node.id) {
+          output.push(`  ${hops.length + 1}  ${res.targetIface.ip} 2 msec 2 msec 1 msec [${res.targetNode.name}]`);
+        } else if (!res.success) {
+          output.push(`  ${hops.length + 1}  * * * ${res.msg || 'Request timed out.'}`);
         }
         return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
       }
@@ -932,24 +973,32 @@ class CLIEngine {
         // 5. show ip route
         if (sub === 'ip' && (sub2 === 'route' || sub2 === 'ro')) {
           output.push('Codes: L - local, C - connected, S - static, R - RIP, O - OSPF, D - EIGRP, B - BGP');
-          output.push('Gateway of last resort is not set');
+          const defaultRt = (node.routingTable || []).find(r => r.network === '0.0.0.0' || r.destination === '0.0.0.0/0');
+          output.push(defaultRt ? `Gateway of last resort is ${defaultRt.nextHop || defaultRt.iface} to network 0.0.0.0` : 'Gateway of last resort is not set');
           output.push('');
           Object.values(node.interfaces).forEach(iface => {
-            if (iface.ip && iface.status === 'UP') {
-              output.push(`C    ${iface.ip}/24 is directly connected, ${iface.name}`);
+            if (iface.ip && this.engine.isPortEffectiveUp(node, iface.name)) {
+              const mask = iface.subnet || iface.mask || '255.255.255.0';
+              const netIp = this.engine.calculateSubnetNetwork(iface.ip, mask);
+              const cidr = this.engine.subnetMaskToCIDR(mask);
+              output.push(`C    ${netIp}/${cidr} is directly connected, ${iface.name}`);
               output.push(`L    ${iface.ip}/32 is directly connected, ${iface.name}`);
             }
           });
           if (node.routingTable) {
             node.routingTable.forEach(r => {
+              const destStr = r.destination && r.destination.includes('/') ? r.destination : `${r.destination}/${this.engine.subnetMaskToCIDR(r.mask || '255.255.255.0')}`;
+              const viaStr = r.nextHop ? `via ${r.nextHop}` : `is directly connected, ${r.iface || 'Serial0/0/0'}`;
               if (r.proto === 'D') {
-                output.push(`D    ${r.destination} [90/28160] via ${r.nextHop}, 00:04:12, ${r.iface || 'GigabitEthernet0/0'}`);
+                output.push(`D    ${destStr} [90/${r.metric || 28160}] ${viaStr}, 00:04:12, ${r.iface || 'GigabitEthernet0/0'}`);
               } else if (r.proto === 'O') {
-                output.push(`O    ${r.destination} [110/2] via ${r.nextHop}, 00:11:30, ${r.iface || 'GigabitEthernet0/0'}`);
+                output.push(`O    ${destStr} [110/${r.metric || 2}] ${viaStr}, 00:11:30, ${r.iface || 'GigabitEthernet0/0'}`);
+              } else if (r.proto === 'R') {
+                output.push(`R    ${destStr} [120/${r.metric || 1}] ${viaStr}, 00:00:18, ${r.iface || 'GigabitEthernet0/0'}`);
               } else if (r.proto === 'B') {
-                output.push(`B    ${r.destination} [20/0] via ${r.nextHop}, 00:22:15`);
+                output.push(`B    ${destStr} [20/0] ${viaStr}, 00:22:15`);
               } else {
-                output.push(`${r.proto || 'S'}    ${r.destination} [1/0] via ${r.nextHop}`);
+                output.push(`${r.proto || 'S'}    ${destStr} [${r.adminDist || 1}/0] ${viaStr}`);
               }
             });
           }
@@ -1080,33 +1129,26 @@ class CLIEngine {
 
         // 11. show ip eigrp neighbors & topology
         if (sub === 'ip' && sub2 === 'eigrp') {
+          this.engine.recomputeEIGRP?.();
           if (sub3 === 'neighbors' || sub3 === 'neigh') {
             output.push(`IP-EIGRP neighbors for process ${node.eigrpConfig?.as || 1}`);
             output.push('H   Address                 Interface       Hold Uptime        SRTT   RTO  Q   Seq');
             output.push('                                            (sec)              (ms)       Cnt  Num');
-            let h = 0;
-            this.engine.links.forEach(l => {
-              if (l.srcNodeId === nodeId || l.dstNodeId === nodeId) {
-                const peerId = (l.srcNodeId === nodeId) ? l.dstNodeId : l.srcNodeId;
-                const peerNode = this.engine.nodes.get(peerId);
-                const localPort = (l.srcNodeId === nodeId) ? l.srcPort : l.dstPort;
-                const peerPort = (l.srcNodeId === nodeId) ? l.dstPort : l.srcPort;
-                const peerIface = peerNode?.interfaces[peerPort];
-                if (peerIface && peerIface.ip && peerNode.eigrpConfig?.as === node.eigrpConfig?.as) {
-                  const pName = localPort.replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').padEnd(15);
-                  output.push(`${h}   ${peerIface.ip.padEnd(23)} ${pName}   14 00:08:42        12   200  0   ${h + 4}`);
-                  h++;
-                }
-              }
+            const nbrs = node.eigrpNeighbors || [];
+            nbrs.forEach((n, h) => {
+              const pName = (n.interface || 'Gi0/0').replace('GigabitEthernet', 'Gi').replace('FastEthernet', 'Fa').padEnd(15);
+              output.push(`${h}   ${(n.address || '').padEnd(23)} ${pName} ${n.hold || 12}   ${n.uptime || '00:05:10'}      ${n.srtt || 14}   ${n.rto || 200}  0   ${n.seq || h + 1}`);
             });
-            if (h === 0) output.push('0   10.0.0.2                Gi0/0             14 00:08:42        12   200  0   4');
+            if (nbrs.length === 0) output.push('% No EIGRP neighbors formed.');
           } else {
-            output.push(`IP-EIGRP Topology Table for AS(${node.eigrpConfig?.as || 1})/ID(10.0.0.1)`);
+            output.push(`IP-EIGRP Topology Table for AS(${node.eigrpConfig?.as || 1})`);
             output.push('Codes: P - Passive, A - Active, U - Update, Q - Query, R - Reply');
-            output.push('P 192.168.1.0/24, 1 successors, FD is 28160');
-            output.push('        via 10.0.0.2 (28160/2816), GigabitEthernet0/0');
-            output.push('P 10.0.0.0/30, 1 successors, FD is 28160');
-            output.push('        via Connected, GigabitEthernet0/0');
+            const dRoutes = (node.routingTable || []).filter(r => r.proto === 'D');
+            if (dRoutes.length === 0) output.push('% No EIGRP topology entries.');
+            dRoutes.forEach(r => {
+              output.push(`P ${r.destination}, 1 successors, FD is ${r.metric || 28160}`);
+              output.push(`        via ${r.nextHop} (${r.metric || 28160}/2816), ${r.iface || 'GigabitEthernet0/0'}`);
+            });
           }
           return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
         }
@@ -1315,8 +1357,10 @@ class CLIEngine {
               output.push(`Internet  ${iface.ip.padEnd(16)} -   ${iface.mac || '0050.7966.0001'}  ARPA   ${iface.name}`);
             }
           });
-          node.arpTable.forEach((mac, ip) => {
-            output.push(`Internet  ${ip.padEnd(16)} 5   ${mac}  ARPA   FastEthernet0/1`);
+          node.arpTable.forEach((entry, ip) => {
+            const macStr = (typeof entry === 'object' && entry !== null) ? (entry.mac || '0050.7966.0001') : String(entry);
+            const ifStr = (typeof entry === 'object' && entry !== null && entry.iface) ? entry.iface : 'FastEthernet0/1';
+            output.push(`Internet  ${ip.padEnd(16)} 5   ${macStr}  ARPA   ${ifStr}`);
           });
           return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
         }
@@ -1393,12 +1437,17 @@ class CLIEngine {
           const targetPort = sub2 ? normalizePortName(sub2, node.interfaces) : null;
           const ifacesToShow = targetPort ? [node.interfaces[targetPort]] : Object.values(node.interfaces);
           ifacesToShow.filter(Boolean).forEach(i => {
-            output.push(`${i.name} is ${i.status === 'UP' ? 'up, line protocol is up' : 'administratively down, line protocol is down'}`);
-            output.push(`  Hardware is FastEthernet, address is ${i.mac || '0050.7966.0001'}`);
+            const isSer = i.name.toLowerCase().startsWith('serial');
+            const isGig = i.name.toLowerCase().startsWith('gigabit');
+            const hwType = isSer ? 'HD64570 Serial' : (isGig ? 'CN Gigabit Ethernet' : 'FastEthernet');
+            const bwText = isSer ? 'MTU 1500 bytes, BW 1544 Kbit/sec, DLY 20000 usec' : (isGig ? 'MTU 1500 bytes, BW 1000000 Kbit/sec, DLY 10 usec' : 'MTU 1500 bytes, BW 100000 Kbit/sec, DLY 100 usec');
+            const encap = (i.encapsulation || (isSer ? 'HDLC' : 'ARPA')).toUpperCase();
+            output.push(`${i.name} is ${this.engine.isPortEffectiveUp(node, i.name) ? 'up, line protocol is up' : 'administratively down, line protocol is down'}`);
+            output.push(`  Hardware is ${hwType}, address is ${i.mac || '0050.7966.0001'}`);
             if (i.description) output.push(`  Description: ${i.description}`);
-            if (i.ip) output.push(`  Internet address is ${i.ip}/${i.subnet || '24'}`);
-            output.push('  MTU 1500 bytes, BW 100000 Kbit/sec, DLY 100 usec');
-            output.push('  Encapsulation ARPA, loopback not set');
+            if (i.ip) output.push(`  Internet address is ${i.ip}/${this.engine.subnetMaskToCIDR(i.subnet || i.mask || '255.255.255.0')}`);
+            output.push(`  ${bwText}`);
+            output.push(`  Encapsulation ${encap}, loopback not set`);
           });
           return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
         }
@@ -1581,22 +1630,41 @@ class CLIEngine {
         return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
       }
 
-      // INTERFACE SELECTION (Supports Ethernet, Serial, Port-channel, Tunnel, Loopback, Vlan)
+      // INTERFACE SELECTION (Supports Ethernet, Serial, Port-channel, Tunnel, Loopback, Vlan, Subinterfaces)
       if (cmd === 'interface' || cmd === 'int') {
         const portStr = args.join('');
         const matchingPort = normalizePortName(portStr, node.interfaces);
         if (matchingPort) {
-          // If interface doesn't exist yet, auto-create virtual interface
           if (!node.interfaces[matchingPort]) {
-            node.interfaces[matchingPort] = {
-              name: matchingPort,
-              status: 'UP',
-              ip: null,
-              subnet: null,
-              mac: '0050.79' + Math.floor(Math.random() * 8999 + 1000).toString(16),
-              mode: 'access',
-              vlan: 1
-            };
+            const dotIdx = matchingPort.lastIndexOf('.');
+            if (dotIdx > 0) {
+              const parentName = matchingPort.slice(0, dotIdx);
+              const subId = parseInt(matchingPort.slice(dotIdx + 1), 10);
+              const parentIface = node.interfaces[parentName];
+              node.interfaces[matchingPort] = {
+                name: matchingPort,
+                parent: parentName,
+                subId: isNaN(subId) ? null : subId,
+                status: 'UP',
+                ip: null,
+                subnet: null,
+                mac: parentIface?.mac || '0050.79' + Math.floor(Math.random() * 8999 + 1000).toString(16),
+                encapsulation: null,
+                vlanId: null,
+                mode: 'subinterface'
+              };
+            } else {
+              node.interfaces[matchingPort] = {
+                name: matchingPort,
+                status: 'UP',
+                ip: null,
+                subnet: null,
+                mac: '0050.79' + Math.floor(Math.random() * 8999 + 1000).toString(16),
+                mode: 'access',
+                switchportMode: 'access',
+                vlan: 1
+              };
+            }
           }
           node.cliState.mode = 'interface';
           node.cliState.currentInterface = matchingPort;
@@ -1607,16 +1675,78 @@ class CLIEngine {
         }
       }
 
-      // STATIC ROUTE IPv4: ip route <dest> <mask> <nextHop>
+      // STATIC ROUTE IPv4: ip route <dest> <mask> <nextHop | exitIface> [AD]
       if (cmd === 'ip' && args[0] === 'route') {
         const dest = args[1];
         const mask = args[2];
-        const nextHop = args[3];
-        if (dest && mask && nextHop) {
-          node.routingTable.push({ destination: dest, mask, nextHop, proto: 'S' });
-          output.push(`% Static route added: ${dest} / ${mask} via ${nextHop}`);
+        const nhOrIf = args[3];
+        const ad = args[4] ? parseInt(args[4], 10) : 1;
+        if (dest && mask && nhOrIf) {
+          const isIpNh = /^(\d{1,3}\.){3}\d{1,3}$/.test(nhOrIf);
+          const resolvedIf = isIpNh ? null : normalizePortName(nhOrIf, node.interfaces);
+          const cidr = this.engine.subnetMaskToCIDR(mask);
+          node.routingTable = node.routingTable || [];
+          node.routingTable.push({
+            destination: `${dest}/${cidr}`,
+            network: dest,
+            mask,
+            nextHop: isIpNh ? nhOrIf : null,
+            iface: resolvedIf || (isIpNh ? undefined : nhOrIf),
+            proto: 'S',
+            adminDist: isNaN(ad) ? 1 : ad
+          });
+          output.push(`% Static route added: ${dest}/${cidr} via ${nhOrIf}`);
           return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
         }
+      }
+      if (cmd === 'no' && args[0] === 'ip' && args[1] === 'route') {
+        const dest = args[2];
+        const mask = args[3];
+        node.routingTable = (node.routingTable || []).filter(r => !(r.proto === 'S' && (r.network === dest || r.destination?.startsWith(dest + '/')) && (!mask || r.mask === mask)));
+        output.push(`% Static route ${dest || ''} removed.`);
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+      }
+
+      // DHCP SERVER CLI: ip dhcp pool <name> / ip dhcp excluded-address
+      if (cmd === 'ip' && args[0] === 'dhcp') {
+        if (args[1] === 'pool' && args[2]) {
+          node.dhcpPools = node.dhcpPools || [];
+          let pool = node.dhcpPools.find(p => p.poolName === args[2]);
+          if (!pool) {
+            pool = { poolName: args[2], network: null, mask: '255.255.255.0', gateway: '', dns: '', excludedIps: [...(node.dhcpExcludedIps || [])], leases: [] };
+            node.dhcpPools.push(pool);
+          }
+          node.cliState.mode = 'dhcp';
+          node.cliState.currentDhcpPool = args[2];
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+        if (args[1] === 'excluded-address' && args[2]) {
+          node.dhcpExcludedIps = node.dhcpExcludedIps || [];
+          const startIp = args[2];
+          const endIp = args[3] || startIp;
+          const sNum = this.engine.ipToLong(startIp);
+          const eNum = this.engine.ipToLong(endIp);
+          for (let cur = sNum; cur <= eNum && cur - sNum < 256; cur++) {
+            const ipStr = this.engine.longToIp(cur);
+            if (!node.dhcpExcludedIps.includes(ipStr)) node.dhcpExcludedIps.push(ipStr);
+            (node.dhcpPools || []).forEach(p => {
+              p.excludedIps = p.excludedIps || [];
+              if (!p.excludedIps.includes(ipStr)) p.excludedIps.push(ipStr);
+            });
+          }
+          output.push(`% Excluded DHCP addresses: ${startIp}${args[3] ? ' - ' + endIp : ''}`);
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+      }
+
+      // NAMED ACL: ip access-list standard|extended <name>
+      if (cmd === 'ip' && args[0] === 'access-list' && (args[1] === 'standard' || args[1] === 'extended') && args[2]) {
+        if (!(node.accessLists instanceof Map)) node.accessLists = new Map();
+        if (!node.accessLists.has(args[2])) node.accessLists.set(args[2], []);
+        node.cliState.mode = 'acl';
+        node.cliState.currentAclName = args[2];
+        node.cliState.currentAclType = args[1];
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
       }
 
       // IPv6 UNICAST ROUTING & STATIC ROUTE
@@ -1980,16 +2110,19 @@ class CLIEngine {
           const mode = args[1]?.toLowerCase();
           if (mode === 'access') {
             iface.mode = 'access';
+            iface.switchportMode = 'access';
             output.push(`% Port ${iface.name} set to ACCESS mode.`);
             return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
           }
           if (mode === 'trunk') {
             iface.mode = 'trunk';
+            iface.switchportMode = 'trunk';
             output.push(`% Port ${iface.name} set to TRUNK mode.`);
             return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
           }
           if (mode === 'dynamic') {
             iface.mode = args[2] === 'desirable' ? 'dynamic desirable' : 'dynamic auto';
+            iface.switchportMode = iface.mode;
             output.push(`% Port ${iface.name} set to ${iface.mode.toUpperCase()}.`);
             return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
           }
@@ -2002,6 +2135,70 @@ class CLIEngine {
             return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
           }
         }
+        if (args[0] === 'trunk' && args[1] === 'allowed' && args[2] === 'vlan') {
+          const val = args.slice(3).join('').toLowerCase();
+          if (val === 'all') {
+            iface.allowedVlans = 'all';
+          } else {
+            iface.allowedVlans = val.split(',').map(x => parseInt(x, 10)).filter(Boolean);
+          }
+          output.push(`% Trunk allowed VLANs on ${iface.name}: ${args.slice(3).join(' ')}`);
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+        if (args[0] === 'trunk' && args[1] === 'native' && args[2] === 'vlan') {
+          const nId = parseInt(args[3], 10);
+          if (nId) {
+            iface.nativeVlan = nId;
+            output.push(`% Trunk native VLAN on ${iface.name} set to ${nId}.`);
+            return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+          }
+        }
+      }
+
+      // ENCAPSULATION DOT1Q / PPP / HDLC
+      if (cmd === 'encapsulation' && args[0] === 'dot1Q') {
+        const vId = parseInt(args[1], 10);
+        if (vId) {
+          iface.encapsulation = 'dot1Q';
+          iface.vlanId = vId;
+          iface.vlan = vId;
+          if (args[2] === 'native') iface.isNativeVlan = true;
+          output.push(`% Encapsulation 802.1Q VLAN ${vId} configured on ${iface.name}.`);
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+      }
+      if (cmd === 'encapsulation' && (args[0] === 'ppp' || args[0] === 'hdlc')) {
+        iface.encapsulation = args[0];
+        output.push(`% Encapsulation ${args[0].toUpperCase()} enabled on ${iface.name}.`);
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+      }
+
+      // IP HELPER-ADDRESS (DHCP Relay) & IP ACCESS-GROUP & IP ADDRESS DHCP
+      if (cmd === 'ip' && args[0] === 'helper-address' && args[1]) {
+        iface.helperAddresses = iface.helperAddresses || [];
+        if (!iface.helperAddresses.includes(args[1])) iface.helperAddresses.push(args[1]);
+        output.push(`% DHCP helper-address ${args[1]} configured on ${iface.name}.`);
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+      }
+      if (cmd === 'ip' && args[0] === 'access-group' && args[1]) {
+        const dir = (args[2] || 'in').toLowerCase();
+        if (dir === 'out') iface.aclOut = args[1];
+        else iface.aclIn = args[1];
+        output.push(`% Access-group ${args[1]} (${dir}) applied on ${iface.name}.`);
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+      }
+      if (cmd === 'ip' && args[0] === 'address' && args[1] === 'dhcp') {
+        const lease = this.engine.requestDHCP(node.id);
+        if (lease) {
+          iface.ip = lease.ip;
+          iface.subnet = lease.subnet;
+          iface.mask = lease.subnet;
+          iface.dhcpEnabled = true;
+          output.push(`%DHCP-6-ADDRESS_ASSIGN: Interface ${iface.name} assigned DHCP address ${lease.ip}, mask ${lease.subnet}`);
+        } else {
+          output.push(`% DHCP address request failed on ${iface.name}.`);
+        }
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
       }
 
       // SPANNING-TREE PORTFAST & BPDUGUARD
@@ -2130,16 +2327,29 @@ class CLIEngine {
         const net = args[0];
         const wild = args[1] || '0.0.0.255';
         const area = args[3] || 0;
-        if (node.cliState.currentRouterProto === 'eigrp') {
+        if (node.cliState.currentRouterProto === 'rip') {
+          node.ripConfig = node.ripConfig || { version: 2, networks: [] };
+          if (net && !node.ripConfig.networks.includes(net)) node.ripConfig.networks.push(net);
+          this.engine.recomputeRIP?.();
+          output.push(`% Network ${net} added to RIP.`);
+        } else if (node.cliState.currentRouterProto === 'eigrp') {
           node.eigrpConfig.networks.push({ network: net, wildcard: wild });
+          this.engine.recomputeEIGRP?.();
           output.push(`% Network ${net} added to EIGRP AS ${node.eigrpConfig.as}`);
         } else if (node.cliState.currentRouterProto === 'bgp') {
           node.bgpConfig.networks.push({ network: net, mask: args[2] || '255.255.255.0' });
           output.push(`% Network ${net} announced in BGP table`);
         } else {
           node.ospfConfig.networks.push({ network: net, wildcard: wild, area });
+          this.engine.recomputeOSPF?.();
           output.push(`% Network ${net} advertised in OSPF Area ${area}`);
         }
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+      }
+      if (cmd === 'version' && node.cliState.currentRouterProto === 'rip') {
+        node.ripConfig = node.ripConfig || { version: 2, networks: [] };
+        node.ripConfig.version = parseInt(args[0], 10) || 2;
+        output.push(`% RIP version set to ${node.ripConfig.version}.`);
         return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
       }
       if (cmd === 'neighbor') {
@@ -2157,6 +2367,41 @@ class CLIEngine {
       if (cmd === 'no' && args[0] === 'auto-summary') {
         node.eigrpConfig.autoSummary = false;
         output.push('% Automatic network summarization disabled.');
+        return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+      }
+    }
+
+    // 6B. DHCP POOL & NAMED ACL SUB-MODES
+    if (node.cliState.mode === 'dhcp') {
+      const pool = (node.dhcpPools || []).find(p => p.poolName === node.cliState.currentDhcpPool);
+      if (pool) {
+        if (cmd === 'network' && args[0]) {
+          pool.network = args[0];
+          pool.mask = args[1] || '255.255.255.0';
+          pool.startIp = this.engine.longToIp(this.engine.ipToLong(args[0]) + 1);
+          output.push(`% DHCP pool ${pool.poolName} network ${pool.network} ${pool.mask}`);
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+        if (cmd === 'default-router' && args[0]) {
+          pool.gateway = args[0];
+          output.push(`% DHCP default-router set to ${args[0]}`);
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+        if (cmd === 'dns-server' && args[0]) {
+          pool.dns = args[0];
+          output.push(`% DHCP dns-server set to ${args[0]}`);
+          return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
+        }
+      }
+    }
+    if (node.cliState.mode === 'acl') {
+      const aclName = node.cliState.currentAclName;
+      if ((cmd === 'permit' || cmd === 'deny') && aclName) {
+        const list = node.accessLists.get(aclName) || [];
+        const srcToken = args[1] === 'host' ? args[2] : (args[0] === 'ip' ? args[1] : args[0]);
+        list.push({ action: cmd, src: srcToken || 'any', srcWildcard: args[2] || '0.0.0.0', dst: args[3] || 'any' });
+        node.accessLists.set(aclName, list);
+        output.push(`% ACL ${aclName} entry added: ${cmd} ${args.join(' ')}`);
         return { output: (pipeClause ? this.applyPipeFilter(output, pipeClause) : output), prompt: this.getPromptSymbol(node) };
       }
     }

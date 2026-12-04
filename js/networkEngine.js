@@ -211,12 +211,11 @@ class NetworkEngine {
     };
     this.packetHistory.unshift(garpPkt);
 
-    // Refresh neighbor ARP tables and switch MAC tables
-    this.nodes.forEach(n => {
-      if (n.id !== nodeId && n.powerOn) {
-        if (n.arpTable && n.arpTable instanceof Map) {
-          n.arpTable.set(iface.ip, { mac: iface.mac, timestamp: Date.now() });
-        }
+    // Refresh neighbor ARP tables only within the same L2 broadcast domain
+    const l2Neighbors = this.getL2DomainNodes ? this.getL2DomainNodes(nodeId, iface.name) : [];
+    l2Neighbors.forEach(({ node: n }) => {
+      if (n.id !== nodeId && n.powerOn && n.arpTable && n.arpTable instanceof Map) {
+        n.arpTable.set(iface.ip, { mac: iface.mac, iface: iface.name, timestamp: Date.now() });
       }
     });
   }
@@ -285,7 +284,7 @@ class NetworkEngine {
     const prevMod = slot.module;
     // Disconnect any links attached to this module's interfaces
     (slot.interfaces || []).forEach(pName => {
-      this.links = this.links.filter(l => !((l.node1.id === node.id && l.port1 === pName) || (l.node2.id === node.id && l.port2 === pName)));
+      this.links = this.links.filter(l => !((l.srcNodeId === node.id && l.srcPort === pName) || (l.dstNodeId === node.id && l.dstPort === pName)));
       delete node.interfaces[pName];
     });
 
@@ -396,11 +395,14 @@ class NetworkEngine {
       telephonyService: { enabled: false, maxEphones: 10, maxDn: 10, ipSource: null, ephones: new Map(), dns: new Map(), dialPeers: [] },
       serialConfig: new Map(),
       frameRelayConfig: { encapsulation: false, lmiType: 'cisco', maps: [] },
-      services: {
-        dhcp: { enabled: true, poolName: 'LAN_POOL', network: '192.168.1.0', mask: '255.255.255.0', startIp: '192.168.1.100', gateway: '192.168.1.1', dns: '192.168.1.100' },
-        dns: { enabled: true, records: { 'cisco.com': '192.168.1.100', 'jaspe.net': '192.168.1.101' } },
-        web: { enabled: true, title: 'Portal Web Corporativo Jaspe' }
-      },
+      services: (() => {
+        const isSrv = Boolean(spec.isServer || (spec.type && spec.type.includes('server')) || (typeKey && typeKey.toUpperCase().includes('SERVER')));
+        return {
+          dhcp: { enabled: isSrv, poolName: 'serverPool', network: '192.168.1.0', mask: '255.255.255.0', startIp: '192.168.1.100', gateway: '192.168.1.1', dns: '192.168.1.100', leases: [] },
+          dns: { enabled: isSrv, records: {} },
+          http: { enabled: isSrv, content: '<!DOCTYPE html><html><body><h1>Servidor Web</h1></body></html>' }
+        };
+      })(),
       macTable: new Map(),
       arpTable: new Map(),
       cliState: {
@@ -839,6 +841,16 @@ class NetworkEngine {
     return this.longToIp(this.ipToLong(ip) & this.ipToLong(mask));
   }
 
+  longToIp(num) {
+    const u = num >>> 0;
+    return [
+      (u >>> 24) & 255,
+      (u >>> 16) & 255,
+      (u >>> 8) & 255,
+      u & 255
+    ].join('.');
+  }
+
   subnetMaskToCIDR(mask) {
     if (!mask) return 24;
     const binary = this.ipToLong(mask).toString(2);
@@ -874,7 +886,11 @@ class NetworkEngine {
     const activeOspfIfaces = new Map();
     routers.forEach(r => {
       const list = [];
-      const routerId = r.ospfConfig?.routerId || Object.values(r.interfaces)[0]?.ip || '1.1.1.1';
+      const activeLoopbacks = Object.values(r.interfaces || {}).filter(i => i.name?.toLowerCase().startsWith('loopback') && i.ip && i.status === 'UP');
+      const activeIps = Object.values(r.interfaces || {}).filter(i => i.ip && i.status === 'UP');
+      const bestIp = (activeLoopbacks.length > 0 ? activeLoopbacks : activeIps)
+        .sort((a, b) => this.ipToLong(b.ip) - this.ipToLong(a.ip))[0]?.ip;
+      const routerId = r.ospfConfig?.routerId || bestIp || '1.1.1.1';
       if (r.ospfConfig?.networks?.length > 0) {
         Object.values(r.interfaces).forEach(ifc => {
           if (ifc.ip && ifc.status === 'UP') {
@@ -897,14 +913,16 @@ class NetworkEngine {
       const listB = activeOspfIfaces.get(l.dstNodeId) || [];
       const ifA = listA.find(item => item.iface.name === l.srcPort);
       const ifB = listB.find(item => item.iface.name === l.dstPort);
-      if (ifA && ifB && ifA.area === ifB.area && this.areSubnetNeighbors(ifA.iface.ip, ifB.iface.ip, ifA.iface.subnet)) {
+      const maskA = ifA?.iface.subnet || ifA?.iface.mask || '255.255.255.0';
+      const maskB = ifB?.iface.subnet || ifB?.iface.mask || '255.255.255.0';
+      if (ifA && ifB && ifA.area === ifB.area && maskA === maskB && this.areSubnetNeighbors(ifA.iface.ip, ifB.iface.ip, maskA)) {
         const nodeA = this.nodes.get(l.srcNodeId);
         const nodeB = this.nodes.get(l.dstNodeId);
         let cost = 1;
         if (l.cableType === 'serial') cost = 64;
         else if (l.srcPort.toLowerCase().includes('fast')) cost = 10;
 
-        const isBGreater = ifB.routerId > ifA.routerId;
+        const isBGreater = this.ipToLong(ifB.routerId) > this.ipToLong(ifA.routerId);
         const stateForA = isBGreater ? 'FULL/DR' : 'FULL/BDR';
         const stateForB = isBGreater ? 'FULL/BDR' : 'FULL/DR';
 
@@ -1012,8 +1030,15 @@ class NetworkEngine {
                 adminDist: 110
               };
               if (!srcRouter.routingTable) srcRouter.routingTable = [];
-              if (!srcRouter.routingTable.some(rt => rt.destination === routeEntry.destination)) {
+              const existingIdx = srcRouter.routingTable.findIndex(rt => rt.destination === routeEntry.destination);
+              if (existingIdx === -1) {
                 srcRouter.routingTable.push(routeEntry);
+              } else {
+                const ex = srcRouter.routingTable[existingIdx];
+                const exAd = ex.adminDist ?? (ex.proto === 'S' ? 1 : 110);
+                if (routeEntry.adminDist < exAd || (routeEntry.adminDist === exAd && routeEntry.metric < (ex.metric ?? Infinity))) {
+                  srcRouter.routingTable[existingIdx] = routeEntry;
+                }
               }
             }
           }
@@ -1045,7 +1070,7 @@ class NetworkEngine {
     groups.forEach((members) => {
       members.sort((a, b) => {
         if (b.priority !== a.priority) return b.priority - a.priority;
-        return b.ip.localeCompare(a.ip);
+        return this.ipToLong(b.ip) - this.ipToLong(a.ip);
       });
 
       members.forEach((m, idx) => {
@@ -1063,6 +1088,203 @@ class NetworkEngine {
           m.cfg.standbyRouter = members[1].ip;
         }
       });
+    });
+  }
+
+  recomputeRIP() {
+    const routers = Array.from(this.nodes.values()).filter(n =>
+      n.powerOn && (n.category === 'routers' || (n.type && n.type.toLowerCase().includes('router')))
+    );
+    routers.forEach(r => {
+      if (r.routingTable) r.routingTable = r.routingTable.filter(route => route.proto !== 'R');
+    });
+
+    const activeRipIfaces = new Map();
+    routers.forEach(r => {
+      const list = [];
+      const ripNets = r.ripConfig?.networks || [];
+      if (ripNets.length > 0) {
+        Object.values(r.interfaces || {}).forEach(ifc => {
+          if (ifc.ip && ifc.status === 'UP') {
+            const matches = ripNets.some(netStr => {
+              const mask = ifc.subnet || ifc.mask || '255.255.255.0';
+              return this.areSubnetNeighbors(ifc.ip, netStr, mask) || this.areSubnetNeighbors(ifc.ip, netStr, '255.255.0.0') || this.areSubnetNeighbors(ifc.ip, netStr, '255.0.0.0');
+            });
+            if (matches) list.push(ifc);
+          }
+        });
+      }
+      activeRipIfaces.set(r.id, list);
+    });
+
+    const ripAdj = [];
+    this.links.forEach(l => {
+      if (l.isFaulted || l.status === 'DOWN') return;
+      const listA = activeRipIfaces.get(l.srcNodeId) || [];
+      const listB = activeRipIfaces.get(l.dstNodeId) || [];
+      const ifA = listA.find(i => i.name === l.srcPort);
+      const ifB = listB.find(i => i.name === l.dstPort);
+      const maskA = ifA?.subnet || ifA?.mask || '255.255.255.0';
+      const maskB = ifB?.subnet || ifB?.mask || '255.255.255.0';
+      if (ifA && ifB && maskA === maskB && this.areSubnetNeighbors(ifA.ip, ifB.ip, maskA)) {
+        ripAdj.push({ r1: l.srcNodeId, if1: ifA, r2: l.dstNodeId, if2: ifB });
+      }
+    });
+
+    routers.forEach(srcRouter => {
+      const dist = new Map([[srcRouter.id, 0]]);
+      const nextHopMap = new Map();
+      const q = [srcRouter.id];
+      while (q.length > 0) {
+        const curr = q.shift();
+        const d = dist.get(curr);
+        if (d >= 15) continue; // RIP max hop = 15
+        for (const adj of ripAdj) {
+          let nb = null, nbIp = null, exitIf = null;
+          if (adj.r1 === curr) { nb = adj.r2; nbIp = adj.if2.ip; exitIf = adj.if1.name; }
+          else if (adj.r2 === curr) { nb = adj.r1; nbIp = adj.if1.ip; exitIf = adj.if2.name; }
+          if (nb && !dist.has(nb)) {
+            dist.set(nb, d + 1);
+            nextHopMap.set(nb, curr === srcRouter.id ? { nextHopIp: nbIp, localIface: exitIf } : nextHopMap.get(curr));
+            q.push(nb);
+          }
+        }
+      }
+
+      for (const [rId, hops] of dist.entries()) {
+        if (rId === srcRouter.id) continue;
+        const targetRouter = this.nodes.get(rId);
+        const hopInfo = nextHopMap.get(rId);
+        if (!targetRouter || !hopInfo) continue;
+        Object.values(targetRouter.interfaces || {}).forEach(ifc => {
+          if (ifc.ip && ifc.status === 'UP') {
+            const mask = ifc.subnet || ifc.mask || '255.255.255.0';
+            const isLocal = Object.values(srcRouter.interfaces || {}).some(sIf => sIf.ip && sIf.status === 'UP' && this.areSubnetNeighbors(sIf.ip, ifc.ip, sIf.subnet || sIf.mask || '255.255.255.0'));
+            if (!isLocal) {
+              const subnetIp = this.calculateSubnetNetwork(ifc.ip, mask);
+              const cidr = this.subnetMaskToCIDR(mask);
+              const routeEntry = {
+                destination: `${subnetIp}/${cidr}`,
+                network: subnetIp,
+                mask,
+                nextHop: hopInfo.nextHopIp,
+                iface: hopInfo.localIface,
+                proto: 'R',
+                metric: hops,
+                adminDist: 120
+              };
+              if (!srcRouter.routingTable) srcRouter.routingTable = [];
+              const idx = srcRouter.routingTable.findIndex(rt => rt.destination === routeEntry.destination);
+              if (idx === -1) srcRouter.routingTable.push(routeEntry);
+              else if ((srcRouter.routingTable[idx].adminDist ?? 120) > 120 || (srcRouter.routingTable[idx].adminDist === 120 && hops < srcRouter.routingTable[idx].metric)) {
+                srcRouter.routingTable[idx] = routeEntry;
+              }
+            }
+          }
+        });
+      }
+    });
+  }
+
+  recomputeEIGRP() {
+    const routers = Array.from(this.nodes.values()).filter(n =>
+      n.powerOn && (n.category === 'routers' || (n.type && n.type.toLowerCase().includes('router')))
+    );
+    routers.forEach(r => {
+      r.eigrpNeighbors = [];
+      if (r.routingTable) r.routingTable = r.routingTable.filter(route => route.proto !== 'D');
+    });
+
+    const activeEigrp = new Map();
+    routers.forEach(r => {
+      const asNum = r.eigrpConfig?.as;
+      const nets = r.eigrpConfig?.networks || [];
+      const list = [];
+      if (asNum && nets.length > 0) {
+        Object.values(r.interfaces || {}).forEach(ifc => {
+          if (ifc.ip && ifc.status === 'UP') {
+            for (const net of nets) {
+              if (this.ipMatchesWildcard(ifc.ip, net.network || net, net.wildcard || '0.0.0.255')) {
+                list.push({ iface: ifc, as: asNum });
+                break;
+              }
+            }
+          }
+        });
+      }
+      activeEigrp.set(r.id, list);
+    });
+
+    const eigrpAdj = [];
+    this.links.forEach(l => {
+      if (l.isFaulted || l.status === 'DOWN') return;
+      const listA = activeEigrp.get(l.srcNodeId) || [];
+      const listB = activeEigrp.get(l.dstNodeId) || [];
+      const ifA = listA.find(x => x.iface.name === l.srcPort);
+      const ifB = listB.find(x => x.iface.name === l.dstPort);
+      const maskA = ifA?.iface.subnet || ifA?.iface.mask || '255.255.255.0';
+      const maskB = ifB?.iface.subnet || ifB?.iface.mask || '255.255.255.0';
+      if (ifA && ifB && ifA.as === ifB.as && maskA === maskB && this.areSubnetNeighbors(ifA.iface.ip, ifB.iface.ip, maskA)) {
+        const nodeA = this.nodes.get(l.srcNodeId);
+        const nodeB = this.nodes.get(l.dstNodeId);
+        nodeA.eigrpNeighbors.push({ address: ifB.iface.ip, interface: ifA.iface.name, hold: 12, uptime: '00:05:10', srtt: 14, rto: 200, qCnt: 0, seq: 1 });
+        nodeB.eigrpNeighbors.push({ address: ifA.iface.ip, interface: ifB.iface.name, hold: 12, uptime: '00:05:10', srtt: 14, rto: 200, qCnt: 0, seq: 1 });
+        eigrpAdj.push({ r1: nodeA.id, if1: ifA.iface, r2: nodeB.id, if2: ifB.iface, cost: l.cableType === 'serial' ? 2170112 : 30720 });
+      }
+    });
+
+    routers.forEach(srcRouter => {
+      const dist = new Map([[srcRouter.id, 0]]);
+      const nextHopMap = new Map();
+      const unvisited = new Set(routers.map(r => r.id));
+      while (unvisited.size > 0) {
+        let curr = null, minD = Infinity;
+        for (const rId of unvisited) {
+          const d = dist.has(rId) ? dist.get(rId) : Infinity;
+          if (d < minD) { minD = d; curr = rId; }
+        }
+        if (!curr || minD === Infinity) break;
+        unvisited.delete(curr);
+        for (const adj of eigrpAdj) {
+          let nb = null, nbIp = null, exitIf = null;
+          if (adj.r1 === curr) { nb = adj.r2; nbIp = adj.if2.ip; exitIf = adj.if1.name; }
+          else if (adj.r2 === curr) { nb = adj.r1; nbIp = adj.if1.ip; exitIf = adj.if2.name; }
+          if (nb && unvisited.has(nb) && minD + adj.cost < (dist.get(nb) ?? Infinity)) {
+            dist.set(nb, minD + adj.cost);
+            nextHopMap.set(nb, curr === srcRouter.id ? { nextHopIp: nbIp, localIface: exitIf } : nextHopMap.get(curr));
+          }
+        }
+      }
+      for (const [rId, metric] of dist.entries()) {
+        if (rId === srcRouter.id) continue;
+        const targetRouter = this.nodes.get(rId);
+        const hopInfo = nextHopMap.get(rId);
+        if (!targetRouter || !hopInfo) continue;
+        Object.values(targetRouter.interfaces || {}).forEach(ifc => {
+          if (ifc.ip && ifc.status === 'UP') {
+            const mask = ifc.subnet || ifc.mask || '255.255.255.0';
+            const isLocal = Object.values(srcRouter.interfaces || {}).some(sIf => sIf.ip && sIf.status === 'UP' && this.areSubnetNeighbors(sIf.ip, ifc.ip, sIf.subnet || sIf.mask || '255.255.255.0'));
+            if (!isLocal) {
+              const subnetIp = this.calculateSubnetNetwork(ifc.ip, mask);
+              const cidr = this.subnetMaskToCIDR(mask);
+              const routeEntry = {
+                destination: `${subnetIp}/${cidr}`,
+                network: subnetIp,
+                mask,
+                nextHop: hopInfo.nextHopIp,
+                iface: hopInfo.localIface,
+                proto: 'D',
+                metric: metric + 28160,
+                adminDist: 90
+              };
+              if (!srcRouter.routingTable) srcRouter.routingTable = [];
+              const idx = srcRouter.routingTable.findIndex(rt => rt.destination === routeEntry.destination);
+              if (idx === -1) srcRouter.routingTable.push(routeEntry);
+              else if ((srcRouter.routingTable[idx].adminDist ?? 90) > 90) srcRouter.routingTable[idx] = routeEntry;
+            }
+          }
+        });
+      }
     });
   }
 
@@ -1125,6 +1347,466 @@ class NetworkEngine {
     this.recomputeOSPF?.();
     this.recomputeHSRP?.();
     this.recomputeEtherChannel?.();
+  }
+
+  isRouterNode(node) {
+    if (!node) return false;
+    const t = (node.type || '').toLowerCase();
+    return node.layer === 3 || node.category === 'routers' || t.includes('router') || t.includes('l3');
+  }
+
+  isSwitchNode(node) {
+    if (!node || this.isRouterNode(node)) return false;
+    const t = (node.type || '').toLowerCase();
+    return node.category === 'switches' || node.layer === 2 || t.includes('switch') || t.includes('bridge') || t.includes('hub');
+  }
+
+  isPortEffectiveUp(node, portName) {
+    if (!node || !node.powerOn || !portName) return false;
+    const ifc = node.interfaces?.[portName];
+    if (!ifc || ifc.status === 'DOWN' || ifc.errDisabled) return false;
+    if (ifc.parent) {
+      const pIfc = node.interfaces?.[ifc.parent];
+      if (!pIfc || pIfc.status === 'DOWN') return false;
+    }
+    return true;
+  }
+
+  _switchAllowsVlan(iface, vlanId, isOutgoing) {
+    if (!iface) return true;
+    const mode = (iface.switchportMode || iface.mode || 'access').toLowerCase();
+    if (mode === 'trunk') {
+      const allowed = iface.allowedVlans;
+      if (Array.isArray(allowed) && allowed.length > 0 && !allowed.includes(vlanId)) return false;
+      if (typeof allowed === 'string' && allowed !== 'all') {
+        const list = allowed.split(',').map(x => parseInt(x.trim(), 10)).filter(Boolean);
+        if (list.length > 0 && !list.includes(vlanId)) return false;
+      }
+      return true;
+    }
+    const portVlan = Number(iface.vlan || 1);
+    return portVlan === Number(vlanId || 1);
+  }
+
+  getL2DomainNodes(startNodeId, startPortName = null, initialVlan = null) {
+    this.updateLinkStatuses();
+    const startNode = this.nodes.get(startNodeId);
+    if (!startNode || !startNode.powerOn) return [];
+
+    const startIface = startPortName ? startNode.interfaces?.[startPortName] : Object.values(startNode.interfaces || {}).find(i => i.connectedTo && i.status === 'UP');
+    if (!startIface) return [];
+    const physStartPort = startIface.parent || startIface.name;
+    const startVlan = initialVlan ?? startIface.vlanId ?? startIface.vlan ?? 1;
+
+    const results = [];
+    const visited = new Set([`${startNodeId}::${physStartPort}::${startVlan}`]);
+    const queue = [{ nodeId: startNodeId, portName: physStartPort, vlan: startVlan, path: [startNodeId], expectTagged: Boolean(startIface.parent && startIface.vlanId) }];
+
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const link = this.links.find(l =>
+        !l.isFaulted && l.status === 'UP' && l.stpStatus !== 'BLOCKING' && l.stpStatus !== 'DOWN' &&
+        ((l.srcNodeId === curr.nodeId && l.srcPort === curr.portName) || (l.dstNodeId === curr.nodeId && l.dstPort === curr.portName))
+      );
+      if (!link) continue;
+
+      const peerId = (link.srcNodeId === curr.nodeId) ? link.dstNodeId : link.srcNodeId;
+      const peerPort = (link.srcNodeId === curr.nodeId) ? link.dstPort : link.srcPort;
+      const peerNode = this.nodes.get(peerId);
+      if (!peerNode || !peerNode.powerOn) continue;
+
+      const peerIface = peerNode.interfaces?.[peerPort];
+      if (!peerIface || peerIface.status === 'DOWN' || peerIface.errDisabled) continue;
+
+      const nextPath = [...curr.path, peerId];
+
+      if (this.isSwitchNode(peerNode)) {
+        if (!this._switchAllowsVlan(peerIface, curr.vlan, false)) continue;
+        const effectiveVlan = (peerIface.switchportMode === 'trunk' || peerIface.mode === 'trunk')
+          ? curr.vlan
+          : Number(peerIface.vlan || curr.vlan || 1);
+
+        // Learn MAC in switch MAC table if available
+        if (peerNode.macTable && peerNode.macTable instanceof Map && startIface.mac) {
+          peerNode.macTable.set(startIface.mac, { port: peerPort, vlan: effectiveVlan, type: 'DYNAMIC' });
+        }
+
+        // Flood / forward out all other switch ports in same VLAN
+        Object.values(peerNode.interfaces || {}).forEach(outIfc => {
+          if (outIfc.name === peerPort || !outIfc.connectedTo || outIfc.status === 'DOWN' || outIfc.errDisabled) return;
+          if (!this._switchAllowsVlan(outIfc, effectiveVlan, true)) return;
+          const vKey = `${peerId}::${outIfc.name}::${effectiveVlan}`;
+          if (!visited.has(vKey)) {
+            visited.add(vKey);
+            const outMode = (outIfc.switchportMode || outIfc.mode || 'access').toLowerCase();
+            queue.push({ nodeId: peerId, portName: outIfc.name, vlan: effectiveVlan, path: nextPath, expectTagged: outMode === 'trunk' });
+          }
+        });
+      } else {
+        // Endpoint or Router
+        // Check physical interface
+        if (!curr.expectTagged || !this.isRouterNode(peerNode)) {
+          results.push({ node: peerNode, portName: peerPort, iface: peerIface, path: nextPath, vlan: curr.vlan });
+        }
+        // Check subinterfaces on router (Router-on-a-Stick)
+        Object.values(peerNode.interfaces || {}).forEach(subIfc => {
+          if (subIfc.parent === peerPort && subIfc.status !== 'DOWN') {
+            const subVlan = Number(subIfc.vlanId || subIfc.vlan || 1);
+            if (!curr.expectTagged || subVlan === Number(curr.vlan)) {
+              results.push({ node: peerNode, portName: subIfc.name, iface: subIfc, path: nextPath, vlan: subVlan });
+            }
+          }
+        });
+      }
+    }
+    return results;
+  }
+
+  _matchLongestRoute(router, targetIp) {
+    const targetNum = this.ipToLong(targetIp);
+    let best = null;
+    let bestCidr = -1;
+    let bestAd = Infinity;
+    let bestMetric = Infinity;
+
+    const routes = Array.isArray(router.routingTable) ? router.routingTable : [];
+    for (const r of routes) {
+      const netStr = r.network || (r.destination ? r.destination.split('/')[0] : null);
+      const maskStr = r.mask || (r.destination && r.destination.includes('/') ? this.cidrToMask(parseInt(r.destination.split('/')[1], 10)) : '255.255.255.0');
+      if (!netStr || !maskStr) continue;
+      const maskNum = this.ipToLong(maskStr);
+      if ((targetNum & maskNum) === (this.ipToLong(netStr) & maskNum)) {
+        const cidr = this.subnetMaskToCIDR(maskStr);
+        const ad = r.adminDist ?? (r.proto === 'S' ? 1 : r.proto === 'D' ? 90 : r.proto === 'O' ? 110 : r.proto === 'R' ? 120 : 200);
+        const metric = r.metric ?? 1;
+        if (cidr > bestCidr || (cidr === bestCidr && ad < bestAd) || (cidr === bestCidr && ad === bestAd && metric < bestMetric)) {
+          best = r;
+          bestCidr = cidr;
+          bestAd = ad;
+          bestMetric = metric;
+        }
+      }
+    }
+    return best;
+  }
+
+  cidrToMask(cidr) {
+    const bits = Math.max(0, Math.min(32, Number(cidr) || 0));
+    const num = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+    return this.longToIp(num);
+  }
+
+  _checkAclPermits(node, ifaceName, direction, srcIp, dstIp) {
+    const ifc = node?.interfaces?.[ifaceName];
+    const aclId = direction === 'in' ? ifc?.aclIn : ifc?.aclOut;
+    if (!aclId || !(node.accessLists instanceof Map)) return true;
+    const rules = node.accessLists.get(aclId) || node.accessLists.get(String(aclId));
+    if (!Array.isArray(rules) || rules.length === 0) return true;
+    for (const rule of rules) {
+      const matchSrc = !rule.src || rule.src === 'any' || this.ipMatchesWildcard(srcIp, rule.src, rule.srcWildcard || '0.0.0.0');
+      const matchDst = !rule.dst || rule.dst === 'any' || this.ipMatchesWildcard(dstIp, rule.dst, rule.dstWildcard || '0.0.0.0');
+      if (matchSrc && matchDst) return rule.action === 'permit';
+    }
+    return false; // Implicit deny any
+  }
+
+  resolveL3Route(srcNodeId, targetIp, options = {}) {
+    this.updateLinkStatuses();
+    const srcNode = this.nodes.get(srcNodeId);
+    if (!srcNode) return { success: false, reason: 'NO_SRC', msg: 'Nodo de origen no existe.' };
+    if (!srcNode.powerOn) return { success: false, reason: 'SRC_OFF', msg: `El dispositivo ${srcNode.name} está apagado.` };
+
+    const srcIfaces = Object.values(srcNode.interfaces || {}).filter(i => i.ip && i.ip !== '0.0.0.0' && this.isPortEffectiveUp(srcNode, i.name));
+    if (srcIfaces.length === 0) {
+      return { success: false, reason: 'NO_SRC_IP', msg: `El dispositivo ${srcNode.name} no tiene interfaz IP activa.` };
+    }
+
+    // Check if targetIp is local on srcNode itself
+    const selfIface = srcIfaces.find(i => i.ip === targetIp);
+    if (selfIface) {
+      return {
+        success: true,
+        fullPath: [srcNodeId],
+        traceHops: [],
+        ttlRemaining: 64,
+        arpEvents: [],
+        srcIface: selfIface,
+        targetNode: srcNode,
+        targetIface: selfIface
+      };
+    }
+
+    let currNode = srcNode;
+    let srcIp = srcIfaces[0].ip;
+    let firstSrcIface = srcIfaces[0];
+    const fullPath = [srcNodeId];
+    const traceHops = [];
+    const arpEvents = [];
+    const visitedRouters = new Set();
+    let ttl = options.ttl || 64;
+
+    for (let hop = 0; hop < 30; hop++) {
+      let outIface = null;
+      let nextHopIp = null;
+
+      if (!this.isRouterNode(currNode)) {
+        // Host / Server: pick matching subnet interface or default gateway
+        const sameSubIface = srcIfaces.find(i => this.areSubnetNeighbors(i.ip, targetIp, i.subnet || i.mask || '255.255.255.0'));
+        if (sameSubIface) {
+          outIface = sameSubIface;
+          nextHopIp = targetIp;
+        } else {
+          const gwIface = srcIfaces.find(i => (i.gateway || currNode.defaultGateway || currNode.gateway) && (i.gateway || currNode.defaultGateway || currNode.gateway) !== '0.0.0.0');
+          const gw = gwIface ? (gwIface.gateway || currNode.defaultGateway || currNode.gateway) : null;
+          if (!gw) {
+            return { success: false, reason: 'NO_GATEWAY', failedNode: currNode, srcIface: firstSrcIface, traceHops, arpEvents, msg: `Destino ${targetIp} fuera de la subred local y ${currNode.name} no tiene Default Gateway.` };
+          }
+          if (!this.areSubnetNeighbors(gwIface.ip, gw, gwIface.subnet || gwIface.mask || '255.255.255.0')) {
+            return { success: false, reason: 'BAD_GATEWAY', failedNode: currNode, srcIface: firstSrcIface, traceHops, arpEvents, msg: `El Default Gateway ${gw} de ${currNode.name} no pertenece a su subred local.` };
+          }
+          outIface = gwIface;
+          nextHopIp = gw;
+        }
+        firstSrcIface = outIface;
+        srcIp = outIface.ip;
+      } else {
+        if (visitedRouters.has(currNode.id)) {
+          return { success: false, reason: 'LOOP', failedNode: currNode, srcIface: firstSrcIface, traceHops, arpEvents, msg: `Bucle de enrutamiento detectado en ${currNode.name}.` };
+        }
+        visitedRouters.add(currNode.id);
+
+        // Check if targetIp is on currNode itself
+        const localHit = Object.values(currNode.interfaces || {}).find(i => i.ip === targetIp && this.isPortEffectiveUp(currNode, i.name));
+        if (localHit) {
+          return {
+            success: true,
+            fullPath,
+            traceHops,
+            ttlRemaining: ttl,
+            arpEvents,
+            srcIface: firstSrcIface,
+            targetNode: currNode,
+            targetIface: localHit
+          };
+        }
+
+        // Check directly connected subnets on this router
+        const connectedIf = Object.values(currNode.interfaces || {}).find(i =>
+          i.ip && this.isPortEffectiveUp(currNode, i.name) && this.areSubnetNeighbors(i.ip, targetIp, i.subnet || i.mask || '255.255.255.0')
+        );
+        if (connectedIf) {
+          outIface = connectedIf;
+          nextHopIp = targetIp;
+        } else {
+          // Longest Prefix Match on routing table
+          const route = this._matchLongestRoute(currNode, targetIp);
+          if (!route) {
+            return {
+              success: false,
+              reason: 'NO_ROUTE',
+              failedNode: currNode,
+              srcIface: firstSrcIface,
+              traceHops,
+              arpEvents,
+              msg: `Host de destino inaccesible: ${currNode.name} no tiene ruta hacia ${targetIp}.`
+            };
+          }
+          if (route.nextHop && route.nextHop !== '0.0.0.0') {
+            nextHopIp = route.nextHop;
+            outIface = Object.values(currNode.interfaces || {}).find(i =>
+              i.ip && this.isPortEffectiveUp(currNode, i.name) && this.areSubnetNeighbors(i.ip, nextHopIp, i.subnet || i.mask || '255.255.255.0')
+            ) || (route.iface ? currNode.interfaces?.[route.iface] : null);
+          } else if (route.iface) {
+            outIface = currNode.interfaces?.[route.iface];
+            nextHopIp = targetIp;
+          }
+        }
+        if (hop === 0 && outIface?.ip) {
+          firstSrcIface = outIface;
+          srcIp = outIface.ip;
+        }
+      }
+
+      if (!outIface || !this.isPortEffectiveUp(currNode, outIface.name)) {
+        return { success: false, reason: 'IFACE_DOWN', failedNode: currNode, srcIface: firstSrcIface, traceHops, arpEvents, msg: `Interfaz de salida apagada o sin enlace en ${currNode.name}.` };
+      }
+
+      if (!this._checkAclPermits(currNode, outIface.name, 'out', srcIp, targetIp)) {
+        return { success: false, reason: 'ACL_DENY', failedNode: currNode, srcIface: firstSrcIface, traceHops, arpEvents, msg: `Paquete bloqueado por ACL de salida en ${currNode.name} (${outIface.name}).` };
+      }
+
+      // Traverse L2 broadcast domain from (currNode, outIface)
+      const isSerialP2P = outIface.name.toLowerCase().startsWith('serial');
+      const domainNodes = this.getL2DomainNodes(currNode.id, outIface.name, outIface.vlanId || outIface.vlan || 1);
+
+      let nextHit = null;
+      if (isSerialP2P && domainNodes.length > 0) {
+        nextHit = domainNodes.find(d => d.iface.ip === nextHopIp) || domainNodes[0];
+        if (nextHit && nextHit.iface.ip && nextHit.iface.ip !== nextHopIp && !this.areSubnetNeighbors(outIface.ip, nextHit.iface.ip, outIface.subnet || outIface.mask || '255.255.255.0')) {
+          nextHit = null;
+        }
+      } else {
+        nextHit = domainNodes.find(d => d.iface.ip === nextHopIp);
+      }
+
+      if (!nextHit) {
+        // Record unanswered ARP Request in Wireshark
+        if (!isSerialP2P && !options.skipHistory) {
+          this.packetHistory.unshift({
+            id: this.nextPacketId++,
+            time: new Date().toLocaleTimeString(),
+            srcNodeId: currNode.id,
+            dstNodeId: null,
+            srcIp: outIface.ip,
+            dstIp: nextHopIp,
+            protocol: 'ARP',
+            type: 'ARP',
+            status: 'ERR_TIMEOUT',
+            info: `Who has ${nextHopIp}? Tell ${outIface.ip} (Sin respuesta)`
+          });
+        }
+        return {
+          success: false,
+          reason: 'ARP_TIMEOUT',
+          failedNode: currNode,
+          srcIface: firstSrcIface,
+          traceHops,
+          arpEvents,
+          msg: `Tiempo de espera agotado: no hubo respuesta ARP para ${nextHopIp} desde ${currNode.name}.`
+        };
+      }
+
+      // Check ACL inbound on next node
+      if (!this._checkAclPermits(nextHit.node, nextHit.portName, 'in', srcIp, targetIp)) {
+        return { success: false, reason: 'ACL_DENY', failedNode: nextHit.node, srcIface: firstSrcIface, traceHops, arpEvents, msg: `Paquete bloqueado por ACL de entrada en ${nextHit.node.name} (${nextHit.portName}).` };
+      }
+
+      // Resolve ARP if not serial P2P and not cached
+      if (!isSerialP2P && currNode.arpTable instanceof Map && !currNode.arpTable.has(nextHopIp)) {
+        currNode.arpTable.set(nextHopIp, { mac: nextHit.iface.mac, iface: outIface.name, timestamp: Date.now() });
+        arpEvents.push({ node: currNode.name, ip: nextHopIp, mac: nextHit.iface.mac });
+        if (!options.skipHistory) {
+          this.packetHistory.unshift(
+            { id: this.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: currNode.id, dstNodeId: nextHit.node.id, srcIp: outIface.ip, dstIp: nextHopIp, protocol: 'ARP', type: 'ARP', status: 'DELIVERED', info: `Who has ${nextHopIp}? Tell ${outIface.ip}` },
+            { id: this.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: nextHit.node.id, dstNodeId: currNode.id, srcIp: nextHopIp, dstIp: outIface.ip, protocol: 'ARP', type: 'ARP', status: 'DELIVERED', info: `${nextHopIp} is at ${nextHit.iface.mac}` }
+          );
+        }
+      }
+
+      // Append L2 path hops (avoid duplicating currNode)
+      for (let p = 1; p < nextHit.path.length; p++) {
+        fullPath.push(nextHit.path[p]);
+      }
+
+      if (nextHit.iface.ip === targetIp) {
+        return {
+          success: true,
+          fullPath,
+          traceHops,
+          ttlRemaining: ttl,
+          arpEvents,
+          srcIface: firstSrcIface,
+          targetNode: nextHit.node,
+          targetIface: nextHit.iface
+        };
+      }
+
+      // Must be a router hop
+      if (!this.isRouterNode(nextHit.node)) {
+        return { success: false, reason: 'NON_ROUTER_HOP', failedNode: nextHit.node, srcIface: firstSrcIface, traceHops, arpEvents, msg: `El dispositivo intermedio ${nextHit.node.name} no realiza enrutamiento IP.` };
+      }
+
+      ttl -= 1;
+      traceHops.push({ nodeId: nextHit.node.id, name: nextHit.node.name, ip: nextHit.iface.ip });
+      if (ttl <= 0) {
+        return { success: false, reason: 'TTL_EXCEEDED', failedNode: nextHit.node, srcIface: firstSrcIface, traceHops, arpEvents, msg: `TTL agotado en ${nextHit.node.name} (${nextHit.iface.ip}).` };
+      }
+
+      currNode = nextHit.node;
+    }
+
+    return { success: false, reason: 'MAX_HOPS', srcIface: firstSrcIface, traceHops, arpEvents, msg: 'Límite de saltos excedido.' };
+  }
+
+  probeSingleICMP(srcNodeId, targetIp, options = {}) {
+    const startTs = performance?.now ? performance.now() : Date.now();
+    const res = this.resolveL3Route(srcNodeId, targetIp, options);
+    const baseRtt = Math.max(1, Math.round((res.fullPath?.length || 1) * 2 + Math.random() * 3));
+
+    if (!res.success) {
+      const errPkt = {
+        id: this.nextPacketId++,
+        type: 'ICMP',
+        protocol: res.reason === 'NO_ROUTE' || res.reason === 'NO_GATEWAY' ? 'ICMP Destination Unreachable' : 'ICMP Echo (Request Timeout)',
+        srcNodeId,
+        srcPort: res.srcIface?.name || 'FastEthernet0',
+        srcIp: res.srcIface?.ip || '0.0.0.0',
+        dstNodeId: res.failedNode?.id || null,
+        dstIp: targetIp,
+        status: res.reason === 'NO_ROUTE' ? 'ERR_NO_ROUTE' : 'ERR_TIMEOUT',
+        errorReason: res.msg,
+        time: new Date().toLocaleTimeString(),
+        info: res.msg
+      };
+      if (!options.skipHistory) {
+        this.packetHistory.unshift(errPkt);
+        if (window.app) window.app.updatePacketInspectorUI();
+      }
+      return { success: false, reason: res.reason, msg: res.msg, traceHops: res.traceHops, packet: errPkt };
+    }
+
+    // Packet Tracer realism: very first packet when ARP was uncached times out while ARP resolves
+    if (options.arpFirstDrop && res.arpEvents && res.arpEvents.length > 0) {
+      return {
+        success: false,
+        reason: 'ARP_WARMUP',
+        msg: 'Tiempo de espera agotado para esta solicitud (resolviendo ARP).',
+        traceHops: res.traceHops,
+        arpEvents: res.arpEvents
+      };
+    }
+
+    const reqPkt = {
+      id: this.nextPacketId++,
+      type: 'ICMP',
+      protocol: 'ICMP Echo Request',
+      srcNodeId,
+      srcPort: res.srcIface.name,
+      srcIp: res.srcIface.ip,
+      dstNodeId: res.targetNode.id,
+      dstIp: targetIp,
+      status: 'DELIVERED',
+      time: new Date().toLocaleTimeString(),
+      info: `Echo (ping) request id=0x0001 ttl=${res.ttlRemaining}`
+    };
+    const repPkt = {
+      id: this.nextPacketId++,
+      type: 'ICMP',
+      protocol: 'ICMP Echo Reply',
+      srcNodeId: res.targetNode.id,
+      srcPort: res.targetIface.name,
+      srcIp: targetIp,
+      dstNodeId: srcNodeId,
+      dstIp: res.srcIface.ip,
+      status: 'SUCCESS',
+      time: new Date().toLocaleTimeString(),
+      info: `Echo (ping) reply id=0x0001 ttl=${res.ttlRemaining} time=${baseRtt}ms`
+    };
+    if (!options.skipHistory) {
+      this.packetHistory.unshift(repPkt, reqPkt);
+      if (window.app) window.app.updatePacketInspectorUI();
+    }
+
+    const elapsed = Math.max(1, Math.round((performance?.now ? performance.now() : Date.now()) - startTs)) + baseRtt;
+    return {
+      success: true,
+      rttMs: elapsed,
+      ttl: res.ttlRemaining,
+      hops: res.traceHops.length,
+      traceHops: res.traceHops,
+      fullPath: res.fullPath,
+      targetNode: res.targetNode
+    };
   }
 
   findPath(srcId, dstId) {
@@ -1272,17 +1954,17 @@ class NetworkEngine {
 
     this.updateLinkStatuses();
 
-    const path = this.findPath(srcNodeId, targetNode.id);
-    if (!path || path.length < 2) {
+    const routeRes = this.resolveL3Route(srcNodeId, targetIp);
+    if (!routeRes.success || !routeRes.fullPath) {
       const errPkt = {
         id: this.nextPacketId++,
         type: 'ICMP',
-        protocol: 'ICMP Echo (No Route to Host)',
+        protocol: routeRes.reason === 'NO_ROUTE' || routeRes.reason === 'NO_GATEWAY' ? 'ICMP Echo (No Route to Host)' : 'ICMP Echo (Timeout)',
         srcNodeId,
         srcPort: activeIface.name,
         srcIp: activeIface.ip,
         srcMac: activeIface.mac,
-        dstNodeId: targetNode.id,
+        dstNodeId: routeRes.failedNode?.id || targetNode.id,
         dstIp: targetIp,
         dstMac: targetIface?.mac || '00:00:00:00:00:00',
         currentNodeId: srcNodeId,
@@ -1290,14 +1972,19 @@ class NetworkEngine {
         hopIndex: 0,
         path: [srcNodeId],
         progress: 0,
-        status: 'ERR_NO_ROUTE',
-        errorReason: `Network Unreachable: No existe enlace físico activo ni ruta en tabla hacia ${targetNode.name} (${targetIp}). Verifique interfaces UP o 'ip route'.`,
+        status: routeRes.reason === 'NO_ROUTE' || routeRes.reason === 'NO_GATEWAY' ? 'ERR_NO_ROUTE' : 'ERR_TIMEOUT',
+        errorReason: routeRes.msg,
         time: new Date().toLocaleTimeString(),
-        payload: { data: 'NO_ROUTE_OR_LINK_DOWN', ttl: 0, isReply: false }
+        payload: { data: routeRes.reason || 'NO_ROUTE', ttl: 0, isReply: false }
       };
       this.packetHistory.unshift(errPkt);
       if (window.app) window.app.updatePacketInspectorUI();
-      return { success: false, msg: `Destino ${targetIp} inalcanzable (Enlace o interfaz apagada).`, packet: errPkt };
+      return { success: false, msg: routeRes.msg, packet: errPkt };
+    }
+
+    const path = routeRes.fullPath;
+    if (path.length < 1) {
+      return { success: false, msg: `Destino ${targetIp} inalcanzable.` };
     }
 
     const packet = {
@@ -1305,12 +1992,12 @@ class NetworkEngine {
       type: 'ICMP',
       protocol: 'ICMP Echo Request',
       srcNodeId,
-      srcPort: activeIface.name,
-      srcIp: activeIface.ip,
-      srcMac: activeIface.mac,
-      dstNodeId: targetNode.id,
+      srcPort: routeRes.srcIface.name,
+      srcIp: routeRes.srcIface.ip,
+      srcMac: routeRes.srcIface.mac,
+      dstNodeId: routeRes.targetNode.id,
       dstIp: targetIp,
-      dstMac: targetIface.mac,
+      dstMac: routeRes.targetIface.mac,
       currentNodeId: srcNodeId,
       fullPath: path,
       hopIndex: 0,
@@ -1325,7 +2012,7 @@ class NetworkEngine {
     this.packetHistory.unshift(packet);
     if (window.app) window.app.updatePacketInspectorUI();
 
-    return { success: true, msg: `Ping iniciado desde ${srcNode.name} (${activeIface.ip}) hacia ${targetIp}...`, packet };
+    return { success: true, msg: `Ping iniciado desde ${srcNode.name} (${routeRes.srcIface.ip}) hacia ${targetIp}...`, packet };
   }
 
   stepSimulation(deltaTime = 0.05, force = false) {
@@ -1405,11 +2092,13 @@ class NetworkEngine {
             const incomingPort = (currentLink.srcNodeId === currNode.id) ? currentLink.srcPort : currentLink.dstPort;
             const sec = incomingPort ? currNode.portSecurityConfig.get(incomingPort) : null;
             if (sec && sec.enabled && pkt.srcMac && pkt.srcMac !== 'FF:FF:FF:FF:FF:FF') {
-              if (!sec.allowedMacs) sec.allowedMacs = new Set();
+              if (!sec.allowedMacs) sec.allowedMacs = new Set(Array.isArray(sec.learnedMacs) ? sec.learnedMacs : []);
               if (!sec.stickyMacs) sec.stickyMacs = new Set();
+              const maxAllowed = sec.maxMac ?? sec.maximum ?? 1;
               if (!sec.allowedMacs.has(pkt.srcMac)) {
-                if (sec.allowedMacs.size < (sec.maxMac || 1)) {
+                if (sec.allowedMacs.size < maxAllowed) {
                   sec.allowedMacs.add(pkt.srcMac);
+                  if (Array.isArray(sec.learnedMacs) && !sec.learnedMacs.includes(pkt.srcMac)) sec.learnedMacs.push(pkt.srcMac);
                   if (sec.sticky) sec.stickyMacs.add(pkt.srcMac);
                 } else {
                   // Port security violation!
@@ -1445,15 +2134,18 @@ class NetworkEngine {
               this.packetQueue.splice(i, 1);
 
               const returnPath = [...pkt.path].reverse();
-              const routerIp = Object.values(currNode.interfaces).find(inf => inf.ip)?.ip || '10.0.0.1';
+              const activeRouterIf = (currentLink ? (currNode.interfaces?.[currentLink.srcNodeId === currNode.id ? currentLink.srcPort : currentLink.dstPort]) : null) ||
+                Object.values(currNode.interfaces).find(inf => inf.ip && inf.status === 'UP') ||
+                Object.values(currNode.interfaces)[0];
+              const routerIp = activeRouterIf?.ip || '0.0.0.0';
               const icmpTtlExceeded = {
                 id: this.nextPacketId++,
                 type: 'ICMP',
                 protocol: 'ICMP Time Exceeded (TTL=0)',
                 srcNodeId: currNode.id,
-                srcPort: Object.keys(currNode.interfaces)[0] || 'FastEthernet0',
+                srcPort: activeRouterIf?.name || 'FastEthernet0',
                 srcIp: routerIp,
-                srcMac: Object.values(currNode.interfaces)[0]?.mac || '00:50:79:66:00:01',
+                srcMac: activeRouterIf?.mac || '00:50:79:66:00:01',
                 dstNodeId: pkt.srcNodeId,
                 dstIp: pkt.srcIp,
                 dstMac: pkt.srcMac,
@@ -1515,13 +2207,13 @@ class NetworkEngine {
               progress: 0,
               status: 'IN_FLIGHT',
               time: new Date().toLocaleTimeString(),
-              payload: { data: 'PING_ECHO_REPLY', ttl: 64, isReply: true }
+              payload: { data: 'PING_ECHO_REPLY', ttl: 64, isReply: true, requestId: pkt.id }
             };
             this.packetQueue.push(replyPacket);
             this.packetHistory.unshift(replyPacket);
           } else if (pkt.payload?.isReply) {
             pkt.status = 'SUCCESS';
-            const req = this.packetHistory.find(h => h.type === 'ICMP' && !h.payload?.isReply && h.srcNodeId === pkt.dstNodeId);
+            const req = this.packetHistory.find(h => (pkt.payload?.requestId && h.id === pkt.payload.requestId) || (h.type === 'ICMP' && !h.payload?.isReply && h.srcNodeId === pkt.dstNodeId && h.dstIp === pkt.srcIp));
             if (req) req.status = 'SUCCESS';
             if (window.app) {
               window.app._showToast(`🎉 ¡Ping exitoso! Respuesta de ${pkt.srcIp} recibida.`, 'success');
@@ -1718,63 +2410,101 @@ class NetworkEngine {
 
   requestDHCP(clientNodeId) {
     const clientNode = this.nodes.get(clientNodeId);
-    if (!clientNode) return null;
+    if (!clientNode || !clientNode.powerOn) return null;
 
-    for (const srv of this.nodes.values()) {
-      if (srv.id !== clientNodeId && srv.services?.dhcp?.enabled && Boolean(srv.powerOn)) {
-        const path = this.findPath(clientNodeId, srv.id);
-        if (path) {
-          const cfg = srv.services.dhcp;
-          const usedIps = new Set();
-          this.nodes.forEach(n => Object.values(n.interfaces).forEach(i => { if (i.ip) usedIps.add(i.ip); }));
-          const parts = (cfg.startIp || '192.168.1.100').split('.');
-          let lastOctet = parseInt(parts[3]) || 100;
-          let newIp = `${parts[0]}.${parts[1]}.${parts[2]}.${lastOctet}`;
-          while (usedIps.has(newIp) && lastOctet < 250) {
-            lastOctet++;
-            newIp = `${parts[0]}.${parts[1]}.${parts[2]}.${lastOctet}`;
+    const clientIface = Object.values(clientNode.interfaces || {}).find(i => i.connectedTo && i.status !== 'DOWN') || Object.values(clientNode.interfaces || {})[0];
+    if (!clientIface) return null;
+
+    const domainNodes = this.getL2DomainNodes(clientNodeId, clientIface.name, clientIface.vlan || 1);
+    let candidateServers = domainNodes
+      .filter(d => d.node.id !== clientNodeId && d.node.services?.dhcp?.enabled && d.node.powerOn)
+      .map(d => ({ node: d.node, iface: d.iface, cfg: d.node.services.dhcp, isRouterPool: false }));
+
+    // Also check DHCP Relay (ip helper-address) on routers in the same L2 domain
+    if (candidateServers.length === 0) {
+      for (const d of domainNodes) {
+        if (this.isRouterNode(d.node)) {
+          const helpers = d.iface?.helperAddresses || [];
+          for (const hIp of helpers) {
+            const route = this.resolveL3Route(d.node.id, hIp, { skipHistory: true });
+            if (route.success && route.targetNode?.services?.dhcp?.enabled && route.targetNode.powerOn) {
+              candidateServers.push({ node: route.targetNode, iface: route.targetIface, cfg: route.targetNode.services.dhcp, isRouterPool: false });
+            }
           }
-
-          const clientIface = Object.values(clientNode.interfaces)[0];
-          const clientMac = clientIface?.mac || '0001.C7A1.' + Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
-          const srvIp = Object.values(srv.interfaces)[0]?.ip || '192.168.1.100';
-
-          // Register in Server active leases
-          srv.services.dhcp.leases = srv.services.dhcp.leases || [];
-          srv.services.dhcp.leases = srv.services.dhcp.leases.filter(l => l.mac !== clientMac && l.ip !== newIp);
-          srv.services.dhcp.leases.push({
-            ip: newIp,
-            mac: clientMac,
-            hostname: clientNode.name,
-            nodeId: clientNode.id,
-            leasedAt: new Date().toLocaleTimeString(),
-            leaseRemaining: '23h 59m'
-          });
-
-          // Log the 4 DORA packets in Wireshark
-          if (!this.packetHistory) this.packetHistory = [];
-          const tBase = new Date().toLocaleTimeString();
-          const xid = '0x' + Math.floor(Math.random() * 0xffffff).toString(16);
-          this.packetHistory.unshift(
-            { num: this.packetHistory.length + 1, time: tBase, srcNodeId: clientNode.id, dstNodeId: srv.id, srcIp: '0.0.0.0', dstIp: '255.255.255.255', protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP Discover: XID=${xid} Client=${clientNode.name} (${clientMac})` },
-            { num: this.packetHistory.length + 2, time: tBase, srcNodeId: srv.id, dstNodeId: clientNode.id, srcIp: srvIp, dstIp: '255.255.255.255', protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP Offer: Ofrecida IP ${newIp} por Servidor ${srv.name}` },
-            { num: this.packetHistory.length + 3, time: tBase, srcNodeId: clientNode.id, dstNodeId: srv.id, srcIp: '0.0.0.0', dstIp: '255.255.255.255', protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP Request: Aceptando concesión de ${newIp}` },
-            { num: this.packetHistory.length + 4, time: tBase, srcNodeId: srv.id, dstNodeId: clientNode.id, srcIp: srvIp, dstIp: newIp, protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP ACK: Concesión confirmada IP ${newIp} GW ${cfg.gateway || '192.168.1.1'}` }
-          );
-
-          if (window.app?.updatePacketInspectorUI) window.app.updatePacketInspectorUI();
-          if (window.app?.renderFlowGraph) window.app.renderFlowGraph();
-
-          return {
-            ip: newIp,
-            subnet: cfg.mask || '255.255.255.0',
-            gateway: cfg.gateway || `${parts[0]}.${parts[1]}.${parts[2]}.1`,
-            dns: cfg.dns || `${parts[0]}.${parts[1]}.${parts[2]}.100`
-          };
+          // Or Router's own DHCP pools
+          if (Array.isArray(d.node.dhcpPools) && d.node.dhcpPools.length > 0 && d.iface.ip) {
+            const matchingPool = d.node.dhcpPools.find(p => p.network && this.areSubnetNeighbors(d.iface.ip, p.network, p.mask || d.iface.subnet || '255.255.255.0'));
+            if (matchingPool) {
+              candidateServers.push({ node: d.node, iface: d.iface, cfg: matchingPool, isRouterPool: true });
+            }
+          }
         }
       }
     }
-    return null;
+
+    if (candidateServers.length === 0) return null;
+
+    const { node: srv, iface: srvIface, cfg } = candidateServers[0];
+    const mask = cfg.mask || '255.255.255.0';
+    const maskNum = this.ipToLong(mask);
+    const startNum = this.ipToLong(cfg.startIp || (cfg.network ? this.longToIp(this.ipToLong(cfg.network) + 1) : '192.168.1.100'));
+    const netNum = (startNum & maskNum) >>> 0;
+    const bcastNum = (netNum | (~maskNum >>> 0)) >>> 0;
+    const maxUsers = Math.max(1, Number(cfg.maxUsers) || 50);
+
+    const usedIps = new Set(cfg.excludedIps || []);
+    this.nodes.forEach(n => Object.values(n.interfaces || {}).forEach(i => {
+      if (i.ip && i.ip !== '0.0.0.0' && ((this.ipToLong(i.ip) & maskNum) >>> 0) === netNum) {
+        usedIps.add(i.ip);
+      }
+    }));
+
+    let chosenIp = null;
+    for (let offset = 0; offset < maxUsers; offset++) {
+      const candidateNum = (startNum + offset) >>> 0;
+      if (candidateNum <= netNum || candidateNum >= bcastNum) break;
+      const candStr = this.longToIp(candidateNum);
+      if (!usedIps.has(candStr)) {
+        chosenIp = candStr;
+        break;
+      }
+    }
+    if (!chosenIp) return null;
+
+    const clientMac = clientIface.mac || '0001.C7A1.' + Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
+    const srvIp = srvIface?.ip || Object.values(srv.interfaces || {})[0]?.ip || '0.0.0.0';
+
+    if (!cfg.leases) cfg.leases = [];
+    cfg.leases = cfg.leases.filter(l => l.mac !== clientMac && l.ip !== chosenIp);
+    cfg.leases.push({
+      ip: chosenIp,
+      mac: clientMac,
+      hostname: clientNode.name,
+      nodeId: clientNode.id,
+      leasedAt: new Date().toLocaleTimeString(),
+      leaseRemaining: '23h 59m'
+    });
+
+    if (!this.packetHistory) this.packetHistory = [];
+    const tBase = new Date().toLocaleTimeString();
+    const xid = '0x' + Math.floor(Math.random() * 0xffffff).toString(16);
+    this.packetHistory.unshift(
+      { id: this.nextPacketId++, time: tBase, srcNodeId: clientNode.id, dstNodeId: srv.id, srcIp: '0.0.0.0', dstIp: '255.255.255.255', protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP Discover: XID=${xid} Client=${clientNode.name} (${clientMac})` },
+      { id: this.nextPacketId++, time: tBase, srcNodeId: srv.id, dstNodeId: clientNode.id, srcIp: srvIp, dstIp: '255.255.255.255', protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP Offer: Ofrecida IP ${chosenIp} por ${srv.name}` },
+      { id: this.nextPacketId++, time: tBase, srcNodeId: clientNode.id, dstNodeId: srv.id, srcIp: '0.0.0.0', dstIp: '255.255.255.255', protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP Request: Aceptando concesión de ${chosenIp}` },
+      { id: this.nextPacketId++, time: tBase, srcNodeId: srv.id, dstNodeId: clientNode.id, srcIp: srvIp, dstIp: chosenIp, protocol: 'DHCP', type: 'DHCP', status: 'DELIVERED', info: `DHCP ACK: Concesión confirmada IP ${chosenIp}/${this.subnetMaskToCIDR(mask)} GW ${cfg.gateway || ''}` }
+    );
+
+    if (window.app?.updatePacketInspectorUI) window.app.updatePacketInspectorUI();
+    if (window.app?.renderFlowGraph) window.app.renderFlowGraph();
+
+    return {
+      ip: chosenIp,
+      subnet: mask,
+      gateway: cfg.gateway || '',
+      dns: cfg.dns || '',
+      serverId: srv.id
+    };
   }
 
   revokeDHCPLease(serverId, clientIp) {
@@ -1789,6 +2519,7 @@ class NetworkEngine {
       Object.values(clientNode.interfaces).forEach(i => {
         if (i.ip === clientIp) {
           i.ip = '0.0.0.0';
+          i.gateway = '';
           i.dhcpEnabled = false;
         }
       });
@@ -2022,27 +2753,32 @@ class NetworkEngine {
       const dstNode = this.nodes.get(link.dstNodeId);
       if (!srcNode || !dstNode) return;
 
-      const srcIface = srcNode.interfaces[link.srcPort];
-
-      if (srcNode.layer === 7 && srcIface && srcIface.ip && srcIface.ip !== '0.0.0.0' && srcIface.connectedTo) {
-        if (!srcIface.gateway || srcIface.gateway === '0.0.0.0') {
-          this.diagnostics.push({
-            type: 'MISSING_GATEWAY',
-            severity: 'WARNING',
-            title: `Puerta de Enlace (Default Gateway) faltante en ${srcNode.name}`,
-            description: `${srcNode.name} está conectado a la red pero falta configurar su Gateway para enrutar tráfico fuera de su subred local.`,
-            fixAction: () => {
-              const parts = srcIface.ip.split('.');
-              parts[3] = '1';
-              srcIface.gateway = parts.join('.');
-              this.runDiagnostics();
-            }
-          });
+      [
+        { node: srcNode, ifc: srcNode.interfaces[link.srcPort] },
+        { node: dstNode, ifc: dstNode.interfaces[link.dstPort] }
+      ].forEach(({ node, ifc }) => {
+        if (node.layer === 7 && ifc && ifc.ip && ifc.ip !== '0.0.0.0' && ifc.connectedTo) {
+          const gw = ifc.gateway || node.defaultGateway || '';
+          if (!gw || gw === '0.0.0.0') {
+            this.diagnostics.push({
+              type: 'MISSING_GATEWAY',
+              severity: 'WARNING',
+              title: `Puerta de Enlace (Default Gateway) faltante en ${node.name}`,
+              description: `${node.name} está conectado a la red pero falta configurar su Gateway para enrutar tráfico fuera de su subred local.`,
+              fixAction: () => {
+                const parts = ifc.ip.split('.');
+                parts[3] = '1';
+                ifc.gateway = parts.join('.');
+                node.defaultGateway = ifc.gateway;
+                this.runDiagnostics();
+              }
+            });
+          }
         }
-      }
+      });
     });
 
-    // 6. Check for Direct Host-to-Host or Host-to-Router Subnet Mismatch
+    // 6. Check for Direct Host-to-Host or Host-to-Router Subnet & VLSM Mask Mismatch
     this.links.forEach(link => {
       const srcNode = this.nodes.get(link.srcNodeId);
       const dstNode = this.nodes.get(link.dstNodeId);
@@ -2051,24 +2787,23 @@ class NetworkEngine {
       const srcIface = srcNode.interfaces[link.srcPort];
       const dstIface = dstNode.interfaces[link.dstPort];
 
-      // Check direct link between two IP endpoints (Host to Host or Host to Router)
       if (srcIface?.ip && srcIface.ip !== '0.0.0.0' && dstIface?.ip && dstIface.ip !== '0.0.0.0') {
-        const mask = srcIface.subnet || srcIface.mask || dstIface.subnet || dstIface.mask || '255.255.255.0';
-        const maskNum = ipToNum(mask);
-        const srcNet = (ipToNum(srcIface.ip) & maskNum) >>> 0;
-        const dstNet = (ipToNum(dstIface.ip) & maskNum) >>> 0;
+        const maskA = srcIface.subnet || srcIface.mask || '255.255.255.0';
+        const maskB = dstIface.subnet || dstIface.mask || '255.255.255.0';
+        const srcNet = (ipToNum(srcIface.ip) & ipToNum(maskA)) >>> 0;
+        const dstNet = (ipToNum(dstIface.ip) & ipToNum(maskB)) >>> 0;
 
-        if (srcNet !== dstNet) {
+        if (maskA !== maskB || srcNet !== dstNet) {
           this.diagnostics.push({
             type: 'SUBNET_MISMATCH',
             severity: 'DANGER',
-            title: `Discrepancia de Subred: ${srcNode.name} y ${dstNode.name}`,
-            description: `${srcNode.name} (${srcIface.ip}/${mask}) y ${dstNode.name} (${dstIface.ip}) están conectados directamente pero residen en distintas subredes IP.`,
+            title: `Discrepancia de Subred / Máscara VLSM: ${srcNode.name} y ${dstNode.name}`,
+            description: `${srcNode.name} (${srcIface.ip}/${maskA}) y ${dstNode.name} (${dstIface.ip}/${maskB}) están conectados directamente pero tienen máscaras distintas o residen en subredes diferentes.`,
             fixAction: () => {
-              // Harmonize dst IP with src subnet
               const srcParts = srcIface.ip.split('.');
               dstIface.ip = `${srcParts[0]}.${srcParts[1]}.${srcParts[2]}.2`;
-              dstIface.mask = mask;
+              dstIface.subnet = maskA;
+              dstIface.mask = maskA;
               this.runDiagnostics();
             }
           });

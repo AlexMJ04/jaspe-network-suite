@@ -935,7 +935,7 @@ class CiscoDeviceWindowInstance {
       }
 
       this.node.routingTable = this.node.routingTable || [];
-      this.node.routingTable.push({ destination: net, mask: mask, nextHop: nexthop, interface: 'Auto' });
+      this.node.routingTable.push({ destination: net, mask: mask, nextHop: nexthop, interface: 'Auto', proto: 'S', adminDist: 1 });
       const host = this.node.cliState?.hostname || this.node.name || 'Router';
       this.logIosCommand(`${host}(config)#ip route ${net} ${mask} ${nexthop}`);
       this.app.saveUndoSnapshot();
@@ -1154,15 +1154,41 @@ class CiscoDeviceWindowInstance {
       if (screen) screen.innerHTML += cmdHtml;
 
       const res = this.app.cliEngine.executeCommand(this.node.id, val);
-      let outputHtml = '';
-      res.output.forEach(l => {
-        outputHtml += '<div class="cli-line">' + l + '</div>';
-      });
-      if (screen) {
-        screen.innerHTML += outputHtml;
+      if (res.progressivePing && res.progressivePing.mode === 'ios' && screen) {
+        const hdrLines = res.output.slice(0, Math.max(0, res.output.length - 2));
+        let hdrHtml = '';
+        hdrLines.forEach(l => { hdrHtml += '<div class="cli-line">' + l + '</div>'; });
+        const streamDiv = document.createElement('div');
+        streamDiv.className = 'cli-line';
+        screen.innerHTML += hdrHtml;
+        screen.appendChild(streamDiv);
         screen.scrollTop = screen.scrollHeight;
+
+        const syms = res.progressivePing.symbols || [];
+        let idx = 0;
+        const timer = setInterval(() => {
+          if (idx < syms.length) {
+            streamDiv.textContent += syms[idx++];
+            screen.scrollTop = screen.scrollHeight;
+          } else {
+            clearInterval(timer);
+            const statHtml = '<div class="cli-line">' + res.progressivePing.statsLine + '</div>';
+            screen.innerHTML += statHtml;
+            screen.scrollTop = screen.scrollHeight;
+            this.node.cliScreenBuffer = (this.node.cliScreenBuffer || '') + cmdHtml + hdrHtml + '<div class="cli-line">' + syms.join('') + '</div>' + statHtml;
+          }
+        }, 420);
+      } else {
+        let outputHtml = '';
+        res.output.forEach(l => {
+          outputHtml += '<div class="cli-line">' + l + '</div>';
+        });
+        if (screen) {
+          screen.innerHTML += outputHtml;
+          screen.scrollTop = screen.scrollHeight;
+        }
+        this.node.cliScreenBuffer = (this.node.cliScreenBuffer || '') + cmdHtml + outputHtml;
       }
-      this.node.cliScreenBuffer = (this.node.cliScreenBuffer || '') + cmdHtml + outputHtml;
       if (promptEl) promptEl.innerText = res.prompt;
 
       this.updateTitle();
@@ -1295,6 +1321,7 @@ class CiscoDeviceWindowInstance {
 
     this.get('btn-save-srv-dhcp')?.addEventListener('click', () => {
       const onRadio = this.box.querySelector('input[name="srv-dhcp-toggle-' + this.node.id + '"][value="on"]') || this.box.querySelector('input[data-original-name="srv-dhcp-toggle"][value="on"]');
+      const prevLeases = this.node.services?.dhcp?.leases || [];
       this.node.services.dhcp = {
         enabled: Boolean(onRadio?.checked),
         poolName: this.get('srv-dhcp-pool')?.value || 'serverPool',
@@ -1302,7 +1329,8 @@ class CiscoDeviceWindowInstance {
         dns: this.get('srv-dhcp-dns')?.value || '192.168.1.100',
         startIp: this.get('srv-dhcp-start')?.value || '192.168.1.100',
         mask: this.get('srv-dhcp-mask')?.value || '255.255.255.0',
-        maxUsers: parseInt(this.get('srv-dhcp-max')?.value) || 50
+        maxUsers: parseInt(this.get('srv-dhcp-max')?.value) || 50,
+        leases: prevLeases
       };
       this.app.saveUndoSnapshot();
       this.app._showToast('📡 Parámetros DHCP Server guardados en ' + this.node.name, 'success');
@@ -2730,24 +2758,52 @@ _renderSubwindowIPConfig(body, node) {
   };
 
   ['sub-ip-val', 'sub-ip-mask', 'sub-ip-gw', 'sub-ip-dns'].forEach(id => {
-    document.getElementById(id)?.addEventListener('input', saveChanges);
+    (body.querySelector('#' + id) || document.getElementById(id))?.addEventListener('input', saveChanges);
   });
 
-  document.querySelectorAll('input[name="sub-ip-dhcp-toggle"]').forEach(radio => {
+  const portSelectEl = body.querySelector('#sub-ip-port-select');
+  portSelectEl?.addEventListener('change', () => {
+    const pName = portSelectEl.value;
+    const selIf = node.interfaces[pName];
+    if (!selIf) return;
+    const ipEl = body.querySelector('#sub-ip-val');
+    const maskEl = body.querySelector('#sub-ip-mask');
+    const gwEl = body.querySelector('#sub-ip-gw');
+    const dnsEl = body.querySelector('#sub-ip-dns');
+    if (ipEl) ipEl.value = selIf.ip || '';
+    if (maskEl) maskEl.value = selIf.subnet || selIf.mask || '255.255.255.0';
+    if (gwEl) gwEl.value = selIf.gateway || '';
+    if (dnsEl) dnsEl.value = selIf.dns || '';
+    const rDhcp = body.querySelector('input[name="sub-ip-dhcp-toggle"][value="dhcp"]');
+    const rStat = body.querySelector('input[name="sub-ip-dhcp-toggle"][value="static"]');
+    if (rDhcp && rStat) {
+      rDhcp.checked = Boolean(selIf.dhcpEnabled);
+      rStat.checked = !selIf.dhcpEnabled;
+    }
+  });
+
+  body.querySelectorAll('input[name="sub-ip-dhcp-toggle"]').forEach(radio => {
     radio.addEventListener('change', (e) => {
+      if (e.target.value === 'static') {
+        const ifaceKey = body.querySelector('#sub-ip-port-select')?.value || activePort;
+        if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = false;
+        return;
+      }
       if (e.target.value === 'dhcp') {
-        const fb = (body.querySelector('#' + 'sub-ip-feedback') || document.getElementById('sub-ip-feedback'));
+        const fb = body.querySelector('#sub-ip-feedback') || document.getElementById('sub-ip-feedback');
         if (fb) { fb.innerText = '⏳ Solicitando dirección IP vía DHCP (DISCOVER/OFFER/REQUEST/ACK)...'; fb.style.color = '#38bdf8'; }
         setTimeout(() => {
           const engine = window.app?.engine || this.app?.engine;
           const lease = engine?.requestDHCP ? engine.requestDHCP(node.id) : null;
           if (lease) {
-            (body.querySelector('#' + 'sub-ip-val') || document.getElementById('sub-ip-val')).value = lease.ip;
-            (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask')).value = lease.subnet;
-            (body.querySelector('#' + 'sub-ip-gw') || document.getElementById('sub-ip-gw')).value = lease.gateway;
-            (body.querySelector('#' + 'sub-ip-dns') || document.getElementById('sub-ip-dns')).value = lease.dns;
-            const ifaceKey = (body.querySelector('#' + 'sub-ip-port-select') || document.getElementById('sub-ip-port-select'))?.value || activePort;
+            body.querySelector('#sub-ip-val').value = lease.ip;
+            body.querySelector('#sub-ip-mask').value = lease.subnet;
+            body.querySelector('#sub-ip-gw').value = lease.gateway;
+            body.querySelector('#sub-ip-dns').value = lease.dns;
+            const ifaceKey = body.querySelector('#sub-ip-port-select')?.value || activePort;
             if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = true;
+            node.defaultGateway = lease.gateway;
+            node.dnsServer = lease.dns;
             saveChanges();
             if (fb) { fb.innerText = `✓ DHCP Request Successful (Lease IP: ${lease.ip} Msk: ${lease.subnet})`; fb.style.color = '#22c55e'; }
             window.app?._showToast(`✓ IP concedida vía DHCP: ${lease.ip}`, 'success');
@@ -2776,14 +2832,14 @@ _renderSubwindowCMD(body, node) {
   body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#090d16;border:1px solid #1e293b;border-radius:6px;overflow:hidden;font-family:monospace">
         <div id="cpt-cmd-screen" style="flex:1;padding:12px;color:#22c55e;font-size:12px;overflow-y:auto;line-height:1.45">
-          <div>Cisco Packet Tracer [Version 8.2.1.0118]</div>
-          <div>(c) 2026 Cisco Systems, Inc. All rights reserved.</div>
+          <div>Símbolo del sistema [Jaspe Network OS v8.2]</div>
+          <div>(c) Jaspe Network Suite. Todos los derechos reservados.</div>
           <div style="margin-top:8px">Escribe 'help' para ver los comandos de red disponibles.</div>
           <br>
         </div>
         <div style="display:flex;align-items:center;background:#030712;padding:6px 12px;border-top:1px solid #1f2937">
           <span style="color:#22c55e;font-weight:700;margin-right:6px">C:\\></span>
-          <input type="text" id="cpt-cmd-input" style="flex:1;background:transparent;border:none;outline:none;color:#f8fafc;font-family:monospace;font-size:12px" autofocus placeholder="Escribe ipconfig, ping, tracert...">
+          <input type="text" id="cpt-cmd-input" style="flex:1;background:transparent;border:none;outline:none;color:#f8fafc;font-family:monospace;font-size:12px" autofocus placeholder="Escribe ipconfig, ping, tracert, arp -a...">
         </div>
       </div>
     `;
@@ -2799,38 +2855,58 @@ _renderSubwindowCMD(body, node) {
       if (!raw) return;
 
       screen.innerHTML += `<div><span style="color:#22c55e">C:\\></span> ${raw}</div>`;
-      const parts = raw.split(/\\s+/);
+      const parts = raw.split(/\s+/);
       const cmd = parts[0].toLowerCase();
       const arg = parts[1] || '';
 
       if (cmd === 'help') {
         screen.innerHTML += `
-            <div style="color:#94a3b8">Comandos compatibles de Cisco Packet Tracer:</div>
+            <div style="color:#94a3b8">Comandos disponibles en el Símbolo del sistema:</div>
             <div style="color:#f1f5f9;margin-left:12px">
-              <strong>ipconfig</strong> / <strong>ipconfig /all</strong> - Muestra interfaces, IPs y MACs<br>
-              <strong>ping &lt;ip&gt;</strong> - Envía 4 paquetes ICMP de prueba con reporte Wireshark<br>
-              <strong>tracert &lt;ip&gt;</strong> - Traza la ruta IP a través de los saltos de enrutador<br>
-              <strong>arp -a</strong> - Muestra la tabla de correspondencia IP-MAC<br>
-              <strong>nmap &lt;ip&gt; [-sS] [-sV]</strong> - Escaneo de seguridad y auditoría de puertos de red<br>
+              <strong>ipconfig</strong> / <strong>ipconfig /all</strong> / <strong>/release</strong> / <strong>/renew</strong><br>
+              <strong>ping &lt;ip&gt;</strong> - Envía 4 paquetes ICMP reales salto a salto<br>
+              <strong>tracert &lt;ip&gt;</strong> - Traza la ruta IP real a través de routers<br>
+              <strong>arp -a</strong> - Muestra la tabla ARP local del dispositivo<br>
+              <strong>nmap &lt;ip&gt; [-sS] [-sV]</strong> - Escaneo de puertos de red<br>
               <strong>cls</strong> - Limpia la pantalla de la consola
             </div><br>
           `;
       } else if (cmd === 'cls') {
-        screen.innerHTML = '<div>Cisco Packet Tracer [Version 8.2.1.0118]</div><div>(c) 2026 Cisco Systems, Inc.</div><br>';
+        screen.innerHTML = '<div>Símbolo del sistema [Jaspe Network OS v8.2]</div><br>';
       } else if (cmd === 'ipconfig') {
-        Object.keys(node.interfaces).forEach(ifaceName => {
-          const iface = node.interfaces[ifaceName];
-          screen.innerHTML += `
-              <div style="color:#38bdf8;margin-top:6px">Adaptador Ethernet ${ifaceName}:</div>
-              <div style="margin-left:16px;color:#e2e8f0">
-                Dirección IPv4. . . . . . . . . . : ${iface.ip || '0.0.0.0'}<br>
-                Máscara de subred . . . . . . . . : ${iface.subnet || iface.mask || '255.255.255.0'}<br>
-                Puerta de enlace predeterminada . : ${iface.gateway || '0.0.0.0'}<br>
-                ${parts[1] === '/all' ? 'Dirección física (MAC) . . . . . : ' + (iface.mac || '0001.42A3.89B1') + '<br>Servidor DNS . . . . . . . . . . : ' + (iface.dns || '8.8.8.8') + '<br>' : ''}
-              </div>
-            `;
-        });
-        screen.innerHTML += '<br>';
+        const subOpt = (parts[1] || '').toLowerCase();
+        const engine = window.app?.engine || this.app?.engine;
+        if (subOpt === '/release') {
+          Object.values(node.interfaces || {}).forEach(ifc => {
+            if (ifc.dhcpEnabled) { ifc.ip = '0.0.0.0'; ifc.gateway = ''; ifc.dns = ''; }
+          });
+          screen.innerHTML += '<div style="color:#f59e0b">Dirección IP liberada (0.0.0.0).</div><br>';
+        } else if (subOpt === '/renew') {
+          const lease = engine?.requestDHCP ? engine.requestDHCP(node.id) : null;
+          const firstIf = Object.values(node.interfaces || {})[0];
+          if (lease && firstIf) {
+            firstIf.ip = lease.ip; firstIf.subnet = lease.subnet; firstIf.mask = lease.subnet;
+            firstIf.gateway = lease.gateway; firstIf.dns = lease.dns; firstIf.dhcpEnabled = true;
+            node.defaultGateway = lease.gateway; node.dnsServer = lease.dns;
+            screen.innerHTML += `<div style="color:#22c55e">DHCP renovado: IP ${lease.ip}, Máscara ${lease.subnet}, Gateway ${lease.gateway}, DNS ${lease.dns}</div><br>`;
+          } else {
+            screen.innerHTML += '<div style="color:#ef4444">Error al renovar DHCP: no se pudo contactar al servidor DHCP.</div><br>';
+          }
+        } else {
+          Object.keys(node.interfaces).forEach(ifaceName => {
+            const iface = node.interfaces[ifaceName];
+            screen.innerHTML += `
+                <div style="color:#38bdf8;margin-top:6px">Adaptador Ethernet ${ifaceName}:</div>
+                <div style="margin-left:16px;color:#e2e8f0">
+                  Dirección IPv4. . . . . . . . . . : ${iface.ip || '0.0.0.0'}<br>
+                  Máscara de subred . . . . . . . . : ${iface.subnet || iface.mask || '255.255.255.0'}<br>
+                  Puerta de enlace predeterminada . : ${iface.gateway || node.defaultGateway || '0.0.0.0'}<br>
+                  ${subOpt === '/all' ? 'Dirección física (MAC) . . . . . : ' + (iface.mac || '0001.42A3.89B1') + '<br>DHCP habilitado . . . . . . . . . : ' + (iface.dhcpEnabled ? 'Sí' : 'No') + '<br>Servidor DNS . . . . . . . . . . : ' + (iface.dns || node.dnsServer || '0.0.0.0') + '<br>' : ''}
+                </div>
+              `;
+          });
+          screen.innerHTML += '<br>';
+        }
       } else if (cmd === 'ping') {
         if (!arg) {
           screen.innerHTML += '<div style="color:#ef4444">Uso: ping &lt;dirección_ip&gt;</div><br>';
@@ -2839,39 +2915,21 @@ _renderSubwindowCMD(body, node) {
           screen.innerHTML += `<div>Haciendo ping a ${arg} con 32 bytes de datos:</div>`;
           screen.scrollTop = screen.scrollHeight;
 
-          // Find target node in engine
-          let targetNode = null;
-          if (engine) {
-            for (const n of engine.nodes.values()) {
-              for (const ifc of Object.values(n.interfaces || {})) {
-                if (ifc.ip === arg) { targetNode = n; break; }
-              }
-              if (targetNode) break;
-            }
-          }
-
-          // Evaluate real Layer 1/2/3 path
-          const path = (targetNode && engine) ? engine.findPath(node.id, targetNode.id) : null;
-          const isReachable = Boolean(path && path.length >= 2);
-
           let seq = 0;
           let received = 0;
+          const rtts = [];
           const interval = setInterval(() => {
             seq++;
-            if (isReachable) {
+            const probe = engine?.probeSingleICMP ? engine.probeSingleICMP(node.id, arg, { arpFirstDrop: seq === 1 }) : { success: false, msg: 'Motor no disponible.' };
+            if (probe.success) {
               received++;
-              const rtt = Math.max(1, (path.length - 1) * 2 + Math.floor(Math.random() * 3));
-              const ttl = 128 - (path.length - 2);
-              screen.innerHTML += `<div>Respuesta desde ${arg}: bytes=32 tiempo=${rtt}ms TTL=${ttl}</div>`;
+              rtts.push(probe.rttMs || 2);
+              screen.innerHTML += `<div>Respuesta desde ${arg}: bytes=32 tiempo=${probe.rttMs || 2}ms TTL=${probe.ttl || 128}</div>`;
+            } else if (probe.reason === 'NO_ROUTE' || probe.reason === 'NO_GATEWAY') {
+              const myIp = Object.values(node.interfaces || {})[0]?.ip || '127.0.0.1';
+              screen.innerHTML += `<div style="color:#f59e0b">Respuesta desde ${myIp}: Host de destino inaccesible (${probe.msg}).</div>`;
             } else {
-              const myIp = Object.values(node.interfaces||{})[0]?.ip || '127.0.0.1';
-              if (targetNode && !targetNode.powerOn) {
-                screen.innerHTML += `<div>Respuesta desde ${myIp}: Host de destino inaccesible (Power OFF).</div>`;
-              } else if (seq <= 2) {
-                screen.innerHTML += `<div>Respuesta desde ${node.defaultGateway || myIp}: Host de destino inaccesible (Enlace cortado o sin ruta).</div>`;
-              } else {
-                screen.innerHTML += `<div>Tiempo de espera agotado para esta solicitud.</div>`;
-              }
+              screen.innerHTML += `<div style="color:#f59e0b">Tiempo de espera agotado para esta solicitud.</div>`;
             }
             screen.scrollTop = screen.scrollHeight;
 
@@ -2884,35 +2942,20 @@ _renderSubwindowCMD(body, node) {
                 <div style="margin-left:16px">Paquetes: enviados = 4, recibidos = ${received}, perdidos = ${lost} (${lossPct}% perdidos)</div>
               `;
               if (received > 0) {
+                const minR = Math.min(...rtts);
+                const maxR = Math.max(...rtts);
+                const avgR = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
                 screen.innerHTML += `
                   <div style="margin-left:16px">Tiempos aproximados de ida y vuelta en milisegundos:</div>
-                  <div style="margin-left:24px">Mínimo = 1ms, Máximo = 4ms, Media = 2ms</div><br>
+                  <div style="margin-left:24px">Mínimo = ${minR}ms, Máximo = ${maxR}ms, Media = ${avgR}ms</div><br>
                 `;
               } else {
-                screen.innerHTML += '<div style="color:#ef4444;margin-left:16px;margin-top:4px">Fallo de comunicación: verifique interfaces físicas o conectividad de cables.</div><br>';
+                screen.innerHTML += '<div style="color:#ef4444;margin-left:16px;margin-top:4px">Fallo de comunicación: verifique interfaces, máscara VLSM, gateway o tablas de enrutamiento.</div><br>';
               }
               screen.scrollTop = screen.scrollHeight;
-
-              // Record real ICMP event in Wireshark
-              if (engine && engine.packetHistory) {
-                const myIp = Object.values(node.interfaces||{})[0]?.ip || '0.0.0.0';
-                engine.packetHistory.unshift({
-                  num: engine.packetHistory.length + 1,
-                  time: new Date().toLocaleTimeString(),
-                  srcNodeId: node.id,
-                  dstNodeId: targetNode ? targetNode.id : null,
-                  srcIp: myIp,
-                  dstIp: arg,
-                  protocol: 'ICMP',
-                  type: 'ICMP',
-                  status: isReachable ? 'DELIVERED' : 'ERR_TIMEOUT',
-                  info: isReachable ? `Echo (ping) request/reply - 4 packets delivered` : `Echo (ping) request failed: Network/Host unreachable`
-                });
-                window.app?.updatePacketInspectorUI?.();
-                window.app?.renderFlowGraph?.();
-              }
+              window.app?.renderFlowGraph?.();
             }
-          }, 200);
+          }, 700);
         }
       } else if (cmd === 'tracert' || cmd === 'traceroute') {
         if (!arg) {
@@ -2921,88 +2964,57 @@ _renderSubwindowCMD(body, node) {
           const engine = window.app?.engine || this.app?.engine;
           screen.innerHTML += `<div>Traza a la dirección ${arg} sobre un máximo de 30 saltos:</div>`;
           screen.scrollTop = screen.scrollHeight;
-
-          let targetNode = null;
-          if (engine) {
-            for (const n of engine.nodes.values()) {
-              for (const ifc of Object.values(n.interfaces || {})) {
-                if (ifc.ip === arg) { targetNode = n; break; }
-              }
-              if (targetNode) break;
-            }
+          const res = engine?.resolveL3Route ? engine.resolveL3Route(node.id, arg) : { success: false, traceHops: [] };
+          const hops = [...(res.traceHops || [])];
+          if (res.success && res.targetIface && res.targetNode.id !== node.id) {
+            hops.push({ name: res.targetNode.name, ip: res.targetIface.ip });
           }
-
-          const path = (targetNode && engine) ? engine.findPath(node.id, targetNode.id) : null;
-          if (!path || path.length < 2) {
-            setTimeout(() => {
-              screen.innerHTML += `
-                <div>  1     *        *        *     Tiempo de espera agotado para esta solicitud.</div>
-                <div>  2     *        *        *     Tiempo de espera agotado para esta solicitud.</div>
-                <div style="color:#ef4444;margin-top:6px">Traza interrumpida: No hay ruta física ni lógica hacia ${arg}.</div><br>
-              `;
+          let idx = 0;
+          const hopInterval = setInterval(() => {
+            if (idx < hops.length) {
+              const h = hops[idx];
+              const rtt1 = Math.max(1, (idx + 1) * 2);
+              screen.innerHTML += `<div>  ${String(idx + 1).padStart(2, ' ')}    ${rtt1} ms    ${rtt1 + 1} ms    ${rtt1} ms  ${h.name} [${h.ip}]</div>`;
+              idx++;
               screen.scrollTop = screen.scrollHeight;
-            }, 300);
-          } else {
-            let hopIdx = 0;
-            const hopInterval = setInterval(() => {
-              hopIdx++;
-              if (hopIdx < path.length) {
-                const hopNode = engine.nodes.get(path[hopIdx]);
-                const hopIp = Object.values(hopNode?.interfaces||{})[0]?.ip || '192.168.1.1';
-                const rtt1 = Math.max(1, hopIdx * 2);
-                const rtt2 = rtt1 + 1;
-                const rtt3 = rtt1;
-                screen.innerHTML += `<div>  ${hopIdx.toString().padStart(2, ' ')}    ${rtt1} ms    ${rtt2} ms    ${rtt3} ms  ${hopNode.name} [${hopIp}]</div>`;
-                screen.scrollTop = screen.scrollHeight;
+            } else {
+              clearInterval(hopInterval);
+              if (res.success) {
+                screen.innerHTML += '<div style="color:#22c55e;margin-top:4px">Traza completa.</div><br>';
               } else {
-                clearInterval(hopInterval);
-                screen.innerHTML += '<div style="color:#22c55e;margin-top:4px">Traza completa. Todos los saltos alcanzados con éxito.</div><br>';
-                screen.scrollTop = screen.scrollHeight;
+                screen.innerHTML += `<div>  ${String(idx + 1).padStart(2, ' ')}     *        *        *     ${res.msg || 'Tiempo de espera agotado para esta solicitud.'}</div><br>`;
               }
-            }, 250);
-          }
+              screen.scrollTop = screen.scrollHeight;
+            }
+          }, 350);
         }
       } else if (cmd === 'pathping') {
-        screen.innerHTML += `<div>Calculando estadísticas de salto para ${arg || '192.168.1.1'} sobre 25 saltos...</div>`;
-        screen.innerHTML += `<div>0  ${node.name} [${Object.values(node.interfaces||{})[0]?.ip || '192.168.1.10'}]</div>`;
+        screen.innerHTML += `<div>Calculando estadísticas de salto para ${arg || '192.168.1.1'}...</div>`;
         const engine = window.app?.engine || this.app?.engine;
-        const targetNode = engine?.nodes ? Array.from(engine.nodes.values()).find(n => Object.values(n.interfaces||{}).some(i => i.ip === arg)) : null;
-        const path = targetNode ? engine.findPath(node.id, targetNode.id) : null;
+        const res = engine?.resolveL3Route ? engine.resolveL3Route(node.id, arg) : { success: false };
         setTimeout(() => {
-          if (path && path.length >= 2) {
-            screen.innerHTML += `
-              <div>Salto   RTT   Paquetes/Pérdida   Dirección</div>
-              <div>  1     1ms      0/ 100 =  0%   ${targetNode.name} [${arg}]</div>
-              <div style="color:#22c55e;margin-top:4px">PathPing completado: 0% de pérdida en el canal de extremo a extremo.</div><br>
-            `;
+          if (res.success) {
+            screen.innerHTML += `<div style="color:#22c55e;margin-top:4px">PathPing completado hacia ${arg}: 0% de pérdida (${(res.traceHops?.length || 0) + 1} saltos).</div><br>`;
           } else {
-            screen.innerHTML += `
-              <div>Salto   RTT   Paquetes/Pérdida   Dirección</div>
-              <div>  1    * * *   100/ 100 =100%   Falla física en cable / Enlace Down</div>
-              <div style="color:#ef4444;margin-top:4px">PathPing fallido: 100% de paquetes perdidos. Canal interrumpido.</div><br>
-            `;
+            screen.innerHTML += `<div style="color:#ef4444;margin-top:4px">PathPing fallido: ${res.msg || '100% de paquetes perdidos.'}</div><br>`;
           }
           screen.scrollTop = screen.scrollHeight;
         }, 400);
       } else if (cmd === 'arp') {
-        const engine = window.app?.engine || this.app?.engine;
-        const ifc = Object.values(node.interfaces||{})[0] || {};
+        const ifc = Object.values(node.interfaces || {})[0] || {};
         screen.innerHTML += `
-            <div style="color:#38bdf8">Interfaz: ${ifc.ip || '192.168.1.10'} --- 0x2 (MAC: ${ifc.mac || '0050.7966.0001'})</div>
+            <div style="color:#38bdf8">Interfaz: ${ifc.ip || '0.0.0.0'} --- 0x2 (MAC: ${ifc.mac || '0050.7966.0001'})</div>
             <div style="color:#94a3b8">  Dirección de Internet      Dirección física      Tipo</div>
         `;
-        if (engine && engine.nodes) {
-          engine.nodes.forEach(n => {
-            if (n.id !== node.id) {
-              for (const [p, i] of Object.entries(n.interfaces||{})) {
-                if (i.ip) {
-                  screen.innerHTML += `<div style="color:#e2e8f0">  ${i.ip.padEnd(25, ' ')} ${(i.mac||'0001.c7a1.0002').padEnd(20, ' ')} dinámico</div>`;
-                }
-              }
-            }
+        if (node.arpTable instanceof Map && node.arpTable.size > 0) {
+          node.arpTable.forEach((entry, ip) => {
+            const macStr = (typeof entry === 'object' && entry !== null) ? (entry.mac || '0050.7966.0001') : String(entry);
+            screen.innerHTML += `<div style="color:#e2e8f0">  ${ip.padEnd(25, ' ')} ${macStr.padEnd(20, ' ')} dinámico</div>`;
           });
+        } else {
+          screen.innerHTML += '<div style="color:#94a3b8">  No se encontraron entradas ARP en caché.</div>';
         }
-        screen.innerHTML += '<div style="color:#e2e8f0">  255.255.255.255           ffff.ffff.ffff        estático</div><br>';
+        screen.innerHTML += '<br>';
         screen.scrollTop = screen.scrollHeight;
       } else if (cmd === 'nmap') {
         const targetIp = (parts[1] && !parts[1].startsWith('-')) ? parts[1] : (parts[2] || '192.168.1.1');
@@ -3020,12 +3032,12 @@ _renderSubwindowCMD(body, node) {
           if (report && report.rawText) {
             screen.innerHTML += `<div style="white-space:pre-wrap;margin-top:4px;color:#f8fafc">${report.rawText}</div><br>`;
           } else {
-            screen.innerHTML += `<div style="color:#ef4444">Note: Host ${targetIp} seems down. If it is really up, but blocking our ping probes, try -Pn</div><div style="color:#94a3b8">Nmap done: 1 IP address (0 hosts up) scanned in 0.82 seconds</div><br>`;
+            screen.innerHTML += `<div style="color:#ef4444">Note: Host ${targetIp} seems down.</div><br>`;
           }
           screen.scrollTop = screen.scrollHeight;
         }, 300);
       } else {
-        screen.innerHTML += `<div style="color:#ef4444">'${cmd}' no se reconoce como un comando interno o externo de Cisco Packet Tracer.</div><br>`;
+        screen.innerHTML += `<div style="color:#ef4444">'${cmd}' no se reconoce como un comando interno o externo, programa o archivo por lotes ejecutable.</div><br>`;
       }
       screen.scrollTop = screen.scrollHeight;
     }
@@ -3080,17 +3092,36 @@ _renderSubwindowBrowser(body, node) {
     let targetIp = hostname;
     let isDomain = !/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
 
-    // DNS Resolution if domain name entered
+    // DNS Resolution if domain name entered (supports object map & array records + real reachability)
     if (isDomain && engine) {
       let resolvedIp = null;
       let dnsServerNode = null;
+      const clientDnsIp = Object.values(node.interfaces || {}).find(i => i.dns)?.dns || node.dnsServer || '';
+
       for (const n of engine.nodes.values()) {
         if (n.services?.dns?.enabled && n.services.dns.records) {
-          const rec = n.services.dns.records.find(r => (r.name || '').toLowerCase() === hostname.toLowerCase());
-          if (rec && rec.ip) {
-            resolvedIp = rec.ip;
-            dnsServerNode = n;
-            break;
+          if (clientDnsIp) {
+            const hasDnsIp = Object.values(n.interfaces || {}).some(i => i.ip === clientDnsIp);
+            if (!hasDnsIp) continue;
+          }
+          const recs = n.services.dns.records;
+          let foundIp = null;
+          if (Array.isArray(recs)) {
+            const match = recs.find(r => (r.name || '').toLowerCase() === hostname.toLowerCase());
+            if (match && match.ip) foundIp = match.ip;
+          } else if (typeof recs === 'object') {
+            const key = Object.keys(recs).find(k => k.toLowerCase() === hostname.toLowerCase());
+            if (key) foundIp = recs[key];
+          }
+          if (foundIp) {
+            // Verify L2/L3 reachability to DNS server
+            const dnsIp = Object.values(n.interfaces || {}).find(i => i.ip)?.ip;
+            const dnsRoute = dnsIp ? engine.resolveL3Route(node.id, dnsIp, { skipHistory: true }) : { success: false };
+            if (dnsRoute.success) {
+              resolvedIp = foundIp;
+              dnsServerNode = n;
+              break;
+            }
           }
         }
       }
@@ -3099,8 +3130,8 @@ _renderSubwindowBrowser(body, node) {
         targetIp = resolvedIp;
         if (engine.packetHistory) {
           engine.packetHistory.unshift(
-            { num: engine.packetHistory.length + 1, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: dnsServerNode.id, srcIp: Object.values(node.interfaces||{})[0]?.ip||'0.0.0.0', dstIp: Object.values(dnsServerNode.interfaces||{})[0]?.ip||'8.8.8.8', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query 0x1a2b A ${hostname}` },
-            { num: engine.packetHistory.length + 2, time: new Date().toLocaleTimeString(), srcNodeId: dnsServerNode.id, dstNodeId: node.id, srcIp: Object.values(dnsServerNode.interfaces||{})[0]?.ip||'8.8.8.8', dstIp: Object.values(node.interfaces||{})[0]?.ip||'0.0.0.0', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query response 0x1a2b A ${hostname} -> ${resolvedIp}` }
+            { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: dnsServerNode.id, srcIp: Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0', dstIp: Object.values(dnsServerNode.interfaces || {})[0]?.ip || '8.8.8.8', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query A ${hostname}` },
+            { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: dnsServerNode.id, dstNodeId: node.id, srcIp: Object.values(dnsServerNode.interfaces || {})[0]?.ip || '8.8.8.8', dstIp: Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query response A ${hostname} -> ${resolvedIp}` }
           );
           window.app?.updatePacketInspectorUI?.();
           window.app?.renderFlowGraph?.();
@@ -3110,8 +3141,8 @@ _renderSubwindowBrowser(body, node) {
           <div style="background:#fff;color:#0f172a;padding:30px;font-family:Segoe UI,sans-serif">
             <h2 style="color:#dc2626;margin:0 0 10px;font-size:18px">Host Name Unresolved</h2>
             <div style="color:#64748b;font-size:13px;line-height:1.5">
-              % Error en la resolución DNS: No se pudo encontrar el servidor para la dirección <strong>${hostname}</strong>.<br>
-              Asegúrate de que el servidor DNS esté configurado en el nodo y contenga el registro A correspondiente.
+              Error en la resolución DNS: No se pudo resolver <strong>${hostname}</strong>.<br>
+              Verifica que el servidor DNS esté encendido, alcanzable en la red, con DNS habilitado y con el registro A correspondiente.
             </div>
           </div>
         `;
@@ -3119,27 +3150,27 @@ _renderSubwindowBrowser(body, node) {
       }
     }
 
-    // HTTP / Reachability check
-    let srvNode = null;
-    if (engine) {
-      for (const n of engine.nodes.values()) {
-        for (const iface of Object.values(n.interfaces || {})) {
-          if (iface.ip === targetIp) {
-            srvNode = n;
-            break;
-          }
-        }
-        if (srvNode) break;
-      }
-    }
-
-    const path = srvNode && engine ? engine.findPath(node.id, srvNode.id) : null;
-    if (!path && srvNode) {
+    // HTTP / Real L2/L3 Reachability check
+    const httpRoute = engine?.resolveL3Route ? engine.resolveL3Route(node.id, targetIp, { skipHistory: true }) : { success: false };
+    const srvNode = httpRoute.targetNode || null;
+    if (!httpRoute.success || !srvNode) {
       screen.innerHTML = `
         <div style="background:#fff;color:#0f172a;padding:30px;font-family:Segoe UI,sans-serif">
           <h2 style="color:#dc2626;margin:0 0 10px;font-size:18px">Request Time Out</h2>
           <div style="color:#64748b;font-size:13px;line-height:1.5">
-            No se pudo establecer conexión con <strong>${targetIp}</strong>. El host no responde o la ruta está desconectada.
+            No se pudo establecer conexión con <strong>${targetIp}</strong>. ${httpRoute.msg || 'El host no responde o no hay ruta.'}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (srvNode.services?.http?.enabled === false) {
+      screen.innerHTML = `
+        <div style="background:#fff;color:#0f172a;padding:30px;font-family:Segoe UI,sans-serif">
+          <h2 style="color:#dc2626;margin:0 0 10px;font-size:18px">Connection Refused (Puerto 80 cerrado)</h2>
+          <div style="color:#64748b;font-size:13px;line-height:1.5">
+            El servicio HTTP está desactivado en <strong>${srvNode.name} (${targetIp})</strong>.
           </div>
         </div>
       `;
@@ -3148,30 +3179,32 @@ _renderSubwindowBrowser(body, node) {
 
     // Log HTTP & TCP traffic
     if (engine && engine.packetHistory) {
-      const myIp = Object.values(node.interfaces||{})[0]?.ip || '192.168.1.10';
+      const myIp = httpRoute.srcIface?.ip || Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0';
       engine.packetHistory.unshift(
-        { num: engine.packetHistory.length + 1, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode?.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `54120 -> 80 [SYN] Seq=0 Win=64240` },
-        { num: engine.packetHistory.length + 2, time: new Date().toLocaleTimeString(), srcNodeId: srvNode?.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `80 -> 54120 [SYN, ACK] Seq=0 Ack=1 Win=65535` },
-        { num: engine.packetHistory.length + 3, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode?.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `GET / HTTP/1.1 (Host: ${hostname})` },
-        { num: engine.packetHistory.length + 4, time: new Date().toLocaleTimeString(), srcNodeId: srvNode?.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'HTTP', type: 'HTTP', status: 'DELIVERED', info: `HTTP/1.1 200 OK (text/html)` }
+        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `54120 -> 80 [SYN] Seq=0 Win=64240` },
+        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: srvNode.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `80 -> 54120 [SYN, ACK] Seq=0 Ack=1 Win=65535` },
+        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `GET / HTTP/1.1 (Host: ${hostname})` },
+        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: srvNode.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'HTTP', type: 'HTTP', status: 'DELIVERED', info: `HTTP/1.1 200 OK (text/html)` }
       );
       window.app?.updatePacketInspectorUI?.();
       window.app?.renderFlowGraph?.();
     }
 
-    // Render Web content
-    const webHtml = srvNode?.services?.http?.html || `
+    // Render real server index.html content (supports .content and .html)
+    const rawWeb = srvNode?.services?.http?.content || srvNode?.services?.http?.html || `
       <div style="font-family:sans-serif;padding:24px;text-align:center">
-        <h1 style="color:#0284c7;margin:0 0 10px">Portal Web Cisco Packet Tracer</h1>
-        <p style="color:#475569;font-size:14px">Conexión establecida con éxito con el host <strong>${hostname} (${targetIp})</strong>.</p>
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:6px;margin:20px auto;max-width:480px;font-size:12px;color:#1e293b">
-          ✓ Protocolo HTTP/1.1 • Puerto 80 • Estado 200 OK<br>
-          Servido por el dispositivo: ${srvNode ? srvNode.name : 'Web Gateway'}
-        </div>
+        <h1 style="color:#0284c7;margin:0 0 10px">Servidor Web (${srvNode.name})</h1>
+        <p style="color:#475569;font-size:14px">Conexión HTTP 200 OK con <strong>${hostname} (${targetIp})</strong>.</p>
       </div>
     `;
 
-    screen.innerHTML = webHtml;
+    // Render inside sandboxed iframe srcdoc so custom HTML works safely without XSS into host UI
+    screen.innerHTML = '';
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', '');
+    frame.style.cssText = 'width:100%;height:100%;border:none;background:#ffffff;';
+    frame.srcdoc = rawWeb;
+    screen.appendChild(frame);
   });
 }
 

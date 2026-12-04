@@ -20,7 +20,11 @@ class ExportImportManager {
       canvasTexts: window.canvasTextAndTables?.texts || [],
       canvasTables: window.canvasTextAndTables?.tables || []
     };
-    return JSON.stringify(data, null, 2);
+    return JSON.stringify(data, (k, v) => {
+      if (v instanceof Map) return { __type: 'Map', entries: Array.from(v.entries()) };
+      if (v instanceof Set) return { __type: 'Set', values: Array.from(v.values()) };
+      return v;
+    }, 2);
   }
 
   static exportToYAML(engine) {
@@ -64,7 +68,11 @@ class ExportImportManager {
 
   static importFromJSON(engine, jsonString) {
     try {
-      const data = JSON.parse(jsonString);
+      const data = JSON.parse(jsonString, (k, v) => {
+        if (v && typeof v === 'object' && v.__type === 'Map' && Array.isArray(v.entries)) return new Map(v.entries);
+        if (v && typeof v === 'object' && v.__type === 'Set' && Array.isArray(v.values)) return new Set(v.values);
+        return v;
+      });
       if (!data.nodes || !Array.isArray(data.nodes)) {
         throw new Error('Formato JSON inválido: no contiene lista de nodos.');
       }
@@ -76,8 +84,25 @@ class ExportImportManager {
       if (engine.conduits) engine.conduits.clear();
 
       data.nodes.forEach(n => {
-        n.macTable = new Map();
-        n.arpTable = new Map();
+        const toMap = (val) => (val instanceof Map ? val : new Map(val && typeof val === 'object' ? Object.entries(val) : []));
+        const toSet = (val) => (val instanceof Set ? val : new Set(Array.isArray(val) ? val : []));
+        n.macTable = toMap(n.macTable);
+        n.arpTable = toMap(n.arpTable);
+        n.accessLists = toMap(n.accessLists);
+        n.hsrpConfig = toMap(n.hsrpConfig);
+        n.vrrpConfig = toMap(n.vrrpConfig);
+        n.etherChannels = toMap(n.etherChannels);
+        n.portSecurityConfig = toMap(n.portSecurityConfig);
+        n.serialConfig = toMap(n.serialConfig);
+        n.tunnels = toMap(n.tunnels);
+        if (n.natConfig) {
+          n.natConfig.insideIfaces = toSet(n.natConfig.insideIfaces);
+          n.natConfig.outsideIfaces = toSet(n.natConfig.outsideIfaces);
+          n.natConfig.pools = toMap(n.natConfig.pools);
+        }
+        if (n.dhcpSnooping) n.dhcpSnooping.trustedPorts = toSet(n.dhcpSnooping.trustedPorts);
+        if (n.arpInspection) n.arpInspection.vlans = toSet(n.arpInspection.vlans);
+        if (n.cryptoConfig) n.cryptoConfig.transformSets = toMap(n.cryptoConfig.transformSets);
         engine.nodes.set(n.id, n);
       });
 

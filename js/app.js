@@ -1349,18 +1349,6 @@ class App {
       this.canvasRenderer.render();
     });
 
-    document.getElementById('tb-zoom-out')?.addEventListener('click', () => {
-      const w = this.canvasRenderer.canvas.width;
-      const h = this.canvasRenderer.canvas.height;
-      const oldZ = this.canvasRenderer.getEffectiveZoom();
-      const newZoom = Math.max(0.2, this.canvasRenderer.zoom * 0.85);
-      const newZ = newZoom * (this.canvasRenderer.VIEWPORT_SCALE || 0.60);
-      this.canvasRenderer.panX = (w / 2) - ((w / 2) - this.canvasRenderer.panX) * (newZ / oldZ);
-      this.canvasRenderer.panY = (h / 2) - ((h / 2) - this.canvasRenderer.panY) * (newZ / oldZ);
-      this.canvasRenderer.zoom = newZoom;
-      this.canvasRenderer._updateZoomHud();
-    });
-
     document.getElementById('tb-zoom-reset')?.addEventListener('click', () => {
       this.canvasRenderer.centerOrigin();
     });
@@ -3158,7 +3146,7 @@ class App {
 
       this.updateDiagnosticsUI();
 
-      if (this.selectedNode) this.renderProperties();
+      if (this.selectedNode) this.updatePropertiesUI(this.selectedNode);
 
     };
 
@@ -10324,9 +10312,9 @@ class App {
       if (ptype.includes('ARP')) layerOSI = 'Capa 2 (Enlace)';
       else if (ptype.includes('HTTP') || ptype.includes('DNS') || ptype.includes('DHCP')) layerOSI = 'Capa 7 (Aplicación)';
 
-      let infoText = pkt.protocol || pkt.type || 'Frame';
-      if (pkt.errorReason) infoText += ` [FALLO: ${pkt.errorReason}]`;
-      else if (pkt.status === 'DELIVERED') infoText += ' [Echo Reply OK - RTT < 1ms]';
+      let infoText = pkt.info || pkt.protocol || pkt.type || 'Frame';
+      if (pkt.errorReason && !infoText.includes(pkt.errorReason)) infoText += ` [FALLO: ${pkt.errorReason}]`;
+      else if (pkt.status === 'DELIVERED' && ptype === 'ICMP' && !pkt.info) infoText += ' [Echo OK]';
       else if (pkt.status === 'IN_FLIGHT') infoText += ' [Tránsito en enlace físico]';
 
       tr.innerHTML = `
@@ -11592,11 +11580,11 @@ class App {
         </button>
       </div>`;
       container.querySelector('#btn-flow-generate-ping')?.addEventListener('click', () => {
-        const p1 = nodes.find(n => n.category === 'pc' || n.category === 'laptop') || nodes[0];
-        const p2 = nodes.find(n => n.id !== p1.id) || nodes[1];
+        const p1 = nodes.find(n => n.category === 'hosts' || n.category === 'pc' || n.category === 'laptop') || nodes[0];
+        const p2 = nodes.find(n => n.id !== p1?.id) || nodes[1];
         if (p1 && p2) {
-          const ip2 = Object.values(p2.interfaces||{})[0]?.ip || '192.168.1.1';
-          this.engine.simulatePing(p1.id, ip2);
+          const ip2 = Object.values(p2.interfaces || {})[0]?.ip || '192.168.1.1';
+          this.engine.startPing(p1.id, ip2);
           this.renderFlowGraph();
           this.updatePacketInspectorUI?.();
         }
@@ -12008,13 +11996,15 @@ class App {
       const frame = new Uint8Array(64);
       frame[0] = 0x00; frame[1] = 0x01; frame[2] = 0x42; frame[3] = 0xa3; frame[4] = 0x89; frame[5] = 0xb1;
       frame[6] = 0x00; frame[7] = 0x50; frame[8] = 0x79; frame[9] = 0x66; frame[10] = 0x68; frame[11] = 0x01;
-      frame[12] = 0x08; frame[13] = 0x00;
+      const pKind = (p.proto || p.type || 'ICMP').toUpperCase();
+      frame[12] = pKind.includes('ARP') ? 0x08 : 0x08;
+      frame[13] = pKind.includes('ARP') ? 0x06 : 0x00;
       frame[14] = 0x45; frame[15] = 0x00;
       frame[16] = 0x00; frame[17] = 0x32;
       frame[18] = 0x12; frame[19] = 0x34;
       frame[20] = 0x40; frame[21] = 0x00;
       frame[22] = p.ttl || 64;
-      frame[23] = (p.proto === 'TCP' ? 0x06 : (p.proto === 'UDP' ? 0x11 : 0x01));
+      frame[23] = (pKind.includes('TCP') || pKind.includes('HTTP')) ? 0x06 : ((pKind.includes('UDP') || pKind.includes('DHCP') || pKind.includes('DNS')) ? 0x11 : 0x01);
       frame[24] = 0x00; frame[25] = 0x00;
 
       const parseIp = (ipStr, offset) => {

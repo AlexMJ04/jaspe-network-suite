@@ -484,9 +484,6 @@
 
       const cleanId = userOrEmail.trim().toLowerCase().replace(/^@/, '');
 
-      // Reset workspace before switching into account
-      this.resetWorkspaceState();
-
       // 1. Check server registry first so cross-browser/cross-station accounts work seamlessly
       try {
         const resp = await fetch(this.getApiBase() + '/api/auth/login', {
@@ -497,8 +494,11 @@
         if (resp.ok) {
           const data = await resp.json();
           if (data && data.success && data.user) {
+            this.resetWorkspaceState();
             this.usersDb = this.loadUsersDb();
-            this.usersDb[data.user.username] = Object.assign({}, data.user, { password });
+            const safeLocal = Object.assign({}, data.user);
+            delete safeLocal.password;
+            this.usersDb[data.user.username] = safeLocal;
             this.saveUsersDb(this.usersDb);
 
             this.saveSession({
@@ -508,6 +508,7 @@
               birthdate: data.user.birthdate || '',
               role: data.user.role || 'profesional',
               avatar: data.user.avatar || 'avatar-1',
+              sessionToken: data.sessionToken || '',
               isLanMode: false,
               isGuest: false,
               isMasterStation: false,
@@ -602,6 +603,7 @@
           };
         }
         serverUser = data.user || null;
+        if (data.sessionToken && serverUser) serverUser.sessionToken = data.sessionToken;
       } catch (e) {
         return {
           success: false,
@@ -614,11 +616,11 @@
         username: cleanUser,
         email: email ? email.trim() : '',
         birthdate: birthdate || '',
-        password,
         role: role || 'profesional',
         avatar: avatar || 'avatar-1',
         createdAt: new Date().toISOString()
       }, serverUser || {});
+      delete newUser.password;
 
       this.usersDb[cleanUser] = newUser;
       this.saveUsersDb(this.usersDb);
@@ -631,6 +633,7 @@
         birthdate: newUser.birthdate,
         role: newUser.role,
         avatar: newUser.avatar,
+        sessionToken: newUser.sessionToken || '',
         isLanMode: false,
         isGuest: false,
         isMasterStation: false,

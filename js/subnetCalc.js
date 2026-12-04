@@ -287,15 +287,18 @@ class SubnetCalculator {
         }
       }
 
-      // 2. Assign consecutive IPs and default gateway exclusively to connected hosts and switches in this isolated broadcast domain
+      // 2. Assign consecutive IPs and default gateway exclusively to L3/host/SVI interfaces (skip L2 switch physical ports)
       const otherNodes = targetNodes.filter(n => n.id !== targetRouter?.id);
       otherNodes.forEach(n => {
+        const isL2Switch = (n.category === 'switches' || n.layer === 2 || (n.type || '').toLowerCase().includes('switch')) && n.layer !== 3;
         Object.keys(n.interfaces || {}).forEach(ifName => {
-          if (hostCount < res.usableHosts) {
+          if (isL2Switch && !ifName.toLowerCase().startsWith('vlan')) return;
+          if (hostCount < res.usableHosts && !(res.prefix === 31 && hostCount >= 2)) {
             hostCount++;
             const nextIpInt = SubnetCalculator.ipToInt(res.networkIp) + hostCount;
             n.interfaces[ifName].ip = SubnetCalculator.intToIp(nextIpInt);
             n.interfaces[ifName].subnet = res.maskIp;
+            n.interfaces[ifName].mask = res.maskIp;
             n.interfaces[ifName].gateway = res.gatewayIp;
             assigned++;
           }

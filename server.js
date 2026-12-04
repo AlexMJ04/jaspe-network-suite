@@ -7,11 +7,102 @@
  */
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const dgram = require('dgram');
 const os = require('os');
+
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update((process.env.SUPABASE_KEY || '') + __dirname + 'jaspe_suite_v3').digest('hex');
+
+function hashPassword(plain) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(plain || ''), salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
+}
+
+function verifyPassword(plain, stored) {
+  if (!stored || typeof stored !== 'string') return false;
+  if (stored.startsWith('scrypt:')) {
+    const parts = stored.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, expectedHex] = parts;
+    const derived = crypto.scryptSync(String(plain || ''), salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  }
+  // Legacy plaintext migration support
+  const a = Buffer.from(String(plain || ''), 'utf8');
+  const b = Buffer.from(stored, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function signSessionToken(user) {
+  const payload = Buffer.from(JSON.stringify({
+    username: (user.username || '').toLowerCase(),
+    role: user.role || 'profesional',
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expectedSig, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed || !parsed.username || (parsed.exp && Date.now() > parsed.exp)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function getAuthSession(req) {
+  const authHdr = req.headers['authorization'] || '';
+  if (authHdr.startsWith('Bearer ')) {
+    const t = verifySessionToken(authHdr.slice(7).trim());
+    if (t) return t;
+  }
+  const cookieHdr = req.headers['cookie'] || '';
+  const match = cookieHdr.match(/(?:^|;\s*)jaspe_session=([^;]+)/);
+  if (match) {
+    return verifySessionToken(decodeURIComponent(match[1]));
+  }
+  return null;
+}
+
+function setSessionCookie(res, token) {
+  res.setHeader('Set-Cookie', `jaspe_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${7 * 24 * 60 * 60}`);
+}
+
+function verifyGoogleIdToken(idToken) {
+  return new Promise((resolve) => {
+    if (!idToken) return resolve(null);
+    const req = https.get(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`, { timeout: 6000 }, (resp) => {
+      let raw = '';
+      resp.on('data', d => raw += d);
+      resp.on('end', () => {
+        if (resp.statusCode !== 200) return resolve(null);
+        try {
+          const info = JSON.parse(raw);
+          if (info && info.email && (info.email_verified === 'true' || info.email_verified === true)) resolve(info);
+          else resolve(null);
+        } catch { resolve(null); }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+  });
+}
 
 const PORT = Number(process.env.PORT) || 8080;
 const UDP_DISCOVERY_PORT = 41234;
@@ -1029,8 +1120,12 @@ async function handleApiRequest(req, res, parsedUrl) {
       return sendJson(res, 200, { success: true, lanMaster: db.lanMaster });
     }
 
-    // Factory reset (for full reinstallation / external automated test harness setup only)
+    // Factory reset (protected: requires ALLOW_FACTORY_RESET=true or authenticated docente session)
     if (route === '/api/lan/factory-reset' && req.method === 'POST') {
+      const sess = getAuthSession(req);
+      if (process.env.ALLOW_FACTORY_RESET !== 'true' && (!sess || sess.role !== 'docente')) {
+        return sendJson(res, 403, { success: false, message: 'Acción protegida: requiere permisos de docente autenticado.' });
+      }
       const body = await readJsonBody(req);
       if (body.resetAll) {
         db = createEmptyDb();
@@ -1055,13 +1150,16 @@ async function handleApiRequest(req, res, parsedUrl) {
       let changed = false;
       for (const [k, u] of Object.entries(incoming)) {
         const cleanKey = k.trim().toLowerCase();
-        // Never import legacy hardcoded mock demo users
         if (['profesor', 'estudiante', 'admin'].includes(cleanKey) &&
           ['Prof. Carlos Mendoza', 'Juan Pérez', 'Ingeniero de Redes'].includes(u.fullName)) {
           continue;
         }
         if (u && u.username && !db.users[cleanKey]) {
-          db.users[cleanKey] = u;
+          const sanitized = Object.assign({}, u);
+          sanitized.password = u.password && !String(u.password).startsWith('scrypt:')
+            ? hashPassword(u.password)
+            : (u.password || hashPassword(crypto.randomUUID()));
+          db.users[cleanKey] = sanitized;
           changed = true;
         }
       }
@@ -1090,7 +1188,7 @@ async function handleApiRequest(req, res, parsedUrl) {
         username: cleanUser,
         email: (body.email || '').trim(),
         birthdate: body.birthdate || '',
-        password: body.password,
+        password: hashPassword(body.password),
         role: body.role || 'profesional',
         avatar: body.avatar || 'avatar-1',
         authProvider: body.authProvider || 'local',
@@ -1100,7 +1198,9 @@ async function handleApiRequest(req, res, parsedUrl) {
       saveDb(true);
       const safeUser = Object.assign({}, newUser);
       delete safeUser.password;
-      return sendJson(res, 200, { success: true, user: safeUser });
+      const token = signSessionToken(safeUser);
+      setSessionCookie(res, token);
+      return sendJson(res, 200, { success: true, user: safeUser, sessionToken: token });
     }
 
     if (route === '/api/auth/login' && req.method === 'POST') {
@@ -1118,17 +1218,31 @@ async function handleApiRequest(req, res, parsedUrl) {
       if (!found) {
         return sendJson(res, 404, { success: false, message: 'Usuario no registrado. Regístrate en la pestaña «Registrarse».' });
       }
-      if (found.password !== body.password) {
+      if (!verifyPassword(body.password, found.password)) {
         return sendJson(res, 401, { success: false, message: 'Contraseña incorrecta.' });
+      }
+      // Migrate legacy plaintext password to scrypt on first successful login
+      if (found.password && !String(found.password).startsWith('scrypt:')) {
+        found.password = hashPassword(body.password);
+        saveDb(true);
       }
       const safeUser = Object.assign({}, found);
       delete safeUser.password;
-      return sendJson(res, 200, { success: true, user: safeUser });
+      const token = signSessionToken(safeUser);
+      setSessionCookie(res, token);
+      return sendJson(res, 200, { success: true, user: safeUser, sessionToken: token });
     }
 
     if (route === '/api/auth/google-upsert' && req.method === 'POST') {
       const body = await readJsonBody(req);
-      const email = (body.email || '').trim().toLowerCase();
+      let verifiedInfo = null;
+      if (body.idToken || body.credential) {
+        verifiedInfo = await verifyGoogleIdToken(body.idToken || body.credential);
+        if (!verifiedInfo) {
+          return sendJson(res, 401, { success: false, message: 'Token de Google inválido o expirado.' });
+        }
+      }
+      const email = ((verifiedInfo?.email || body.email) || '').trim().toLowerCase();
       if (!email || !email.includes('@')) {
         return sendJson(res, 400, { success: false, message: 'Token de Google inválido.' });
       }
@@ -1138,11 +1252,11 @@ async function handleApiRequest(req, res, parsedUrl) {
       if (!existing) {
         if (db.users[cleanUser]) cleanUser = cleanUser + '_' + Math.floor(Math.random() * 899 + 100);
         existing = {
-          fullName: body.fullName || cleanUser,
+          fullName: verifiedInfo?.name || body.fullName || cleanUser,
           username: cleanUser,
           email,
           birthdate: '',
-          password: crypto.randomUUID(),
+          password: hashPassword(crypto.randomUUID()),
           role: body.role || 'profesional',
           avatar: body.avatar || 'avatar-1',
           theme: body.theme || '',
@@ -1152,18 +1266,24 @@ async function handleApiRequest(req, res, parsedUrl) {
         };
         db.users[cleanUser] = existing;
       } else {
-        if (!existing.fullName && body.fullName) existing.fullName = body.fullName;
+        if (!existing.fullName && (verifiedInfo?.name || body.fullName)) existing.fullName = verifiedInfo?.name || body.fullName;
         if (!existing.avatar && body.avatar) existing.avatar = body.avatar;
       }
       saveDb(true);
       const safeUser = Object.assign({}, existing);
       delete safeUser.password;
-      return sendJson(res, 200, { success: true, user: safeUser });
+      const token = signSessionToken(safeUser);
+      setSessionCookie(res, token);
+      return sendJson(res, 200, { success: true, user: safeUser, sessionToken: token });
     }
 
     if (route === '/api/auth/profile' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const oldUser = (body.oldUsername || body.username || '').trim().toLowerCase();
+      const sess = getAuthSession(req);
+      if (db.users[oldUser] && sess && sess.username !== oldUser) {
+        return sendJson(res, 403, { success: false, message: 'No autorizado para modificar otro perfil.' });
+      }
       const newUserKey = (body.username || oldUser).trim().toLowerCase().replace(/[^a-z0-9_]/g, '') || oldUser;
       const email = (body.email || '').trim().toLowerCase();
       let rec = db.users[oldUser] || (email ? Object.values(db.users).find(u => u.email && u.email.toLowerCase() === email) : null);
@@ -1190,7 +1310,7 @@ async function handleApiRequest(req, res, parsedUrl) {
           username: newUserKey,
           email,
           birthdate: body.birthdate || '',
-          password: crypto.randomUUID(),
+          password: hashPassword(crypto.randomUUID()),
           role: body.role || 'profesional',
           avatar: body.avatar || 'avatar-1',
           theme: body.theme || '',
@@ -1877,8 +1997,15 @@ const server = http.createServer((req, res) => {
     pathname = '/index.html';
   }
 
-  const safePath = path.normalize(path.join(ROOT_DIR, pathname));
-  if (!safePath.startsWith(ROOT_DIR)) {
+  const normalizedRel = pathname.replace(/^\/+/, '');
+  const forbiddenPrefixes = ['data/', 'node_modules/', 'server.js', 'main.js', 'package.json', 'package-lock.json', '.'];
+  if (forbiddenPrefixes.some(p => normalizedRel === p || normalizedRel.startsWith(p))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    return res.end('403 Forbidden');
+  }
+
+  const safePath = path.resolve(ROOT_DIR, normalizedRel);
+  if (!safePath.startsWith(ROOT_DIR + path.sep) && safePath !== path.join(ROOT_DIR, 'index.html')) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     return res.end('403 Forbidden');
   }
@@ -1974,6 +2101,12 @@ server.on('upgrade', (req, socket) => {
         if (rxBuffer.length < 10) return;
         payloadLen = Number(rxBuffer.readBigUInt64BE(2));
         offset = 10;
+      }
+
+      const MAX_WS_PAYLOAD = 4 * 1024 * 1024;
+      if (payloadLen > MAX_WS_PAYLOAD || !Number.isFinite(payloadLen)) {
+        socket.destroy();
+        return;
       }
 
       const maskLen = isMasked ? 4 : 0;

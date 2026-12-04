@@ -1032,7 +1032,12 @@
         `;
       }
 
-      if (!this._cloudSyncedOnce) {
+      const userKey = u?.username || '';
+      if (this._lastCloudSyncUser !== userKey) {
+        this._cloudSyncedOnce = false;
+        this._lastCloudSyncUser = userKey;
+      }
+      if (!this._cloudSyncedOnce && userKey) {
         this._cloudSyncedOnce = true;
         this.syncCloudProjects(true);
       }

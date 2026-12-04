@@ -52,7 +52,8 @@
       // Keep-alive ping every 5 minutes so active sessions stay awake on Render
       if (!this._keepAliveTimer) {
         this._keepAliveTimer = setInterval(() => {
-          fetch('/api/ping').catch(() => {});
+          const base = (window.authManager?.getApiBase?.() || '').replace(/\/+$/, '');
+          fetch(base + '/api/ping').catch(() => {});
         }, 5 * 60 * 1000);
       }
 
@@ -1199,7 +1200,7 @@
           // Mirror live CLI screen (exact ID: dialog-cli-screen), prompt (dialog-cli-prompt), and draft input
           const cliScreen = stuWin.get ? stuWin.get('dialog-cli-screen') : stuWin.overlay.querySelector('.cli-output');
           if (cliScreen && w.cliHtml && cliScreen.innerHTML !== w.cliHtml) {
-            cliScreen.innerHTML = w.cliHtml;
+            cliScreen.innerHTML = this._sanitizeMirroredHtml(w.cliHtml);
             cliScreen.scrollTop = cliScreen.scrollHeight;
           }
           const cliPrompt = stuWin.get ? stuWin.get('dialog-cli-prompt') : stuWin.overlay.querySelector('.cli-prompt');
@@ -1220,7 +1221,7 @@
               deskAppEl.style.display = 'block';
               if (deskIcons) deskIcons.classList.add('hidden');
               if (w.deskAppHtml && deskAppEl.innerHTML !== w.deskAppHtml) {
-                deskAppEl.innerHTML = w.deskAppHtml;
+                deskAppEl.innerHTML = this._sanitizeMirroredHtml(w.deskAppHtml);
               }
             } else {
               deskAppEl.classList.add('hidden');
@@ -1232,7 +1233,7 @@
           if (w.activeTab === 'config' && w.cfgPaneHtml) {
             const activeCfgPane = stuWin.overlay.querySelector('.cfg-subview:not(.hidden)');
             if (activeCfgPane && activeCfgPane.innerHTML !== w.cfgPaneHtml) {
-              activeCfgPane.innerHTML = w.cfgPaneHtml;
+              activeCfgPane.innerHTML = this._sanitizeMirroredHtml(w.cfgPaneHtml);
               this._applyFields(activeCfgPane, w.fields);
             }
           }
@@ -2243,6 +2244,22 @@
       ['#perm-move', '#perm-add', '#perm-cables'].forEach(sel => {
         modal.querySelector(sel)?.addEventListener('change', syncPerms);
       });
+    }
+
+    _sanitizeMirroredHtml(rawHtml) {
+      if (!rawHtml || typeof rawHtml !== 'string') return '';
+      const tpl = document.createElement('template');
+      tpl.innerHTML = rawHtml;
+      tpl.content.querySelectorAll('script,iframe,object,embed,link[rel="import"]').forEach(el => el.remove());
+      tpl.content.querySelectorAll('*').forEach(el => {
+        for (const attr of Array.from(el.attributes)) {
+          const n = attr.name.toLowerCase();
+          if (n.startsWith('on') || ((n === 'href' || n === 'src' || n === 'xlink:href') && /^\s*javascript:/i.test(attr.value))) {
+            el.removeAttribute(attr.name);
+          }
+        }
+      });
+      return tpl.innerHTML;
     }
 
     showToast(msg, type = 'info') {
