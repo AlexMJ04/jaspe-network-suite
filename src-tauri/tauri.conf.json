@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Jaspe Packet Tracer GOD Edition",
+  "productName": "Jaspe Network Suite",
   "version": "8.5.0",
   "identifier": "com.jaspe.packettracer.god",
   "build": {
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Jaspe Packet Tracer GOD Edition Pro Plus Extra Con Salsa de Queso",
+        "title": "Jaspe Network Suite",
         "width": 1440,
         "height": 900,
         "minWidth": 1024,

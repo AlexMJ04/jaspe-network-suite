@@ -54,7 +54,8 @@
   async function ensureLanServerConnection() {
     // 1. If opened directly in browser via http://<master-ip>:8080, origin is already the LAN server
     if ((window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
-        !window.location.hostname.includes('onrender.com')) {
+        !window.location.hostname.includes('onrender.com') &&
+        !window.location.hostname.includes('tauri.localhost')) {
       CONFIG.LAN_SERVER_URL = window.location.origin;
       return CONFIG.LAN_SERVER_URL;
     }
