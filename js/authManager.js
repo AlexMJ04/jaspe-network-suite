@@ -578,7 +578,8 @@
         return { success: false, message: `El usuario @${cleanUser} ya está registrado. Inicia sesión.` };
       }
 
-      // Register on server so other stations/users can collaborate with this account
+      // Register on server so account is persisted in database & Supabase
+      let serverUser = null;
       try {
         const resp = await fetch(this.getApiBase() + '/api/auth/register', {
           method: 'POST',
@@ -593,15 +594,22 @@
             avatar: avatar || 'avatar-1'
           })
         });
-        if (!resp.ok) {
-          const errData = await resp.json().catch(() => ({}));
-          if (resp.status === 409) {
-            return { success: false, message: errData.message || `El usuario @${cleanUser} ya está registrado.` };
-          }
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.success) {
+          return {
+            success: false,
+            message: data.message || 'No se pudo registrar la cuenta en el servidor. Intenta nuevamente.'
+          };
         }
-      } catch (e) { }
+        serverUser = data.user || null;
+      } catch (e) {
+        return {
+          success: false,
+          message: 'Error de conexión con el servidor al registrar tu cuenta. Verifica tu conexión e intenta de nuevo.'
+        };
+      }
 
-      const newUser = {
+      const newUser = Object.assign({
         fullName: fullName.trim(),
         username: cleanUser,
         email: email ? email.trim() : '',
@@ -610,7 +618,7 @@
         role: role || 'profesional',
         avatar: avatar || 'avatar-1',
         createdAt: new Date().toISOString()
-      };
+      }, serverUser || {});
 
       this.usersDb[cleanUser] = newUser;
       this.saveUsersDb(this.usersDb);

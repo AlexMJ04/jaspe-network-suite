@@ -1106,9 +1106,15 @@ async function handleApiRequest(req, res, parsedUrl) {
     if (route === '/api/auth/login' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const cleanId = (body.userOrEmail || '').trim().toLowerCase().replace(/^@/, '');
-      const found = Object.values(db.users).find(u =>
+      let found = Object.values(db.users).find(u =>
         u.username.toLowerCase() === cleanId || (u.email && u.email.toLowerCase() === cleanId)
       );
+      if (!found && isSupabaseEnabled()) {
+        await loadDbFromSupabase();
+        found = Object.values(db.users).find(u =>
+          u.username.toLowerCase() === cleanId || (u.email && u.email.toLowerCase() === cleanId)
+        );
+      }
       if (!found) {
         return sendJson(res, 404, { success: false, message: 'Usuario no registrado. Regístrate en la pestaña «Registrarse».' });
       }
