@@ -71,7 +71,7 @@
       }
       if (this.handsOnStep === 1) {
         this.handsOnStep = 0;
-        this.currentStep = 16;
+        this.currentStep = 23;
         this.executeTourStep(this.currentStep);
         return;
       }
@@ -184,121 +184,170 @@
       if (!halo || !hud) return;
       if (btnPrev) btnPrev.style.display = (step > 1) ? 'inline-block' : 'none';
 
-      const totalSteps = 16;
+      const totalSteps = 23;
 
       if (step === 1) {
-        const target = document.getElementById('top-menu-bar') || document.querySelector('.top-header-bar');
+        const target = document.getElementById('main-toolbar');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 1 DE ' + totalSteps + ' — BARRA SUPERIOR';
-        title.innerText = 'Menú Principal, Guardado, Nube y Colaboración';
-        text.innerText = 'Desde la barra superior puedes crear, abrir, guardar en tu computadora o en la nube, exportar/imprimir planos, activar colaboración en vivo con amigos, cambiar entre modo Didáctico/Profesional y abrir el Portal Principal.';
+        badge.innerText = 'HERRAMIENTA 1 DE ' + totalSteps + ' — BARRA DE HERRAMIENTAS';
+        title.innerText = 'Archivo, Deshacer/Rehacer, Zoom y Controles';
+        text.innerText = 'Desde aquí creas proyectos nuevos, abres o guardas en tu PC o nube, deshaces/rehaces cambios (Ctrl+Z / Ctrl+Y) y ajustas el zoom del lienzo.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 2) {
-        const target = document.getElementById('dimension-toggle-group') || document.getElementById('btn-dimension-2d');
+        const target = document.getElementById('btn-open-change-history') || document.getElementById('tb-undo');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 2 DE ' + totalSteps + ' — DIMENSIONES';
-        title.innerText = 'Selector Exclusivo: Topología 2D y Vista 3D';
-        text.innerText = 'Alterna directamente entre el diagrama lógico 2D y la vista 3D interactiva con modelos físicos realistas de routers, switches, servidores, torres PC y gabinetes.';
+        badge.innerText = 'HERRAMIENTA 2 DE ' + totalSteps + ' — HISTORIAL';
+        title.innerText = 'Historial de Cambios en Tiempo Real';
+        text.innerText = 'Abre la ventana flotante de auditoría para ver cada acción realizada en la topología (qué dispositivo se modificó, quién lo editó y cuándo).';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 3) {
-        const target = document.getElementById('view-toggle-group') || document.getElementById('btn-view-logical');
+        const target = document.getElementById('user-profile-header-slot');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 3 DE ' + totalSteps + ' — VISTA FÍSICA';
-        title.innerText = 'Modo Lógica y Montaje en Racks de 19"';
-        text.innerText = 'Cambia entre el diagrama lógico de conexiones y la vista física de racks de 19 pulgadas para organizar equipos, patch panels y cableado estructurado como en un cuarto de telecomunicaciones real.';
+        badge.innerText = 'HERRAMIENTA 3 DE ' + totalSteps + ' — PERFIL Y SESIÓN';
+        title.innerText = 'Host Principal, Perfil y Foto de Usuario';
+        text.innerText = 'Muestra tu cuenta activa, foto de perfil, rol y te permite abrir tu perfil o volver al Portal de Inicio cuando lo necesites.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 4) {
-        const target = document.getElementById('sim-mode-controls') || document.getElementById('btn-mode-realtime');
+        const target = document.getElementById('dimension-toggle-group') || document.getElementById('btn-dimension-2d');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 4 DE ' + totalSteps + ' — MOTOR DE SIMULACIÓN';
-        title.innerText = 'Tiempo Real vs Simulación Paso a Paso';
-        text.innerText = 'En Tiempo Real los pings, ARP y enrutamiento ocurren al instante. En Simulación puedes pausar y avanzar paquete por paquete (▶|) para observar cómo viaja cada trama entre dispositivos.';
+        badge.innerText = 'HERRAMIENTA 4 DE ' + totalSteps + ' — DIMENSIONES';
+        title.innerText = 'Selector 2D y Vista 3D';
+        text.innerText = 'Alterna entre el diagrama lógico 2D y la vista 3D interactiva con modelos físicos realistas de routers, switches, servidores y gabinetes.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 5) {
-        const target = document.getElementById('canvas-toolbar') || document.getElementById('tool-select');
+        const target = document.getElementById('view-toggle-group') || document.getElementById('btn-view-logical');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 5 DE ' + totalSteps + ' — HERRAMIENTAS DEL LIENZO';
-        title.innerText = 'Selección, PDU Ping, Notas, Inspección y Falla de Enlace';
-        text.innerText = 'Usa estas herramientas para seleccionar/mover equipos, enviar PDUs (Ping visual), colocar notas explicativas, inspeccionar interfaces, eliminar elementos o simular cortes de cable con la tijera de falla.';
+        badge.innerText = 'HERRAMIENTA 5 DE ' + totalSteps + ' — VISTA FÍSICA';
+        title.innerText = 'Modo Lógica y Montaje en Racks de 19"';
+        text.innerText = 'Cambia entre el diagrama lógico de conexiones y la vista física de racks de 19 pulgadas para organizar tus equipos y patch panels.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 6) {
-        const target = document.getElementById('left-panel') || document.getElementById('outliner-list');
-        this.positionHalo(target, halo, hud, 'right');
-        badge.innerText = 'HERRAMIENTA 6 DE ' + totalSteps + ' — PANEL LATERAL';
-        title.innerText = 'Explorador, Propiedades y Diagnósticos de Red';
-        text.innerText = 'Aquí ves la lista completa de equipos y enlaces, editas propiedades rápidas del equipo seleccionado y revisas los diagnósticos en vivo (errores de red en rojo y sugerencias opcionales en verde).';
+        const target = document.getElementById('dock-mode-controller') || document.getElementById('tab-mode-realtime');
+        this.positionHalo(target, halo, hud, 'top');
+        badge.innerText = 'HERRAMIENTA 6 DE ' + totalSteps + ' — MOTOR DE SIMULACIÓN';
+        title.innerText = 'Tiempo Real vs Simulación Paso a Paso';
+        text.innerText = 'En Tiempo Real los paquetes se procesan al instante. En Simulación puedes pausar, reproducir y avanzar paquete por paquete para ver cada salto.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 7) {
-        const target = document.getElementById('pt-device-dock') || document.getElementById('bottom-dock-container');
-        this.positionHalo(target, halo, hud, 'top');
-        badge.innerText = 'HERRAMIENTA 7 DE ' + totalSteps + ' — HARDWARE Y CABLEADO';
-        title.innerText = 'Catálogo de Equipos Cisco, Wi-Fi, IoT y Conexiones';
-        text.innerText = 'Selecciona categorías como Routers, Switches, Hosts, Inalámbricos, IoT, Seguridad/WAN, Canalización y Conexiones para arrastrar equipos al lienzo y enlazarlos con cobre, fibra óptica o serial.';
+        const target = document.getElementById('tool-pdu-simple')?.closest('aside') || document.getElementById('tool-pdu-simple');
+        this.positionHalo(target, halo, hud, 'right');
+        badge.innerText = 'HERRAMIENTA 7 DE ' + totalSteps + ' — HERRAMIENTAS DEL LIENZO';
+        title.innerText = 'Selección, Eliminar, Nota y PDU Ping';
+        text.innerText = 'Usa esta barra lateral para seleccionar y mover dispositivos, eliminar nodos o cables, escribir notas en el plano y enviar paquetes PDU Ping entre equipos.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 8) {
-        const target = document.getElementById('ws-tab-wireshark');
-        this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 8 DE ' + totalSteps + ' — TELEMETRÍA Y CAPTURA';
-        title.innerText = 'Analizador de Protocolos Wireshark en Vivo';
-        text.innerText = 'Captura e inspecciona en tiempo real cada paquete que viaja por tu red: cabeceras Ethernet, ARP, ICMP, DHCP, DNS y TCP/IP decodificadas por las 7 capas del Modelo OSI.';
+        const target = document.getElementById('blender-outliner-section') || document.getElementById('outliner-tree-container');
+        this.positionHalo(target, halo, hud, 'left');
+        badge.innerText = 'HERRAMIENTA 8 DE ' + totalSteps + ' — EXPLORADOR';
+        title.innerText = 'Explorador de Escena (Outliner)';
+        text.innerText = 'Lista jerárquica con todos los routers, switches, PCs y enlaces activos en tu proyecto para buscarlos y seleccionarlos al instante.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 9) {
-        const target = document.getElementById('ws-tab-labs');
-        this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 9 DE ' + totalSteps + ' — LABORATORIO DIDÁCTICO';
-        title.innerText = 'Prácticas Guiadas Oficiales (7 Niveles)';
-        text.innerText = 'Accede a laboratorios paso a paso desde nivel principiante hasta avanzado (VLANs, OSPF, NAT, BGP). Incluye instrucciones claras, comandos Cisco IOS y validación automática de tu topología.';
+        const target = document.getElementById('blender-properties-section') || document.getElementById('prop-active-node-container');
+        this.positionHalo(target, halo, hud, 'left');
+        badge.innerText = 'HERRAMIENTA 9 DE ' + totalSteps + ' — PROPIEDADES';
+        title.innerText = 'Propiedades del Equipo Seleccionado';
+        text.innerText = 'Edita rápidamente el nombre, hostname, encendido, dirección IP, máscara o abre la CLI del dispositivo seleccionado.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 10) {
-        const target = document.getElementById('ws-tab-subnet');
-        this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 10 DE ' + totalSteps + ' — INGENIERÍA IP';
-        title.innerText = 'Calculadora y Diseñador de Subredes VLSM';
-        text.innerText = 'Calcula al instante subredes IPv4 e IPv6, máscaras de longitud variable, rangos de hosts útiles, puerta de enlace y broadcast para planificar redes sin desperdiciar direcciones.';
+        const target = document.getElementById('pane-diagnostics') || document.getElementById('diagnostics-list') || document.getElementById('side-panel');
+        this.positionHalo(target, halo, hud, 'left');
+        badge.innerText = 'HERRAMIENTA 10 DE ' + totalSteps + ' — DIAGNÓSTICOS';
+        title.innerText = 'Diagnósticos de Red en Tiempo Real';
+        text.innerText = 'Detecta automáticamente errores críticos de red en rojo (discrepancias de subred/VLSM, puertas de enlace faltantes) y sugerencias opcionales en verde.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 11) {
-        const target = document.getElementById('ws-tab-ai') || document.getElementById('ws-tab-mcp');
-        this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 11 DE ' + totalSteps + ' — INTELIGENCIA ARTIFICIAL';
-        title.innerText = 'Asistente IA & Servidor MCP';
-        text.innerText = 'Consulta al asistente inteligente o conecta herramientas externas mediante el Servidor MCP para analizar tu topología, detectar errores de enrutamiento y recibir ayuda de configuración.';
+        const target = document.getElementById('pt-device-dock') || document.getElementById('bottom-dock-container');
+        this.positionHalo(target, halo, hud, 'top');
+        badge.innerText = 'HERRAMIENTA 11 DE ' + totalSteps + ' — HARDWARE Y CABLEADO';
+        title.innerText = 'Catálogo de Equipos y Conexiones';
+        text.innerText = 'Elige categorías (Routers, Switches, Hosts, Inalámbricos, IoT, Conexiones) para arrastrar equipos al lienzo y conectarlos.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 12) {
-        const target = document.getElementById('tb-blueprint') || document.getElementById('tb-upload-blueprint');
+        const target = document.getElementById('ws-tab-wireshark');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 12 DE ' + totalSteps + ' — ESPACIO ARQUITECTÓNICO';
-        title.innerText = 'Plano de Planta y Escala Métrica';
-        text.innerText = 'Carga planos arquitectónicos (PDF o imagen) y calibra su escala real en metros para ubicar racks, puntos de acceso, tomas de red y canaletas sobre el diseño real del edificio.';
+        badge.innerText = 'HERRAMIENTA 12 DE ' + totalSteps + ' — TELEMETRÍA';
+        title.innerText = 'Analizador de Protocolos Wireshark';
+        text.innerText = 'Captura e inspecciona en tiempo real cada paquete (ARP, ICMP, DHCP, DNS, TCP/HTTP) que circula por la red.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 13) {
-        const target = document.getElementById('tb-wifi-coverage');
+        const target = document.getElementById('ws-tab-labs');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 13 DE ' + totalSteps + ' — RADIOFRECUENCIA';
-        title.innerText = 'Simulación de Cobertura Wi-Fi RF';
-        text.innerText = 'Activa el mapa de propagación inalámbrica en 2.4 GHz y 5 GHz para medir intensidad de señal (dBm), atenuación por paredes y alcance real de tus Access Points.';
+        badge.innerText = 'HERRAMIENTA 13 DE ' + totalSteps + ' — LABORATORIOS';
+        title.innerText = 'Prácticas Guiadas Oficiales (7 Niveles)';
+        text.innerText = 'Accede a laboratorios guiados desde nivel inicial hasta avanzado (VLANs, OSPF, NAT, BGP) con verificación automática.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 14) {
-        const target = document.getElementById('tb-budget');
+        const target = document.getElementById('ws-tab-subnet');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 14 DE ' + totalSteps + ' — COSTOS Y MATERIALES';
-        title.innerText = 'Presupuesto y Lista de Materiales (BOM)';
-        text.innerText = 'Genera automáticamente el desglose de costos del proyecto: cantidad de equipos, metraje real de cableado, canalización y mano de obra listo para exportar.';
+        badge.innerText = 'HERRAMIENTA 14 DE ' + totalSteps + ' — SUBREDES VLSM';
+        title.innerText = 'Calculadora y Diseñador VLSM';
+        text.innerText = 'Calcula subredes IPv4/IPv6, máscaras de longitud variable, rangos útiles y broadcast para planificar redes sin desperdiciar IPs.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 15) {
-        const target = document.getElementById('tb-zone-export');
+        const target = document.getElementById('ws-tab-ai');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 15 DE ' + totalSteps + ' — SEGMENTACIÓN';
-        title.innerText = 'Zonas y Departamentos CAD';
-        text.innerText = 'Organiza e imprime tu topología por áreas o departamentos (Administración, Servidores, DMZ, Pisos), facilitando la documentación técnica del proyecto.';
+        badge.innerText = 'HERRAMIENTA 15 DE ' + totalSteps + ' — INTELIGENCIA ARTIFICIAL';
+        title.innerText = 'Asistente de Inteligencia Artificial';
+        text.innerText = 'Consulta al asistente de IA integrado para analizar tu topología, resolver dudas de Cisco IOS o detectar fallos de configuración.';
         btnNext.innerText = 'Siguiente Herramienta →';
       } else if (step === 16) {
-        const target = document.getElementById('tb-nmap-scanner') || document.getElementById('tb-flow-graph');
+        const target = document.getElementById('ws-tab-mcp');
         this.positionHalo(target, halo, hud, 'bottom');
-        badge.innerText = 'HERRAMIENTA 16 DE ' + totalSteps + ' — AUDITORÍA Y TRÁFICO';
-        title.innerText = 'Flow Graph de Wireshark y Escáner Nmap';
-        text.innerText = 'Analiza la línea temporal de intercambio de paquetes entre nodos (Flow Graph) y ejecuta escaneos Nmap sobre tus IPs simuladas para verificar puertos abiertos y reglas de seguridad.';
-        btnNext.innerText = '¡Comenzar Práctica Guiada! 🚀';
-      } else if (step >= 17) {
+        badge.innerText = 'HERRAMIENTA 16 DE ' + totalSteps + ' — SERVIDOR MCP';
+        title.innerText = 'Servidor y Consola MCP';
+        text.innerText = 'Conecta clientes externos o ejecuta comandos JSON-RPC del protocolo MCP directamente sobre tu topología.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 17) {
+        const target = document.getElementById('tb-blueprint') || document.getElementById('tb-upload-blueprint');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 17 DE ' + totalSteps + ' — PLANO ARQUITECTÓNICO';
+        title.innerText = 'Plano de Planta y Escala Métrica';
+        text.innerText = 'Carga planos arquitectónicos (PDF o imagen) y calibra su escala en metros para ubicar equipos sobre el diseño real del edificio.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 18) {
+        const target = document.getElementById('tb-wifi-coverage');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 18 DE ' + totalSteps + ' — RADIOFRECUENCIA';
+        title.innerText = 'Simulación de Cobertura Wi-Fi RF';
+        text.innerText = 'Visualiza el mapa de señal inalámbrica en 2.4 GHz y 5 GHz (dBm) y el alcance de tus Access Points.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 19) {
+        const target = document.getElementById('tb-budget');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 19 DE ' + totalSteps + ' — PRESUPUESTO BOM';
+        title.innerText = 'Presupuesto y Lista de Materiales';
+        text.innerText = 'Calcula automáticamente cantidades de equipos, metraje de cableado, canalización y costos del proyecto.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 20) {
+        const target = document.getElementById('tb-zone-export');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 20 DE ' + totalSteps + ' — ZONAS CAD';
+        title.innerText = 'Zonas y Departamentos CAD';
+        text.innerText = 'Organiza y exporta tu topología por áreas o departamentos para documentación técnica.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 21) {
+        const target = document.getElementById('tb-flow-graph');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 21 DE ' + totalSteps + ' — FLUJO DE PAQUETES';
+        title.innerText = 'Flow Graph de Wireshark';
+        text.innerText = 'Muestra la línea temporal del intercambio de paquetes entre nodos para detectar exactamente dónde se detiene una comunicación.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 22) {
+        const target = document.getElementById('tb-nmap-scanner');
+        this.positionHalo(target, halo, hud, 'bottom');
+        badge.innerText = 'HERRAMIENTA 22 DE ' + totalSteps + ' — AUDITORÍA NMAP';
+        title.innerText = 'Escáner de Red y Puertos Nmap';
+        text.innerText = 'Escanea direcciones IP de tu topología para comprobar puertos abiertos, servicios activos y reglas de seguridad.';
+        btnNext.innerText = 'Siguiente Herramienta →';
+      } else if (step === 23) {
+        const target = document.getElementById('dock-bottom-drawer') || document.getElementById('btn-open-osi-inspector') || document.getElementById('btn-export-pcap');
+        this.positionHalo(target, halo, hud, 'top');
+        badge.innerText = 'HERRAMIENTA 23 DE ' + totalSteps + ' — TELEMETRÍA Y CAPTURA';
+        title.innerText = 'Telemetría en Tiempo Real, Modelo OSI y Descargar .PCAP';
+        text.innerText = 'En la barra inferior puedes abrir el inspector de las 7 capas del Modelo OSI y descargar la captura completa de paquetes en formato .pcap compatible con Wireshark.';
+        btnNext.innerText = '¡Comenzar Práctica Guiada!';
+      } else if (step >= 24) {
         this.startHandsOnPractice();
       }
     }
@@ -402,38 +451,47 @@
       const errBox = feedbackHtml ? `<div style="margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fca5a5;font-size:11.5px">${feedbackHtml}</div>` : '';
 
       if (stepNum === 1) {
-        badge.innerText = 'PRÁCTICA GUIADA — PASO 1 DE 5';
+        badge.innerText = 'PRÁCTICA GUIADA — PASO 1 DE 6';
         title.innerText = 'Colocar Router Cisco';
-        text.innerHTML = `1. <strong>Router Cisco:</strong> En el catálogo inferior abre <em>Routers</em>, selecciona un <strong>Cisco 2911</strong> (o cualquier Router) y colócalo en el lienzo.${errBox}`;
+        text.innerHTML = `1. <strong>Router Cisco:</strong> En el catálogo inferior abre <em>Routers</em>, selecciona un <strong>Cisco 2911</strong> (o cualquier Router) y colócalo en cualquier parte del lienzo.${errBox}`;
         btnNext.innerText = 'Verificar Router →';
       } else if (stepNum === 2) {
-        badge.innerText = 'PRÁCTICA GUIADA — PASO 2 DE 5';
+        badge.innerText = 'PRÁCTICA GUIADA — PASO 2 DE 6';
         title.innerText = 'Colocar Switch Catalyst';
-        text.innerHTML = `2. <strong>Switch Catalyst:</strong> Abre la categoría <em>Switches</em> en el catálogo inferior y coloca un <strong>Switch Catalyst 2960</strong> a la derecha del router.${errBox}`;
+        text.innerHTML = `2. <strong>Switch Catalyst:</strong> Abre la categoría <em>Switches</em> en el catálogo inferior y coloca un <strong>Switch Catalyst 2960</strong> en el lienzo.${errBox}`;
         btnNext.innerText = 'Verificar Switch →';
       } else if (stepNum === 3) {
-        badge.innerText = 'PRÁCTICA GUIADA — PASO 3 DE 5';
+        badge.innerText = 'PRÁCTICA GUIADA — PASO 3 DE 6';
         title.innerText = 'Colocar PC de Escritorio';
-        text.innerHTML = `3. <strong>Dispositivo Terminal:</strong> Abre <em>Dispositivos Finales / Hosts</em> y coloca una <strong>PC de Escritorio</strong> a la derecha del switch.${errBox}`;
+        text.innerHTML = `3. <strong>Dispositivo Terminal:</strong> Abre <em>Dispositivos Finales / Hosts</em> y coloca una <strong>PC</strong> en cualquier lugar del lienzo.${errBox}`;
         btnNext.innerText = 'Verificar PC →';
       } else if (stepNum === 4) {
-        badge.innerText = 'PRÁCTICA GUIADA — PASO 4 DE 5';
+        badge.innerText = 'PRÁCTICA GUIADA — PASO 4 DE 6';
         title.innerText = 'Cablear la Topología';
-        text.innerHTML = `4. <strong>Cableado Físico (sin atajos):</strong> Selecciona <strong>Conexiones → Cable Directo UTP</strong> en el catálogo inferior y conecta manualmente:
-        <br>• <strong>Router</strong> ↔ <strong>Switch</strong> (ej. <code>GigabitEthernet0/0</code> a <code>FastEthernet0/1</code>).
-        <br>• <strong>Switch</strong> ↔ <strong>PC</strong> (ej. <code>FastEthernet0/2</code> a <code>FastEthernet0</code>).${errBox}`;
+        text.innerHTML = `4. <strong>Cableado:</strong> En el catálogo inferior abre <strong>Conexiones</strong> y selecciona <strong>Conexión Automática (Auto-Connect)</strong>:
+        <br>• Conecta el puerto <code>GigabitEthernet0/0</code> del <strong>Router</strong> al puerto <code>GigabitEthernet0/1</code> (o <code>0/0</code>) del <strong>Switch</strong>.
+        <br>• Conecta el puerto <code>FastEthernet0/1</code> del <strong>Switch</strong> al puerto <code>FastEthernet0</code> de la <strong>PC</strong>.${errBox}`;
         btnNext.innerText = 'Verificar Cables →';
       } else if (stepNum === 5) {
-        badge.innerText = 'PRÁCTICA GUIADA — PASO 5 DE 5';
-        title.innerText = 'Configurar Direccionamiento IP';
-        text.innerHTML = `5. <strong>Configuración IP Manual:</strong> Haz doble clic sobre cada equipo y configura:
-        <br>• <strong>PC:</strong> IP <code>192.168.1.10</code>, Máscara <code>255.255.255.0</code>, Gateway <code>192.168.1.1</code>.
-        <br>• <strong>Router:</strong> IP <code>192.168.1.1</code>, Máscara <code>255.255.255.0</code> en su interfaz conectada (y enciende el puerto / <code>no shutdown</code>).${errBox}`;
-        btnNext.innerText = 'Verificar IPs y Finalizar ✓';
+        badge.innerText = 'PRÁCTICA GUIADA — PASO 5 DE 6';
+        title.innerText = 'Configurar IP en la PC';
+        text.innerHTML = `5. <strong>Configuración IP de la PC:</strong> Haz <strong>doble clic</strong> sobre la <strong>PC</strong> → abre la pestaña <em>Desktop</em> → entra en <em>IP Configuration</em> y escribe:
+        <br>• <strong>IPv4 Address:</strong> <code>192.168.1.10</code>
+        <br>• <strong>Subnet Mask:</strong> <code>255.255.255.0</code>
+        <br>• <strong>Default Gateway:</strong> <code>192.168.1.1</code>${errBox}`;
+        btnNext.innerText = 'Verificar IP de la PC →';
       } else if (stepNum === 6) {
+        badge.innerText = 'PRÁCTICA GUIADA — PASO 6 DE 6';
+        title.innerText = 'Configurar IP en el Router';
+        text.innerHTML = `6. <strong>Configuración IP del Router:</strong> Haz <strong>doble clic</strong> sobre el <strong>Router</strong> → abre la pestaña <em>Config</em> → selecciona la interfaz conectada (<code>GigabitEthernet0/0</code>):
+        <br>• <strong>IP Address:</strong> <code>192.168.1.1</code>
+        <br>• <strong>Subnet Mask:</strong> <code>255.255.255.0</code>
+        <br>• Activa <strong>Port Status: ON</strong> (o en CLI: <code>no shutdown</code>).${errBox}`;
+        btnNext.innerText = 'Verificar Router y Finalizar ✓';
+      } else if (stepNum === 7) {
         badge.innerText = 'PRÁCTICA COMPLETADA';
         title.innerText = '¡Excelente Trabajo!';
-        text.innerHTML = `<div style="color:#4ade80;font-weight:700;margin-bottom:6px">✓ ¡Topología construida, cableada y direccionada correctamente!</div>Has completado el flujo real paso a paso sin atajos. Ya puedes enviar paquetes PDU Ping o seguir explorando el simulador.`;
+        text.innerHTML = `<div style="color:#4ade80;font-weight:700;margin-bottom:6px">✓ ¡Topología construida, cableada y direccionada correctamente!</div>Has completado el flujo real paso a paso. Ya puedes enviar paquetes PDU Ping o seguir explorando el simulador.`;
         btnNext.innerText = 'Finalizar Tutorial';
       }
     }
@@ -495,33 +553,40 @@
           const missing = [];
           if (!hasRouterSwitch) missing.push('Router ↔ Switch');
           if (!hasSwitchPc) missing.push('Switch ↔ PC');
-          return this.renderHandsOnStep(4, `Faltan conexiones reales: <strong>${missing.join(' y ')}</strong>. Usa <em>Conexiones → Cable Directo UTP</em> haciendo clic en cada puerto.`);
+          return this.renderHandsOnStep(4, `Faltan conexiones reales: <strong>${missing.join(' y ')}</strong>. Usa <em>Conexiones → Conexión Automática (Auto-Connect)</em> haciendo clic en cada equipo y puerto.`);
         }
         return this.renderHandsOnStep(5);
       }
 
       if (stepNum === 5) {
-        const router = nodes.find(n => this._matchRole(n, 'router'));
         const pc = nodes.find(n => this._matchRole(n, 'pc'));
-
-        const routerHasIp = router && Object.values(router.interfaces || {}).some(iface => iface && iface.ip === '192.168.1.1');
         const pcHasIp = pc && Object.values(pc.interfaces || {}).some(iface => iface && iface.ip === '192.168.1.10');
-        const pcHasGw = pc && ((pc.defaultGateway || pc.gateway || '') === '192.168.1.1');
+        const pcHasGw = pc && ((pc.defaultGateway || pc.gateway || '') === '192.168.1.1' || Object.values(pc.interfaces || {}).some(iface => iface && iface.gateway === '192.168.1.1'));
 
-        if (!routerHasIp || !pcHasIp || !pcHasGw) {
+        if (!pcHasIp || !pcHasGw) {
           const missing = [];
-          if (!routerHasIp) missing.push('IP 192.168.1.1 en el Router');
-          if (!pcHasIp) missing.push('IP 192.168.1.10 en la PC');
-          if (!pcHasGw) missing.push('Gateway 192.168.1.1 en la PC');
-          return this.renderHandsOnStep(5, `Configuración incompleta: falta <strong>${missing.join(', ')}</strong>.`);
+          if (!pcHasIp) missing.push('IP 192.168.1.10');
+          if (!pcHasGw) missing.push('Gateway 192.168.1.1');
+          return this.renderHandsOnStep(5, `Configuración incompleta en la <strong>PC</strong>: falta <strong>${missing.join(' y ')}</strong>.`);
         }
-
-        if (engine?.startPing && pc) engine.startPing(pc.id, '192.168.1.1');
-        window.app?.soundEngine?.playPingSuccess?.();
         return this.renderHandsOnStep(6);
       }
 
       if (stepNum === 6) {
+        const router = nodes.find(n => this._matchRole(n, 'router'));
+        const pc = nodes.find(n => this._matchRole(n, 'pc'));
+        const routerHasIp = router && Object.values(router.interfaces || {}).some(iface => iface && iface.ip === '192.168.1.1' && iface.status === 'UP');
+
+        if (!routerHasIp) {
+          return this.renderHandsOnStep(6, 'Falta configurar la IP <code>192.168.1.1</code> con el puerto encendido (<strong>ON</strong>) en el <strong>Router</strong>.');
+        }
+
+        if (engine?.startPing && pc) engine.startPing(pc.id, '192.168.1.1');
+        window.app?.soundEngine?.playPingSuccess?.();
+        return this.renderHandsOnStep(7);
+      }
+
+      if (stepNum === 7) {
         this.handsOnStep = 0;
         this.stop();
         window.app?._showToast?.('¡Felicitaciones! Has completado el tour práctico inicial. Tu espacio de trabajo está listo.', 'success');
