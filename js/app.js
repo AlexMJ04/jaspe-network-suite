@@ -8540,21 +8540,25 @@ class App {
 
           if (targetIp) {
             pingRes = this.engine.startPing(srcNode.id, targetIp);
-            this._showToast(pingRes.msg, pingRes.success ? 'success' : 'error');
-            if (pingRes.success) {
-              this.soundEngine?.playPingSuccess?.();
-            } else {
-              this.soundEngine?.playPingFail?.();
+            if (!pingRes.inFlight) {
+              this._showToast(pingRes.msg, pingRes.success ? 'success' : 'error');
+              if (!pingRes.success) this.soundEngine?.playPingFail?.();
             }
           } else {
-            // Even without IP, generate an informative packet capture in Wireshark
             pingRes = this.engine.startPing(srcNode.id, '0.0.0.0');
             this._showToast(`⚠️ ${dstNode.name} no tiene dirección IP configurada.`, 'warning');
             this.soundEngine?.playPingFail?.();
           }
 
-          const isSuccess = Boolean(targetIp && pingRes?.success);
-          // Show compact floating PDU mini-widget in top corner with rich detailed fields
+          const isInFlight = Boolean(targetIp && pingRes?.inFlight);
+          this._lastPduWidgetCtx = {
+            src: srcNode.name,
+            srcIp,
+            srcMac,
+            dst: dstNode.name,
+            dstIp: targetIp || 'Sin IP asignada',
+            dstMac
+          };
           this.showPduFloatingWidget({
             time: ((this.engine.simTime || (Date.now() % 100000) / 1000)).toFixed(2) + 's',
             src: srcNode.name,
@@ -8564,15 +8568,13 @@ class App {
             dstIp: targetIp || 'Sin IP asignada',
             dstMac: dstMac,
             proto: 'ICMP',
-            operation: isSuccess 
-              ? 'Echo Request ➔ Echo Reply (OK)' 
+            operation: isInFlight
+              ? '⏳ Echo Request en tránsito...'
               : (targetIp ? 'Echo Request ➔ Timeout / Inalcanzable' : 'Error: Destino sin IP'),
-            detail: isSuccess 
-              ? `Transmisión bidireccional exitosa entre ${srcNode.name} (${srcIp}) y ${dstNode.name} (${targetIp}). El paquete ICMP de 32 bytes fue transmitido, procesado y contestado sin pérdidas.`
-              : (targetIp 
-                  ? `Fallo de comunicación hacia ${dstNode.name} (${targetIp}): El paquete ICMP Echo Request no recibió respuesta de retorno dentro del umbral de tiempo esperado.`
-                  : `Fallo: El nodo destino ${dstNode.name} no tiene dirección IPv4 asignada en sus interfaces activas para procesar paquetes ICMP.`),
-            success: isSuccess
+            detail: isInFlight
+              ? `Enviando paquete ICMP salto a salto desde ${srcNode.name} (${srcIp}) hacia ${dstNode.name} (${targetIp})...`
+              : (pingRes?.msg || `Fallo de comunicación hacia ${dstNode.name}.`),
+            success: isInFlight ? null : false
           });
           this.updatePacketInspectorUI();
           this.canvasRenderer?.render?.();
@@ -8982,6 +8984,7 @@ class App {
           iface.ip = propIp.value.trim();
 
           iface.subnet = propSubnet.value.trim();
+          iface.mask = iface.subnet;
 
           iface.status = 'UP';
 
@@ -11461,6 +11464,28 @@ class App {
       .replace(/'/g, '&#39;');
   }
 
+  onPduResolved(pkt, success, detail) {
+    const tbody = document.getElementById('pdu-mini-tbody');
+    const drawerContent = document.getElementById('pdu-drawer-content');
+    const row = tbody?.querySelector('tr.pdu-row');
+    if (row) {
+      const opCell = row.children[4];
+      const badge = row.querySelector('.pdu-status-badge');
+      if (opCell) opCell.textContent = success ? 'Echo Request ➔ Echo Reply (OK)' : 'Echo Request ➔ Fallido';
+      if (badge) {
+        badge.className = 'pdu-status-badge ' + (success ? 'pdu-status-success' : 'pdu-status-fail');
+        badge.textContent = success ? 'ÉXITO' : 'FALLIDO';
+      }
+    }
+    if (drawerContent) {
+      drawerContent.innerHTML = `
+        <div style="background:var(--blender-dark-800,#1e293b);padding:6px 8px;border-radius:4px;border-left:3px solid ${success ? '#22c55e' : '#ef4444'}">
+          <strong>⚡ Operación Realizada:</strong> ${this.escapeHtml(detail || (success ? 'Envío bidireccional exitoso.' : 'Fallo en el envío.'))}
+        </div>
+      `;
+    }
+  }
+
   showPduFloatingWidget(info) {
     const widget = document.getElementById('pdu-floating-mini-widget');
     const tbody = document.getElementById('pdu-mini-tbody');
@@ -11478,18 +11503,18 @@ class App {
     const srcStr = info.src || 'Dispositivo A';
     const dstStr = info.dst || 'Dispositivo B';
     const protoStr = info.proto || 'ICMP';
-    const opStr = info.operation || (info.success ? 'Echo Request ➔ Echo Reply' : 'Echo Timeout');
-    const statusClass = info.success ? 'pdu-status-success' : 'pdu-status-fail';
-    const statusText = info.success ? 'ÉXITO' : 'FALLIDO';
+    const opStr = info.operation || (info.success === null ? '⏳ En tránsito...' : (info.success ? 'Echo Request ➔ Echo Reply' : 'Echo Timeout'));
+    const statusClass = info.success === null ? '' : (info.success ? 'pdu-status-success' : 'pdu-status-fail');
+    const statusText = info.success === null ? 'EN TRÁNSITO' : (info.success ? 'ÉXITO' : 'FALLIDO');
 
     tr.innerHTML = `
       <td>${timeStr}</td>
-      <td style="font-weight:600;color:#f8fafc">${this.escapeHtml(srcStr)}</td>
-      <td style="font-weight:600;color:#f8fafc">${this.escapeHtml(dstStr)}</td>
+      <td style="font-weight:600;color:var(--text-primary,#f8fafc)">${this.escapeHtml(srcStr)}</td>
+      <td style="font-weight:600;color:var(--text-primary,#f8fafc)">${this.escapeHtml(dstStr)}</td>
       <td style="color:#38bdf8">${protoStr}</td>
-      <td style="color:#cbd5e1;font-size:10px">${this.escapeHtml(opStr)}</td>
+      <td style="color:var(--text-secondary,#cbd5e1);font-size:10px">${this.escapeHtml(opStr)}</td>
       <td>
-        <span class="pdu-status-badge ${statusClass}">
+        <span class="pdu-status-badge ${statusClass}" style="${info.success === null ? 'background:rgba(56,189,248,0.2);color:#38bdf8;border:1px solid #38bdf8' : ''}">
           ${statusText}
         </span>
       </td>
@@ -11502,8 +11527,8 @@ class App {
         <div><strong>📍 Punto de Origen:</strong> ${this.escapeHtml(srcStr)} ${info.srcIp ? `(${info.srcIp})` : ''}</div>
         <div><strong>🎯 Punto de Destino:</strong> ${this.escapeHtml(dstStr)} ${info.dstIp ? `(${info.dstIp})` : ''}</div>
       </div>
-      <div style="background:#1e293b;padding:6px 8px;border-radius:4px;border-left:3px solid ${info.success ? '#22c55e' : '#ef4444'}">
-        <strong>⚡ Operación Realizada:</strong> ${this.escapeHtml(info.detail || (info.success ? 'Envío exitoso de paquete Echo Request encapsulado en trama Ethernet II y recepción de Echo Reply sin pérdidas.' : 'Fallo en la recepción del paquete ICMP (Host inalcanzable o sin IP).'))}
+      <div style="background:var(--blender-dark-800,#1e293b);padding:6px 8px;border-radius:4px;border-left:3px solid ${info.success === null ? '#38bdf8' : (info.success ? '#22c55e' : '#ef4444')}">
+        <strong>⚡ Operación Realizada:</strong> ${this.escapeHtml(info.detail || (info.success ? 'Envío exitoso.' : 'Fallo en la recepción del paquete ICMP.'))}
       </div>
     `;
 

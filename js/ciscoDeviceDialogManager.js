@@ -1600,7 +1600,47 @@ class CiscoDeviceWindowInstance {
     let customControlsHtml = '';
 
     // Specialized widgets based on IoT device type
-    if (info.isIoTMicrocontroller) {
+    if (t.includes('tv') || t.includes('smart_tv')) {
+      const firstIfc = Object.values(node.interfaces || {})[0] || {};
+      const tvIp = firstIfc.ip || 'Sin IP (DHCP / Config)';
+      const tvOnline = Boolean(s.isOn && node.powerOn);
+      const ch = s.tvChannel || 1;
+      const appName = s.tvApp || 'YouTube / Streaming LAN';
+      customControlsHtml = `
+        <div style="background:var(--blender-dark-800,#1e293b);padding:14px;border-radius:8px;border:1px solid var(--blender-border,#334155);margin-bottom:12px">
+          <div style="background:#090d16;border:4px solid #334155;border-radius:8px;padding:18px;text-align:center;color:#f8fafc;margin-bottom:12px;min-height:130px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+            ${tvOnline ? `
+              <div style="font-size:11px;color:#38bdf8;font-weight:700;letter-spacing:0.6px">SMART TV OS • CANAL ${ch} • ${appName}</div>
+              <div style="font-size:18px;font-weight:800;color:#4ade80">📺 Pantalla Activa</div>
+              <div style="font-size:11.5px;color:#cbd5e1">Red: ${tvIp} • Enlace: ${firstIfc.connectedTo ? 'Conectado' : 'Sin enlace'}</div>
+            ` : `
+              <div style="font-size:15px;font-weight:700;color:#64748b">📺 Smart TV en Standby (Apagada)</div>
+              <div style="font-size:11px;color:#475569">Pulsa «Encender TV» para iniciar el sistema Smart TV</div>
+            `}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+            <button id="btn-tv-power" style="padding:6px 14px;border-radius:4px;border:none;font-weight:700;cursor:pointer;background:${s.isOn ? '#dc2626' : '#16a34a'};color:#fff;font-size:11.5px">
+              ${s.isOn ? '⏻ Apagar TV' : '⏻ Encender TV'}
+            </button>
+            <div style="display:flex;gap:6px">
+              <button id="btn-tv-ch-prev" style="padding:5px 10px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#fff);cursor:pointer;font-size:11px">CH -</button>
+              <button id="btn-tv-ch-next" style="padding:5px 10px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#fff);cursor:pointer;font-size:11px">CH +</button>
+              <select id="sel-tv-app" style="padding:4px 8px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#fff);font-size:11px">
+                <option value="YouTube / Streaming LAN" ${appName==='YouTube / Streaming LAN'?'selected':''}>Streaming LAN</option>
+                <option value="Navegador Web HTTP" ${appName==='Navegador Web HTTP'?'selected':''}>Navegador HTTP</option>
+                <option value="HDMI 1" ${appName==='HDMI 1'?'selected':''}>HDMI 1</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
+      setTimeout(() => {
+        iotPane.querySelector('#btn-tv-power')?.addEventListener('click', () => { s.isOn = !s.isOn; this.setupIoT(); });
+        iotPane.querySelector('#btn-tv-ch-prev')?.addEventListener('click', () => { s.tvChannel = Math.max(1, (s.tvChannel || 1) - 1); this.setupIoT(); });
+        iotPane.querySelector('#btn-tv-ch-next')?.addEventListener('click', () => { s.tvChannel = (s.tvChannel || 1) + 1; this.setupIoT(); });
+        iotPane.querySelector('#sel-tv-app')?.addEventListener('change', (e) => { s.tvApp = e.target.value; this.setupIoT(); });
+      }, 0);
+    } else if (info.isIoTMicrocontroller) {
       customControlsHtml = `
         <div style="background:#0f172a;padding:12px;border-radius:4px;border:1px solid #334155;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -2288,9 +2328,9 @@ renderDesktopOS(node, pane, winInst) {
           <!-- 1:1 AUTHENTIC CISCO PACKET TRACER DESKTOP OS FOR WORKSTATIONS -->
           <div class="desktop-os-topbar">
             <div class="desktop-os-hostinfo">
-              <span style="font-weight:700;color:#f8fafc">💻 ${node.name}</span>
-              <span style="color:#64748b">•</span>
-              <span style="color:#94a3b8;font-size:10px">${(node.type || 'PC').toUpperCase()} Virtual OS 15.4</span>
+              <span style="font-weight:700;color:var(--text-primary,#f8fafc)">💻 ${node.name}</span>
+              <span style="color:var(--text-secondary,#64748b)">•</span>
+              <span style="color:var(--text-secondary,#94a3b8);font-size:10px">${(node.type || 'PC').toUpperCase()} Virtual OS 15.4</span>
               <div class="desktop-os-badge">IP: ${ipStr} | GW: ${gwStr}</div>
             </div>
             <div class="desktop-os-search-box">
@@ -2311,7 +2351,7 @@ renderDesktopOS(node, pane, winInst) {
         `}
 
         <!-- Dynamic Subwindow Container for Opened Desktop Apps -->
-        <div class="desktop-app-window-container hidden" style="position:absolute;inset:0;background:rgba(15,23,42,0.98);z-index:20;padding:12px"></div>
+        <div class="desktop-app-window-container hidden" style="position:absolute;inset:0;background:var(--blender-dark-850,rgba(15,23,42,0.98));z-index:20;padding:12px"></div>
       </div>
     `;
 
@@ -2688,15 +2728,15 @@ _renderSubwindowIPConfig(body, node) {
   const iface = node.interfaces[activePort] || {};
 
   body.innerHTML = `
-      <div class="ipconfig-box" style="background:#111827;border:1px solid #374151;border-radius:6px;padding:16px;color:#f3f4f6">
-        <div style="display:flex;align-items:center;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px">
-          <label style="width:140px;font-size:12px;color:#94a3b8;font-weight:600">Interfaz de Red:</label>
-          <select id="sub-ip-port-select" class="select-input" style="flex:1;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:6px 10px;border-radius:4px">
+      <div class="ipconfig-box" style="background:var(--blender-dark-800,#111827);border:1px solid var(--blender-border,#374151);border-radius:6px;padding:16px;color:var(--text-primary,#f3f4f6)">
+        <div style="display:flex;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--blender-border-subtle,rgba(255,255,255,0.08));padding-bottom:10px">
+          <label style="width:140px;font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600">Interfaz de Red:</label>
+          <select id="sub-ip-port-select" class="select-input" style="flex:1;background:var(--blender-dark-900,#1e293b);border:1px solid var(--blender-border,#475569);color:var(--text-primary,#f8fafc);padding:6px 10px;border-radius:4px">
             ${ports.map(p => `<option value="${p}" ${p === activePort ? 'selected' : ''}>${p}</option>`).join('')}
           </select>
         </div>
 
-        <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:8px">Configuración IPv4</div>
+        <div style="font-size:12px;font-weight:700;color:#0284c7;margin-bottom:8px">Configuración IPv4</div>
         <div class="ipconfig-radio-group" style="display:flex;gap:20px;margin-bottom:12px">
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer">
             <input type="radio" name="sub-ip-dhcp-toggle" value="dhcp" ${iface.dhcpEnabled ? 'checked' : ''}> DHCP
@@ -2707,20 +2747,20 @@ _renderSubwindowIPConfig(body, node) {
         </div>
 
         <div style="display:grid;grid-template-columns:140px 1fr;gap:8px;margin-bottom:16px;align-items:center">
-          <label style="font-size:11px;color:#94a3b8">Dirección IP:</label>
-          <input type="text" id="sub-ip-val" value="${iface.ip || '192.168.1.10'}" style="background:#1e293b;border:1px solid #475569;color:#fff;padding:6px 10px;border-radius:4px;font-family:monospace">
+          <label style="font-size:11px;color:var(--text-secondary,#94a3b8)">Dirección IP:</label>
+          <input type="text" id="sub-ip-val" value="${iface.ip || '192.168.1.10'}" style="background:var(--blender-dark-900,#1e293b);border:1px solid var(--blender-border,#475569);color:var(--text-primary,#fff);padding:6px 10px;border-radius:4px;font-family:monospace">
 
-          <label style="font-size:11px;color:#94a3b8">Máscara de Subred:</label>
-          <input type="text" id="sub-ip-mask" value="${iface.subnet || iface.mask || '255.255.255.0'}" style="background:#1e293b;border:1px solid #475569;color:#fff;padding:6px 10px;border-radius:4px;font-family:monospace">
+          <label style="font-size:11px;color:var(--text-secondary,#94a3b8)">Máscara de Subred:</label>
+          <input type="text" id="sub-ip-mask" value="${iface.subnet || iface.mask || '255.255.255.0'}" style="background:var(--blender-dark-900,#1e293b);border:1px solid var(--blender-border,#475569);color:var(--text-primary,#fff);padding:6px 10px;border-radius:4px;font-family:monospace">
 
-          <label style="font-size:11px;color:#94a3b8">Gateway Predeterminado:</label>
-          <input type="text" id="sub-ip-gw" value="${iface.gateway || '192.168.1.1'}" style="background:#1e293b;border:1px solid #475569;color:#fff;padding:6px 10px;border-radius:4px;font-family:monospace">
+          <label style="font-size:11px;color:var(--text-secondary,#94a3b8)">Gateway Predeterminado:</label>
+          <input type="text" id="sub-ip-gw" value="${iface.gateway || '192.168.1.1'}" style="background:var(--blender-dark-900,#1e293b);border:1px solid var(--blender-border,#475569);color:var(--text-primary,#fff);padding:6px 10px;border-radius:4px;font-family:monospace">
 
-          <label style="font-size:11px;color:#94a3b8">Servidor DNS:</label>
-          <input type="text" id="sub-ip-dns" value="${iface.dns || '8.8.8.8'}" style="background:#1e293b;border:1px solid #475569;color:#fff;padding:6px 10px;border-radius:4px;font-family:monospace">
+          <label style="font-size:11px;color:var(--text-secondary,#94a3b8)">Servidor DNS:</label>
+          <input type="text" id="sub-ip-dns" value="${iface.dns || '8.8.8.8'}" style="background:var(--blender-dark-900,#1e293b);border:1px solid var(--blender-border,#475569);color:var(--text-primary,#fff);padding:6px 10px;border-radius:4px;font-family:monospace">
         </div>
 
-        <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:8px;border-top:1px solid rgba(255,255,255,0.08);padding-top:12px">Configuración IPv6</div>
+        <div style="font-size:12px;font-weight:700;color:#0284c7;margin-bottom:8px;border-top:1px solid var(--blender-border-subtle,rgba(255,255,255,0.08));padding-top:12px">Configuración IPv6</div>
         <div style="display:flex;gap:20px;margin-bottom:12px">
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer">
             <input type="radio" name="sub-ipv6-toggle" value="auto" checked> Auto Config

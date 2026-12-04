@@ -1954,8 +1954,42 @@ class NetworkEngine {
 
     this.updateLinkStatuses();
 
-    const routeRes = this.resolveL3Route(srcNodeId, targetIp);
+    const routeRes = this.resolveL3Route(srcNodeId, targetIp, { skipHistory: true });
     if (!routeRes.success || !routeRes.fullPath) {
+      // If it failed at an intermediate/remote router hop, animate the packet up to that failing hop in real time!
+      const failedId = routeRes.failedNode?.id;
+      const partialPath = (failedId && failedId !== srcNodeId) ? this.findPath(srcNodeId, failedId) : null;
+      if (partialPath && partialPath.length >= 2) {
+        const failPkt = {
+          id: this.nextPacketId++,
+          type: 'ICMP',
+          protocol: 'ICMP Echo Request',
+          srcNodeId,
+          srcPort: activeIface.name,
+          srcIp: activeIface.ip,
+          srcMac: activeIface.mac,
+          dstNodeId: failedId,
+          finalDstNodeId: targetNode.id,
+          dstIp: targetIp,
+          dstMac: targetIface?.mac || '00:00:00:00:00:00',
+          currentNodeId: srcNodeId,
+          fullPath: partialPath,
+          hopIndex: 0,
+          path: [srcNodeId],
+          progress: 0,
+          status: 'IN_FLIGHT',
+          info: `Echo Request en tránsito hacia ${targetIp}...`,
+          pendingDrop: { reason: routeRes.reason, msg: routeRes.msg, failedNodeId: failedId },
+          arpEvents: routeRes.arpEvents || [],
+          time: new Date().toLocaleTimeString(),
+          payload: { data: 'PING_ECHO_DATA', ttl: 64, isReply: false }
+        };
+        this.packetQueue.push(failPkt);
+        this.packetHistory.unshift(failPkt);
+        if (window.app) window.app.updatePacketInspectorUI();
+        return { success: true, inFlight: true, willFail: true, msg: `Enviando paquete hacia ${targetIp}...`, packet: failPkt };
+      }
+
       const errPkt = {
         id: this.nextPacketId++,
         type: 'ICMP',
@@ -1974,6 +2008,7 @@ class NetworkEngine {
         progress: 0,
         status: routeRes.reason === 'NO_ROUTE' || routeRes.reason === 'NO_GATEWAY' ? 'ERR_NO_ROUTE' : 'ERR_TIMEOUT',
         errorReason: routeRes.msg,
+        info: routeRes.msg,
         time: new Date().toLocaleTimeString(),
         payload: { data: routeRes.reason || 'NO_ROUTE', ttl: 0, isReply: false }
       };
@@ -2004,6 +2039,8 @@ class NetworkEngine {
       path: [srcNodeId],
       progress: 0,
       status: 'IN_FLIGHT',
+      info: `Echo Request en tránsito hacia ${targetIp}...`,
+      arpEvents: routeRes.arpEvents || [],
       time: new Date().toLocaleTimeString(),
       payload: { data: 'PING_ECHO_DATA', ttl: 64, isReply: false }
     };
@@ -2012,7 +2049,7 @@ class NetworkEngine {
     this.packetHistory.unshift(packet);
     if (window.app) window.app.updatePacketInspectorUI();
 
-    return { success: true, msg: `Ping iniciado desde ${srcNode.name} (${routeRes.srcIface.ip}) hacia ${targetIp}...`, packet };
+    return { success: true, inFlight: true, msg: `Enviando ICMP Echo Request desde ${srcNode.name} hacia ${targetIp}...`, packet };
   }
 
   stepSimulation(deltaTime = 0.05, force = false) {
@@ -2082,7 +2119,39 @@ class NetworkEngine {
           pkt.status = 'DROPPED';
           pkt.errorReason = `Trama descartada: Dispositivo ${currNode?.name || 'intermedio'} apagado durante la retransmisión.`;
           this.packetQueue.splice(i, 1);
-          if (window.app) window.app.updatePacketInspectorUI();
+          if (window.app) {
+            window.app.onPduResolved?.(pkt, false, pkt.errorReason);
+            window.app.updatePacketInspectorUI();
+          }
+          continue;
+        }
+
+        // Emit real ARP event if this hop resolved ARP on arrival
+        if (Array.isArray(pkt.arpEvents) && pkt.arpEvents.length > 0) {
+          const idxArp = pkt.arpEvents.findIndex(a => a.node === currNode.name || a.node === this.nodes.get(prevNodeId)?.name);
+          if (idxArp !== -1) {
+            const ev = pkt.arpEvents.splice(idxArp, 1)[0];
+            this.packetHistory.unshift(
+              { id: this.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: prevNodeId, dstNodeId: currNode.id, srcIp: pkt.srcIp, dstIp: ev.ip, protocol: 'ARP', type: 'ARP', status: 'DELIVERED', info: `Who has ${ev.ip}? Tell ${ev.node}` },
+              { id: this.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: currNode.id, dstNodeId: prevNodeId, srcIp: ev.ip, dstIp: pkt.srcIp, protocol: 'ARP', type: 'ARP', status: 'DELIVERED', info: `${ev.ip} is at ${ev.mac}` }
+            );
+            if (window.app) window.app.updatePacketInspectorUI();
+          }
+        }
+
+        // If packet has a pending drop at this failing router/hop, fail RIGHT HERE in real time
+        if (pkt.pendingDrop && (currNode.id === pkt.pendingDrop.failedNodeId || pkt.hopIndex >= pkt.fullPath.length - 1)) {
+          pkt.status = pkt.pendingDrop.reason === 'NO_ROUTE' ? 'ERR_NO_ROUTE' : 'DROPPED';
+          pkt.errorReason = pkt.pendingDrop.msg;
+          pkt.info = pkt.pendingDrop.msg;
+          this.packetQueue.splice(i, 1);
+          if (window.app) {
+            window.app.soundEngine?.playPingFail?.();
+            window.app._showToast?.(`❌ ${pkt.pendingDrop.msg}`, 'error');
+            window.app.onPduResolved?.(pkt, false, pkt.pendingDrop.msg);
+            window.app.updatePacketInspectorUI();
+            window.app.renderFlowGraph?.();
+          }
           continue;
         }
 
@@ -2184,6 +2253,7 @@ class NetworkEngine {
           }
 
           pkt.status = 'DELIVERED';
+          pkt.info = pkt.payload?.isReply ? `Echo Reply recibido en ${dstNode.name}` : `Echo Request entregado en ${dstNode.name}`;
           this.packetQueue.splice(i, 1);
 
           // If ICMP Echo Request, send Echo Reply back to source
@@ -2206,18 +2276,27 @@ class NetworkEngine {
               path: [pkt.dstNodeId],
               progress: 0,
               status: 'IN_FLIGHT',
+              info: `Echo Reply en tránsito de regreso a ${pkt.srcIp}...`,
               time: new Date().toLocaleTimeString(),
               payload: { data: 'PING_ECHO_REPLY', ttl: 64, isReply: true, requestId: pkt.id }
             };
             this.packetQueue.push(replyPacket);
             this.packetHistory.unshift(replyPacket);
+            if (window.app) window.app.updatePacketInspectorUI();
           } else if (pkt.payload?.isReply) {
             pkt.status = 'SUCCESS';
+            pkt.info = `Echo Reply recibido desde ${pkt.srcIp} (OK)`;
             const req = this.packetHistory.find(h => (pkt.payload?.requestId && h.id === pkt.payload.requestId) || (h.type === 'ICMP' && !h.payload?.isReply && h.srcNodeId === pkt.dstNodeId && h.dstIp === pkt.srcIp));
-            if (req) req.status = 'SUCCESS';
+            if (req) {
+              req.status = 'SUCCESS';
+              req.info = `Echo Request <-> Echo Reply OK (${req.srcIp} -> ${req.dstIp})`;
+            }
             if (window.app) {
+              window.app.soundEngine?.playPingSuccess?.();
               window.app._showToast(`🎉 ¡Ping exitoso! Respuesta de ${pkt.srcIp} recibida.`, 'success');
+              window.app.onPduResolved?.(pkt, true, `Transmisión bidireccional exitosa con ${pkt.srcIp}.`);
               window.app.updatePacketInspectorUI();
+              window.app.renderFlowGraph?.();
             }
           }
           continue;

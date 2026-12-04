@@ -2054,3 +2054,62 @@ div[id^="devpane-gui"] .gui-subview,
   cursor: grabbing;
 }
 
+/* Light Theme Device Interfaces (PC, Laptop, Phone, Tablet, Smart TV, Server) */
+body.theme-light .desktop-modern-shell {
+  background: var(--blender-dark-850, #f1f5f9);
+  border-color: var(--blender-border, #cbd5e1);
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .desktop-os-topbar {
+  background: var(--blender-dark-800, #e2e8f0);
+  border-bottom-color: var(--blender-border, #cbd5e1);
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .desktop-os-search-box {
+  background: var(--blender-dark-900, #ffffff);
+  border-color: var(--blender-border, #cbd5e1);
+}
+
+body.theme-light .desktop-os-search-input {
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .cpt-desktop-card {
+  background: var(--blender-dark-800, #ffffff);
+  border-color: var(--blender-border, #cbd5e1);
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .cpt-app-title {
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .cpt-app-desc {
+  color: var(--text-secondary, #475569);
+}
+
+body.theme-light .pt-mobile-container {
+  background: var(--blender-dark-850, #e2e8f0);
+}
+
+body.theme-light .pt-mobile-screen-body {
+  background: var(--blender-dark-800, #f8fafc);
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .pt-mobile-screen-body .cpt-app-title {
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .desktop-app-window-container {
+  background: var(--blender-dark-850, #f8fafc) !important;
+  color: var(--text-primary, #0f172a);
+}
+
+body.theme-light .device-dialog-box,
+body.theme-light .device-dialog-box .dev-pane {
+  color: var(--text-primary, #0f172a);
+}
+

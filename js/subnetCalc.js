@@ -77,21 +77,117 @@ class SubnetCalculator {
     };
   }
 
+  static calculateVLSM(baseIpStr, basePrefix, departments) {
+    const baseNum = this.ipToInt(baseIpStr);
+    const prefix = Math.max(8, Math.min(30, parseInt(basePrefix, 10) || 24));
+    const baseMask = (0xFFFFFFFF << (32 - prefix)) >>> 0;
+    const baseNet = (baseNum & baseMask) >>> 0;
+    const baseBroadcast = (baseNet | (~baseMask >>> 0)) >>> 0;
+
+    // Sort descending by required hosts (VLSM golden rule)
+    const sorted = (departments || [])
+      .map((d, idx) => ({ ...d, origIdx: idx, reqHosts: Math.max(1, parseInt(d.hosts, 10) || 2) }))
+      .sort((a, b) => b.reqHosts - a.reqHosts);
+
+    let cursor = baseNet;
+    const allocations = [];
+    for (const dept of sorted) {
+      let hBits = 2;
+      while ((Math.pow(2, hBits) - 2) < dept.reqHosts && hBits < 24) hBits++;
+      const subPrefix = 32 - hBits;
+      const blockSize = Math.pow(2, hBits);
+      // Align cursor to blockSize boundary
+      if ((cursor % blockSize) !== 0) {
+        cursor = Math.ceil(cursor / blockSize) * blockSize;
+      }
+      const netInt = cursor >>> 0;
+      const bcastInt = (netInt + blockSize - 1) >>> 0;
+      const overflow = bcastInt > baseBroadcast;
+      const maskInt = (0xFFFFFFFF << (32 - subPrefix)) >>> 0;
+      allocations.push({
+        name: dept.name || `Subred ${allocations.length + 1}`,
+        routerPort: dept.routerPort || '',
+        reqHosts: dept.reqHosts,
+        usableHosts: blockSize - 2,
+        prefix: subPrefix,
+        networkIp: this.intToIp(netInt),
+        maskIp: this.intToIp(maskInt),
+        gatewayIp: this.intToIp((netInt + 1) >>> 0),
+        firstHostAfterGw: this.intToIp((netInt + 2) >>> 0),
+        lastUsable: this.intToIp((bcastInt - 1) >>> 0),
+        broadcastIp: this.intToIp(bcastInt),
+        netInt,
+        bcastInt,
+        overflow
+      });
+      cursor = bcastInt + 1;
+    }
+    return {
+      baseNetwork: `${this.intToIp(baseNet)}/${prefix}`,
+      allocations,
+      hasOverflow: allocations.some(a => a.overflow)
+    };
+  }
+
   static renderUI(container, appInstance) {
     if (!container) return;
 
     container.innerHTML = `
-      <div class="subnet-calc-layout" style="display:flex;flex-direction:column;gap:12px;background:#181818;padding:16px;border-radius:6px;color:#eeeeee;min-height:420px">
-        
+      <div class="subnet-calc-layout" style="display:flex;flex-direction:column;gap:12px;background:var(--blender-dark-850,#181818);padding:16px;border-radius:6px;color:var(--text-primary,#eeeeee);min-height:440px">
+        <div style="display:flex;gap:8px;border-bottom:1px solid var(--blender-border,#383838);padding-bottom:8px">
+          <button class="calc-mode-tab active" data-mode="vlsm" style="padding:6px 14px;border-radius:4px;border:1px solid var(--blender-orange,#ea7600);background:var(--blender-orange,#ea7600);color:#fff;font-size:11.5px;font-weight:700;cursor:pointer">Diseñador VLSM Multi-Departamento</button>
+          <button class="calc-mode-tab" data-mode="single" style="padding:6px 14px;border-radius:4px;border:1px solid var(--blender-border,#383838);background:transparent;color:var(--text-primary,#ccc);font-size:11.5px;font-weight:600;cursor:pointer">Calculadora Subred Única</button>
+        </div>
+
+        <!-- MODO 1: DISEÑADOR VLSM MULTI-DEPARTAMENTO -->
+        <div class="calc-pane-vlsm" style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:grid;grid-template-columns:1.1fr 0.8fr 1.2fr;gap:10px;background:var(--blender-dark-800,#242424);padding:10px 12px;border:1px solid var(--blender-border,#383838);border-radius:4px">
+            <div>
+              <label style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600);display:block;margin-bottom:4px">RED BASE IPv4:</label>
+              <input type="text" class="vlsm-base-ip" value="192.168.50.0" style="width:100%;font-family:monospace;font-size:12.5px;padding:5px 8px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px">
+            </div>
+            <div>
+              <label style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600);display:block;margin-bottom:4px">PREFIJO BASE:</label>
+              <select class="vlsm-base-cidr" style="width:100%;font-family:monospace;font-size:12px;height:31px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px">
+                ${[16,17,18,19,20,21,22,23,24,25,26].map(p => `<option value="${p}" ${p===24?'selected':''}>/${p} (${(Math.pow(2,32-p)-2).toLocaleString()} hosts)</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="font-size:10.5px;font-weight:700;color:#0284c7;display:block;margin-bottom:4px">ROUTER DESTINO:</label>
+              <select class="vlsm-router-select" style="width:100%;font-family:monospace;font-size:12px;height:31px;background:var(--blender-dark-900,#141414);border:1px solid #0284c7;color:var(--text-primary,#fff);border-radius:3px"></select>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <span style="font-size:11px;color:var(--text-secondary,#94a3b8)">Define los departamentos y sus hosts requeridos (se ordenan automáticamente de mayor a menor):</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn-vlsm-autodetect" style="padding:4px 10px;border-radius:4px;border:1px solid #0284c7;background:rgba(2,132,199,0.15);color:#38bdf8;font-size:11px;font-weight:700;cursor:pointer">⚡ Autodetectar Puertos del Router</button>
+              <button class="btn-vlsm-add-dept" style="padding:4px 10px;border-radius:4px;border:1px solid #22c55e;background:rgba(34,197,94,0.15);color:#22c55e;font-size:11px;font-weight:700;cursor:pointer">+ Agregar Departamento</button>
+            </div>
+          </div>
+
+          <div class="vlsm-depts-list" style="display:flex;flex-direction:column;gap:6px;max-height:130px;overflow-y:auto"></div>
+
+          <div class="vlsm-table-container" style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-radius:4px;padding:8px;overflow-x:auto"></div>
+
+          <div style="display:flex;justify-content:flex-end;border-top:1px solid var(--blender-border,#383838);padding-top:8px">
+            <button class="btn-apply-vlsm" style="font-weight:700;background:#ea7600;border:none;padding:7px 18px;border-radius:4px;color:#fff;cursor:pointer">
+              Aplicar VLSM por Departamento a la Topología
+            </button>
+          </div>
+        </div>
+
+        <!-- MODO 2: SUBRED ÚNICA -->
+        <div class="calc-pane-single hidden" style="display:none;flex-direction:column;gap:12px">
         <!-- ENCABEZADO DE ENTRADA -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#242424;padding:12px 14px;border:1px solid #383838;border-radius:4px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--blender-dark-800,#242424);padding:12px 14px;border:1px solid var(--blender-border,#383838);border-radius:4px">
           <div>
             <label style="font-size:11px;font-weight:700;color:#ea7600;display:block;margin-bottom:4px">DIRECCIÓN IPv4 BASE:</label>
-            <input type="text" class="calc-ip-input" value="192.168.1.0" placeholder="192.168.1.0" style="width:100%;font-family:monospace;font-size:13px;padding:6px 10px;background:#141414;border:1px solid #383838;color:#ffffff;border-radius:3px">
+            <input type="text" class="calc-ip-input" value="192.168.1.0" placeholder="192.168.1.0" style="width:100%;font-family:monospace;font-size:13px;padding:6px 10px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#ffffff);border-radius:3px">
           </div>
           <div>
             <label style="font-size:11px;font-weight:700;color:#ea7600;display:block;margin-bottom:4px">MÁSCARA DE LONGITUD VARIABLE (CIDR):</label>
-            <select class="calc-cidr-select" style="width:100%;font-family:monospace;font-size:12px;height:34px;background:#141414;border:1px solid #383838;color:#ffffff;border-radius:3px">
+            <select class="calc-cidr-select" style="width:100%;font-family:monospace;font-size:12px;height:34px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#ffffff);border-radius:3px">
               ${[...Array(25).keys()].map(i => {
                 const p = i + 8;
                 const hosts = Math.pow(2, 32 - p) - (p >= 31 ? 0 : 2);
@@ -103,14 +199,14 @@ class SubnetCalculator {
         </div>
 
         <!-- SELECCIÓN DE ROUTER PRINCIPAL (GATEWAY DE SUBRED) -->
-        <div style="background:#242424;padding:10px 14px;border:1px solid #383838;border-left:3px solid #38bdf8;border-radius:4px;display:flex;align-items:center;gap:12px">
+        <div style="background:var(--blender-dark-800,#242424);padding:10px 14px;border:1px solid var(--blender-border,#383838);border-left:3px solid #38bdf8;border-radius:4px;display:flex;align-items:center;gap:12px">
           <div style="flex:1">
             <label style="font-size:11px;font-weight:700;color:#38bdf8;display:block;margin-bottom:4px">ROUTER PRINCIPAL (GATEWAY PREDETERMINADO):</label>
-            <select class="calc-router-select" style="width:100%;font-family:monospace;font-size:12px;height:32px;background:#141414;border:1px solid #38bdf8;color:#ffffff;border-radius:3px;padding:4px 8px">
+            <select class="calc-router-select" style="width:100%;font-family:monospace;font-size:12px;height:32px;background:var(--blender-dark-900,#141414);border:1px solid #38bdf8;color:var(--text-primary,#ffffff);border-radius:3px;padding:4px 8px">
             </select>
           </div>
-          <div style="font-size:10px;color:#94a3b8;max-width:260px;line-height:1.3">
-            La subred y el Gateway calculado se asignarán al router seleccionado (.1) y a todos los hosts interconectados a su dominio de broadcast.
+          <div style="font-size:10px;color:var(--text-secondary,#94a3b8);max-width:260px;line-height:1.3">
+            La subred y el Gateway calculado se asignarán a la interfaz LAN principal (.1) y a sus hosts directos. Para varios departamentos usa el Diseñador VLSM.
           </div>
         </div>
 
@@ -118,14 +214,15 @@ class SubnetCalculator {
         <div class="calc-cards-container" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:8px"></div>
 
         <!-- DESGLOSE BINARIO DE 32 BITS -->
-        <div class="calc-binary-container" style="background:#242424;border:1px solid #383838;border-radius:4px;padding:10px 14px"></div>
+        <div class="calc-binary-container" style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-radius:4px;padding:10px 14px"></div>
 
         <!-- PIE DE ACCIONES -->
-        <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #383838;padding-top:10px">
-          <span style="font-size:11px;color:#94a3b8">Norma Cisco: El Gateway (.1) conecta la subred local con el resto de la topología corporativa.</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--blender-border,#383838);padding-top:10px">
+          <span style="font-size:11px;color:var(--text-secondary,#94a3b8)">Norma Cisco: El Gateway (.1) conecta la subred local con el resto de la topología.</span>
           <button class="btn-apply-subnet" style="font-weight:700;background:#ea7600;border:none;padding:7px 18px;border-radius:4px;color:#fff;cursor:pointer">
             Asignar Subred y Gateway a la Topología
           </button>
+        </div>
         </div>
       </div>
     `;
@@ -137,26 +234,218 @@ class SubnetCalculator {
     const binBox = container.querySelector('.calc-binary-container');
     const applyBtn = container.querySelector('.btn-apply-subnet');
 
+    const vlsmBaseIp = container.querySelector('.vlsm-base-ip');
+    const vlsmBaseCidr = container.querySelector('.vlsm-base-cidr');
+    const vlsmRouterSel = container.querySelector('.vlsm-router-select');
+    const vlsmDeptsBox = container.querySelector('.vlsm-depts-list');
+    const vlsmTableBox = container.querySelector('.vlsm-table-container');
+
+    container.querySelectorAll('.calc-mode-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const mode = tab.dataset.mode;
+        container.querySelectorAll('.calc-mode-tab').forEach(b => {
+          const active = b.dataset.mode === mode;
+          b.style.background = active ? 'var(--blender-orange,#ea7600)' : 'transparent';
+          b.style.borderColor = active ? 'var(--blender-orange,#ea7600)' : 'var(--blender-border,#383838)';
+          b.style.color = active ? '#fff' : 'var(--text-primary,#ccc)';
+        });
+        container.querySelector('.calc-pane-vlsm').style.display = mode === 'vlsm' ? 'flex' : 'none';
+        container.querySelector('.calc-pane-single').style.display = mode === 'single' ? 'flex' : 'none';
+      });
+    });
+
     const populateRouters = () => {
-      if (!routerSel || !appInstance?.engine?.nodes) return;
-      const nodes = Array.from(appInstance.engine.nodes.values());
+      const nodes = appInstance?.engine?.nodes ? Array.from(appInstance.engine.nodes.values()) : [];
       const routers = nodes.filter(n => {
         const cat = (n.category || '').toLowerCase();
         const t = (n.type || '').toLowerCase();
         const m = (n.modelName || '').toLowerCase();
-        return cat === 'routers' || cat === 'wireless' || t.includes('router') || t.includes('wrt') || t.includes('ap') || t.includes('gateway') || m.includes('router') || m.includes('switch');
+        return cat === 'routers' || cat === 'wireless' || t.includes('router') || t.includes('wrt') || t.includes('ap') || t.includes('gateway') || m.includes('router');
       });
-
-      if (routers.length === 0) {
-        routerSel.innerHTML = '<option value="">(No hay routers en la escena - Asignación directa a interfaces)</option>';
-      } else {
-        routerSel.innerHTML = routers.map((r, idx) => {
-          const model = r.modelName || r.type;
-          return `<option value="${r.id}" ${idx === 0 ? 'selected' : ''}>${r.name} (${model})</option>`;
-        }).join('');
-      }
+      const opts = routers.length === 0
+        ? '<option value="">(No hay routers en la escena)</option>'
+        : routers.map((r, idx) => `<option value="${r.id}" ${idx === 0 ? 'selected' : ''}>${r.name} (${r.modelName || r.type})</option>`).join('');
+      if (routerSel) routerSel.innerHTML = opts;
+      if (vlsmRouterSel) vlsmRouterSel.innerHTML = opts;
     };
     populateRouters();
+
+    let vlsmDepts = [
+      { name: 'Campus', hosts: 62, routerPort: '' },
+      { name: 'Académica', hosts: 30, routerPort: '' },
+      { name: 'Administración', hosts: 14, routerPort: '' },
+      { name: 'IoT', hosts: 6, routerPort: '' }
+    ];
+
+    const getRouterPorts = () => {
+      const r = vlsmRouterSel?.value ? appInstance?.engine?.nodes?.get(vlsmRouterSel.value) : null;
+      return r ? Object.keys(r.interfaces || {}).filter(p => !p.toLowerCase().startsWith('serial')) : [];
+    };
+
+    const renderVlsm = () => {
+      const ports = getRouterPorts();
+      vlsmDeptsBox.innerHTML = vlsmDepts.map((d, idx) => `
+        <div style="display:grid;grid-template-columns:1.3fr 0.7fr 1.2fr auto;gap:6px;align-items:center">
+          <input type="text" class="vlsm-d-name" data-idx="${idx}" value="${d.name}" placeholder="Departamento" style="padding:4px 8px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px;font-size:11.5px">
+          <input type="number" min="1" class="vlsm-d-hosts" data-idx="${idx}" value="${d.hosts}" placeholder="Hosts" style="padding:4px 8px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px;font-size:11.5px;font-family:monospace">
+          <select class="vlsm-d-port" data-idx="${idx}" style="padding:4px 6px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px;font-size:11px;font-family:monospace">
+            <option value="">(Auto puerto conectado)</option>
+            ${ports.map(p => `<option value="${p}" ${d.routerPort === p ? 'selected' : ''}>${p}</option>`).join('')}
+          </select>
+          <button class="btn-vlsm-del" data-idx="${idx}" style="padding:4px 8px;border:1px solid #ef4444;background:transparent;color:#ef4444;border-radius:3px;cursor:pointer;font-size:11px">✕</button>
+        </div>
+      `).join('');
+
+      vlsmDeptsBox.querySelectorAll('.vlsm-d-name').forEach(el => el.addEventListener('input', e => {
+        vlsmDepts[Number(e.target.dataset.idx)].name = e.target.value;
+        updateVlsmTable();
+      }));
+      vlsmDeptsBox.querySelectorAll('.vlsm-d-hosts').forEach(el => el.addEventListener('input', e => {
+        vlsmDepts[Number(e.target.dataset.idx)].hosts = parseInt(e.target.value, 10) || 1;
+        updateVlsmTable();
+      }));
+      vlsmDeptsBox.querySelectorAll('.vlsm-d-port').forEach(el => el.addEventListener('change', e => {
+        vlsmDepts[Number(e.target.dataset.idx)].routerPort = e.target.value;
+        updateVlsmTable();
+      }));
+      vlsmDeptsBox.querySelectorAll('.btn-vlsm-del').forEach(el => el.addEventListener('click', e => {
+        vlsmDepts.splice(Number(e.target.dataset.idx), 1);
+        renderVlsm();
+      }));
+      updateVlsmTable();
+    };
+
+    const updateVlsmTable = () => {
+      const plan = this.calculateVLSM(vlsmBaseIp.value.trim(), vlsmBaseCidr.value, vlsmDepts);
+      vlsmTableBox.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:11px;font-family:monospace">
+          <thead>
+            <tr style="border-bottom:1px solid var(--blender-border,#383838);color:var(--blender-orange,#ea7600);text-align:left">
+              <th style="padding:4px 6px">Depto</th>
+              <th style="padding:4px 6px">Req/Cap</th>
+              <th style="padding:4px 6px">Red / CIDR</th>
+              <th style="padding:4px 6px">Máscara</th>
+              <th style="padding:4px 6px">Gateway (.1)</th>
+              <th style="padding:4px 6px">Último Host</th>
+              <th style="padding:4px 6px">Broadcast</th>
+              <th style="padding:4px 6px">Puerto</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${plan.allocations.map(a => `
+              <tr style="border-bottom:1px solid var(--blender-border-subtle,#2a2a2a);color:${a.overflow ? '#ef4444' : 'var(--text-primary,#e2e8f0)'}">
+                <td style="padding:4px 6px;font-family:sans-serif;font-weight:700">${a.name}</td>
+                <td style="padding:4px 6px">${a.reqHosts} / ${a.usableHosts}</td>
+                <td style="padding:4px 6px;color:#38bdf8">${a.networkIp}/${a.prefix}</td>
+                <td style="padding:4px 6px">${a.maskIp}</td>
+                <td style="padding:4px 6px;color:#22c55e;font-weight:700">${a.gatewayIp}</td>
+                <td style="padding:4px 6px">${a.lastUsable}</td>
+                <td style="padding:4px 6px;color:#f59e0b">${a.broadcastIp}</td>
+                <td style="padding:4px 6px">${a.routerPort || 'Auto'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        ${plan.hasOverflow ? '<div style="color:#ef4444;font-size:11px;margin-top:6px">⚠️ Algunas subredes exceden la red base; amplía el prefijo base (ej. /23 o /22).</div>' : ''}
+      `;
+    };
+
+    vlsmBaseIp?.addEventListener('input', updateVlsmTable);
+    vlsmBaseCidr?.addEventListener('change', updateVlsmTable);
+    vlsmRouterSel?.addEventListener('change', renderVlsm);
+    container.querySelector('.btn-vlsm-add-dept')?.addEventListener('click', () => {
+      vlsmDepts.push({ name: `Subred ${vlsmDepts.length + 1}`, hosts: 10, routerPort: '' });
+      renderVlsm();
+    });
+
+    container.querySelector('.btn-vlsm-autodetect')?.addEventListener('click', () => {
+      const r = vlsmRouterSel?.value ? appInstance?.engine?.nodes?.get(vlsmRouterSel.value) : null;
+      if (!r || !appInstance?.engine) return;
+      const connectedLanPorts = Object.values(r.interfaces || {}).filter(ifc =>
+        ifc.connectedTo && !ifc.name.toLowerCase().startsWith('serial')
+      );
+      if (connectedLanPorts.length === 0) {
+        appInstance._showToast?.('El router seleccionado no tiene puertos LAN conectados.', 'warning');
+        return;
+      }
+      vlsmDepts = connectedLanPorts.map((ifc, idx) => {
+        const domain = appInstance.engine.getL2DomainNodes(r.id, ifc.name, ifc.vlanId || ifc.vlan || 1);
+        const hostsCount = Math.max(2, domain.filter(d => d.node.id !== r.id && !appInstance.engine.isRouterNode(d.node)).length);
+        const sw = domain.find(d => appInstance.engine.isSwitchNode(d.node));
+        return { name: sw ? sw.node.name : `Depto_${idx + 1}`, hosts: hostsCount, routerPort: ifc.name };
+      });
+      renderVlsm();
+    });
+
+    container.querySelector('.btn-apply-vlsm')?.addEventListener('click', () => {
+      const eng = appInstance?.engine;
+      const r = vlsmRouterSel?.value ? eng?.nodes?.get(vlsmRouterSel.value) : null;
+      if (!eng || !r) {
+        appInstance?._showToast?.('Selecciona un Router destino para aplicar el VLSM.', 'warning');
+        return;
+      }
+      const plan = this.calculateVLSM(vlsmBaseIp.value.trim(), vlsmBaseCidr.value, vlsmDepts);
+      if (plan.hasOverflow) {
+        appInstance?._showToast?.('No se puede aplicar: hay subredes fuera de la red base.', 'error');
+        return;
+      }
+
+      const lanPorts = Object.values(r.interfaces || {}).filter(i => i.connectedTo && !i.name.toLowerCase().startsWith('serial')).map(i => i.name);
+      let usedPorts = new Set();
+      let totalAssigned = 0;
+
+      appInstance.saveUndoSnapshot?.();
+      plan.allocations.forEach(alloc => {
+        let portName = alloc.routerPort;
+        if (!portName || !r.interfaces[portName]) {
+          portName = lanPorts.find(p => !usedPorts.has(p));
+        }
+        if (!portName || !r.interfaces[portName]) return;
+        usedPorts.add(portName);
+
+        // 1. Set Router interface Gateway IP & VLSM mask
+        const rIfc = r.interfaces[portName];
+        rIfc.ip = alloc.gatewayIp;
+        rIfc.subnet = alloc.maskIp;
+        rIfc.mask = alloc.maskIp;
+        rIfc.gateway = '';
+        rIfc.status = 'UP';
+        totalAssigned++;
+
+        // 2. Collect ONLY nodes in the L2 domain behind THIS specific router port
+        const domain = eng.getL2DomainNodes(r.id, portName, rIfc.vlanId || rIfc.vlan || 1);
+        const endpoints = [];
+        const seenNodeIds = new Set([r.id]);
+        domain.forEach(d => {
+          if (!seenNodeIds.has(d.node.id) && !eng.isRouterNode(d.node)) {
+            seenNodeIds.add(d.node.id);
+            endpoints.push(d);
+          }
+        });
+
+        let hostOffset = 2; // .1 is Gateway
+        endpoints.forEach(ep => {
+          const candInt = (alloc.netInt + hostOffset) >>> 0;
+          if (candInt >= alloc.bcastInt) return; // Respect subnet host limit
+          hostOffset++;
+          const ipStr = SubnetCalculator.intToIp(candInt);
+          ep.iface.ip = ipStr;
+          ep.iface.subnet = alloc.maskIp;
+          ep.iface.mask = alloc.maskIp;
+          ep.iface.gateway = alloc.gatewayIp;
+          ep.iface.status = 'UP';
+          ep.node.defaultGateway = alloc.gatewayIp;
+          totalAssigned++;
+        });
+      });
+
+      appInstance.canvasRenderer?.render();
+      appInstance.updateDiagnosticsUI?.();
+      appInstance.updateOutlinerUI?.();
+      appInstance._showToast?.(`✅ VLSM aplicado por departamento en ${r.name}: ${usedPorts.size} subredes, ${totalAssigned} interfaces configuradas.`, 'success');
+    });
+
+    renderVlsm();
 
     const updateCalc = () => {
       const res = this.calculate(ipInp.value.trim(), cidrSel.value);
