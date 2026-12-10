@@ -1283,8 +1283,8 @@ class PhysicalViewRenderer {
 
           // Mount 3D Rack Unit meshes snugly inside the Blender cabinet rails
           const unitMeshes = [];
-          const rackInnerW = Math.max(0.20, fitSize.x * 0.72);
-          const rackInnerD = Math.max(0.18, fitSize.z * 0.68);
+          const rackInnerW = Math.max(0.18, fitSize.x * 0.56);
+          const rackInnerD = Math.max(0.16, fitSize.z * 0.58);
           let cursorY = fitBox.max.y - fitSize.y * 0.08;
 
           const drawUnitFaceplate = (node) => {
@@ -1380,7 +1380,7 @@ class PhysicalViewRenderer {
           });
 
           defaultTarget.copy(fitCenter);
-          defaultCamPos.set(fitCenter.x + 1.8, fitCenter.y + 0.35, fitCenter.z + 2.8);
+          defaultCamPos.set(fitCenter.x, fitCenter.y + 0.08, fitCenter.z + 1.85);
           camera.position.copy(defaultCamPos);
           controls.target.copy(defaultTarget);
           controls.update();

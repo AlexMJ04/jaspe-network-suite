@@ -9258,8 +9258,6 @@ class App {
       }
     }
 
-    // 3. Physical rack
-    if (this.physicalRenderer) this.physicalRenderer.render();
   }
 
   toggleNodePower(node = this.selectedNode) {
