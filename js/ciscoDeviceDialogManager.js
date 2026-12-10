@@ -1626,9 +1626,9 @@ class CiscoDeviceWindowInstance {
               <button id="btn-tv-ch-prev" style="padding:5px 10px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#fff);cursor:pointer;font-size:11px">CH -</button>
               <button id="btn-tv-ch-next" style="padding:5px 10px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#fff);cursor:pointer;font-size:11px">CH +</button>
               <select id="sel-tv-app" style="padding:4px 8px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#fff);font-size:11px">
-                <option value="YouTube / Streaming LAN" ${appName==='YouTube / Streaming LAN'?'selected':''}>Streaming LAN</option>
-                <option value="Navegador Web HTTP" ${appName==='Navegador Web HTTP'?'selected':''}>Navegador HTTP</option>
-                <option value="HDMI 1" ${appName==='HDMI 1'?'selected':''}>HDMI 1</option>
+                <option value="YouTube / Streaming LAN" ${appName === 'YouTube / Streaming LAN' ? 'selected' : ''}>Streaming LAN</option>
+                <option value="Navegador Web HTTP" ${appName === 'Navegador Web HTTP' ? 'selected' : ''}>Navegador HTTP</option>
+                <option value="HDMI 1" ${appName === 'HDMI 1' ? 'selected' : ''}>HDMI 1</option>
               </select>
             </div>
           </div>
@@ -2165,123 +2165,255 @@ class CiscoDeviceDialogManager {
   }
 
   openInAppWindow(node, initialTab = null) {
-  if (!node) return;
-  this.currentNode = node;
+    if (!node) return;
+    this.currentNode = node;
 
-  if (this.windows.has(node.id)) {
-    const existing = this.windows.get(node.id);
-    existing.show();
-    existing.bringToFront();
+    if (this.windows.has(node.id)) {
+      const existing = this.windows.get(node.id);
+      existing.show();
+      existing.bringToFront();
+      if (initialTab) {
+        existing.switchTab(initialTab);
+      } else if (existing.activeTab === 'physical') {
+        existing.renderPhysical();
+      }
+      return existing;
+    }
+
+    const template = document.getElementById('modal-cisco-device');
+    if (!template) return;
+
+    // Reset template physical elements to clean state before cloning, so no device pollutes the template
+    const tmplFaceplate = template.querySelector('#hw-faceplate-graphic');
+    if (tmplFaceplate) tmplFaceplate.innerHTML = '';
+    const tmplModules = template.querySelector('#hw-modules-list-container');
+    if (tmplModules) tmplModules.innerHTML = '';
+
+    const overlay = template.cloneNode(true);
+    overlay.id = 'modal-device-' + node.id;
+    overlay.dataset.nodeId = node.id;
+    overlay.classList.remove('hidden');
+    overlay.style.display = '';
+
+    overlay.querySelectorAll('[id]').forEach(el => {
+      el.dataset.field = el.id;
+      el.id = el.id + '-' + node.id;
+    });
+    overlay.querySelectorAll('input[type="radio"]').forEach(r => {
+      if (r.name) {
+        r.dataset.originalName = r.name;
+        r.name = r.name + '-' + node.id;
+      }
+    });
+
+    document.body.appendChild(overlay);
+
+    const winInst = new CiscoDeviceWindowInstance(this, this.app, node, overlay);
+
+    const count = this.windowCount++;
+    const baseLeft = Math.max(80, Math.min(window.innerWidth - 860, 140 + (count % 8) * 35));
+    const baseTop = Math.max(60, Math.min(window.innerHeight - 620, 70 + (count % 8) * 35));
+    winInst.setPosition(baseLeft, baseTop);
+
+    winInst.show();
+    winInst.bringToFront();
+
     if (initialTab) {
-      existing.switchTab(initialTab);
-    } else if (existing.activeTab === 'physical') {
-      existing.renderPhysical();
-    }
-    return existing;
-  }
-
-  const template = document.getElementById('modal-cisco-device');
-  if (!template) return;
-
-  // Reset template physical elements to clean state before cloning, so no device pollutes the template
-  const tmplFaceplate = template.querySelector('#hw-faceplate-graphic');
-  if (tmplFaceplate) tmplFaceplate.innerHTML = '';
-  const tmplModules = template.querySelector('#hw-modules-list-container');
-  if (tmplModules) tmplModules.innerHTML = '';
-
-  const overlay = template.cloneNode(true);
-  overlay.id = 'modal-device-' + node.id;
-  overlay.dataset.nodeId = node.id;
-  overlay.classList.remove('hidden');
-  overlay.style.display = '';
-
-  overlay.querySelectorAll('[id]').forEach(el => {
-    el.dataset.field = el.id;
-    el.id = el.id + '-' + node.id;
-  });
-  overlay.querySelectorAll('input[type="radio"]').forEach(r => {
-    if (r.name) {
-      r.dataset.originalName = r.name;
-      r.name = r.name + '-' + node.id;
-    }
-  });
-
-  document.body.appendChild(overlay);
-
-  const winInst = new CiscoDeviceWindowInstance(this, this.app, node, overlay);
-
-  const count = this.windowCount++;
-  const baseLeft = Math.max(80, Math.min(window.innerWidth - 860, 140 + (count % 8) * 35));
-  const baseTop = Math.max(60, Math.min(window.innerHeight - 620, 70 + (count % 8) * 35));
-  winInst.setPosition(baseLeft, baseTop);
-
-  winInst.show();
-  winInst.bringToFront();
-
-  if (initialTab) {
-    winInst.switchTab(initialTab);
-  } else {
-    const info = this.getCategoryInfo(node);
-    if (info.isIoT || info.isIoTMicrocontroller) {
-      winInst.switchTab('iot');
-    } else if (info.isHost || info.isServer || info.isSniffer || info.isVoIP) {
-      winInst.switchTab('desktop');
-    } else if (info.isWirelessRouter) {
-      winInst.switchTab('gui');
-    } else if (info.isRouter || info.isSwitch || info.isSecurity) {
-      winInst.switchTab('physical');
+      winInst.switchTab(initialTab);
     } else {
-      winInst.switchTab('config');
+      const info = this.getCategoryInfo(node);
+      if (info.isIoT || info.isIoTMicrocontroller) {
+        winInst.switchTab('iot');
+      } else if (info.isHost || info.isServer || info.isSniffer || info.isVoIP) {
+        winInst.switchTab('desktop');
+      } else if (info.isWirelessRouter) {
+        winInst.switchTab('gui');
+      } else if (info.isRouter || info.isSwitch || info.isSecurity) {
+        winInst.switchTab('physical');
+      } else {
+        winInst.switchTab('config');
+      }
+    }
+
+    this.windows.set(node.id, winInst);
+    return winInst;
+  }
+
+  closeWindow(nodeId) {
+    const win = this.windows.get(nodeId);
+    if (win) {
+      win.hide();
     }
   }
 
-  this.windows.set(node.id, winInst);
-  return winInst;
-}
-
-closeWindow(nodeId) {
-  const win = this.windows.get(nodeId);
-  if (win) {
-    win.hide();
+  destroyWindow(nodeId) {
+    const win = this.windows.get(nodeId);
+    if (win) {
+      win.destroy();
+      this.windows.delete(nodeId);
+    }
   }
-}
 
-destroyWindow(nodeId) {
-  const win = this.windows.get(nodeId);
-  if (win) {
-    win.destroy();
-    this.windows.delete(nodeId);
+  closeAllWindows() {
+    this.windows.forEach(w => w.hide());
   }
-}
 
-closeAllWindows() {
-  this.windows.forEach(w => w.hide());
-}
+  syncAllWindowsReadOnlyState() {
+    this.windows.forEach(w => {
+      try { w.syncReadOnlyObserverState?.(); } catch { }
+    });
+  }
 
-syncAllWindowsReadOnlyState() {
-  this.windows.forEach(w => {
-    try { w.syncReadOnlyObserverState?.(); } catch {}
-  });
-}
+  setupForDevice(node) {
+    return this.openWindow(node);
+  }
 
-setupForDevice(node) {
-  return this.openWindow(node);
-}
+  renderDesktopOS(node, pane, winInst) {
+    if (!pane || !node) return;
 
-renderDesktopOS(node, pane, winInst) {
-  if (!pane || !node) return;
+    const info = this.getCategoryInfo(node);
+    const isMobile = info.isMobile;
+    const t = (node.type || '').toLowerCase();
+    const isSmartTV = t === 'smart_tv' || t === 'smarttv' || t.includes('smart_tv');
+    const isCamera = t === 'cctv_camera' || t === 'camera' || t.includes('cctv') || t.includes('camara');
 
-  const info = this.getCategoryInfo(node);
-  const isMobile = info.isMobile;
+    const ifaceKey = Object.keys(node.interfaces)[0] || 'FastEthernet0';
+    const firstIface = node.interfaces[ifaceKey] || {};
+    const ipStr = firstIface.ip || '0.0.0.0';
+    const gwStr = firstIface.gateway || node.defaultGateway || '0.0.0.0';
+    const isConnected = Object.values(node.interfaces || {}).some(i => i.connectedTo || i.up);
 
-  const ifaceKey = Object.keys(node.interfaces)[0] || 'FastEthernet0';
-  const firstIface = node.interfaces[ifaceKey] || {};
-  const ipStr = firstIface.ip || '0.0.0.0';
-  const gwStr = firstIface.gateway || '0.0.0.0';
+    const apps = this.getDesktopAppSuite();
 
-  const apps = this.getDesktopAppSuite();
+    if (isSmartTV) {
+      const tvApps = apps.filter(a => ['browser', 'ipconfig', 'wireless', 'cmd', 'iperf', 'sniffer'].includes(a.key));
+      pane.innerHTML = `
+        <div class="desktop-modern-shell pt-smarttv-shell" style="height:100%;position:relative">
+          <div class="pt-smarttv-bezel">
+            <div class="pt-smarttv-topbar">
+              <div class="pt-smarttv-brand">
+                <span>📺</span>
+                <strong>${node.name}</strong>
+                <span class="pt-os-tag">Smart TV OS 4K</span>
+              </div>
+              <div class="pt-smarttv-status">
+                <span class="desktop-os-badge">IP: ${ipStr} | GW: ${gwStr}</span>
+                <span class="pt-link-pill ${isConnected ? 'online' : 'offline'}">${isConnected ? '● En Línea' : '○ Sin Red'}</span>
+                <span class="pt-clock">${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+            </div>
 
-  pane.innerHTML = `
+            <div class="pt-smarttv-body">
+              <div class="pt-smarttv-hero">
+                <div>
+                  <div class="pt-smarttv-hero-kicker">CENTRO MULTIMEDIA & RED LAN/WI-FI</div>
+                  <h4>${isConnected ? 'Conectado a la Red Local' : 'Sin Conexión a Internet / LAN'}</h4>
+                  <p>Puerto activo: <strong>${ifaceKey}</strong> • DNS: <strong>${node.dnsServer || 'Auto'}</strong></p>
+                </div>
+                <div class="pt-smarttv-inputs">
+                  <button type="button" class="pt-tv-input-btn active" data-input="SMART HOME">🏠 Smart Home</button>
+                  <button type="button" class="pt-tv-input-btn" data-input="HDMI 1">🔌 HDMI 1</button>
+                  <button type="button" class="pt-tv-input-btn" data-input="DLNA / IPTV">📡 IPTV</button>
+                </div>
+              </div>
+
+              <div class="pt-smarttv-section-title">Aplicaciones de Red y Diagnóstico</div>
+              <div class="pt-smarttv-apps-row">
+                ${tvApps.map(app => `
+                  <div class="cpt-desktop-card pt-smarttv-card" data-cptapp="${app.key}" title="${app.title} - ${app.desc}">
+                    <div class="cpt-app-svg-wrapper">${this.getAppVectorSVG(app.key, 38)}</div>
+                    <div class="cpt-app-title">${app.title}</div>
+                    <div class="cpt-app-desc">${app.desc}</div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="pt-smarttv-section-title">Canales & Streaming (Vista Previa)</div>
+              <div class="pt-smarttv-channels">
+                <div class="pt-tv-channel-card" data-cptapp="browser"><strong>🌐 Jaspe Stream 4K</strong><span>Abrir Navegador Web</span></div>
+                <div class="pt-tv-channel-card" data-cptapp="iperf"><strong>📊 Test Ancho de Banda</strong><span>Medir Throughput</span></div>
+                <div class="pt-tv-channel-card" data-cptapp="ipconfig"><strong>⚙️ Ajustes de Red TV</strong><span>IPv4 / DHCP / DNS</span></div>
+                <div class="pt-tv-channel-card" data-cptapp="cmd"><strong>🖥️ Consola Ping</strong><span>Probar Conectividad</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="desktop-app-window-container hidden" style="position:absolute;inset:0;background:var(--blender-dark-850,rgba(15,23,42,0.98));z-index:20;padding:12px"></div>
+        </div>
+      `;
+
+      pane.querySelectorAll('.pt-tv-input-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pane.querySelectorAll('.pt-tv-input-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+    } else if (isCamera) {
+      const camApps = apps.filter(a => ['ipconfig', 'cmd', 'browser', 'nmap', 'sniffer', 'traffic'].includes(a.key));
+      pane.innerHTML = `
+        <div class="desktop-modern-shell pt-cctv-shell" style="height:100%;position:relative">
+          <div class="pt-cctv-topbar">
+            <div class="pt-cctv-brand">
+              <span>📹</span>
+              <strong>${node.name}</strong>
+              <span class="pt-os-tag">IP-Cam PoE v5.8</span>
+            </div>
+            <div class="pt-cctv-status">
+              <span class="desktop-os-badge">IP: ${ipStr} | GW: ${gwStr}</span>
+              <span class="pt-link-pill ${isConnected ? 'online' : 'offline'}">${isConnected ? '⚡ PoE Link UP' : '○ Sin Enlace'}</span>
+            </div>
+          </div>
+
+          <div class="pt-cctv-workspace">
+            <div class="pt-cctv-viewport-panel">
+              <div class="pt-cctv-feed" data-mode="color">
+                <div class="pt-cctv-feed-hud-top">
+                  <span>● REC • CAM-01 (${node.name})</span>
+                  <span>1920x1080 • 30 FPS • H.265</span>
+                </div>
+                <div class="pt-cctv-reticle">
+                  <div class="pt-cctv-crosshair">+</div>
+                  <div class="pt-cctv-ptz-label">${isConnected ? 'TRANSMISIÓN RTSP EN VIVO' : 'ESPERANDO ENLACE ETHERNET / PoE'}</div>
+                </div>
+                <div class="pt-cctv-feed-hud-bottom">
+                  <span>Puerto: ${ifaceKey}</span>
+                  <span>${new Date().toLocaleString()}</span>
+                </div>
+              </div>
+              <div class="pt-cctv-controls">
+                <button type="button" class="pt-cctv-ctrl-btn active" data-cam-mode="color">☀️ Día (Color)</button>
+                <button type="button" class="pt-cctv-ctrl-btn" data-cam-mode="ir">🌙 Visión Nocturna IR</button>
+                <span class="pt-cctv-ptz-status">PTZ: Centro (0°, 0°)</span>
+              </div>
+            </div>
+
+            <div class="pt-cctv-tools-panel">
+              <div class="pt-smarttv-section-title" style="margin-top:0">Configuración & Red de Cámara</div>
+              <div class="pt-cctv-apps-grid">
+                ${camApps.map(app => `
+                  <div class="cpt-desktop-card pt-cctv-card" data-cptapp="${app.key}" title="${app.title} - ${app.desc}">
+                    <div class="cpt-app-svg-wrapper">${this.getAppVectorSVG(app.key, 32)}</div>
+                    <div class="cpt-app-title">${app.title}</div>
+                    <div class="cpt-app-desc">${app.desc}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="desktop-app-window-container hidden" style="position:absolute;inset:0;background:var(--blender-dark-850,rgba(15,23,42,0.98));z-index:20;padding:12px"></div>
+        </div>
+      `;
+
+      const feedEl = pane.querySelector('.pt-cctv-feed');
+      pane.querySelectorAll('.pt-cctv-ctrl-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          pane.querySelectorAll('.pt-cctv-ctrl-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          if (feedEl) feedEl.dataset.mode = btn.dataset.camMode || 'color';
+        });
+      });
+    } else {
+      pane.innerHTML = `
       <div class="desktop-modern-shell" style="height:100%;position:relative">
         ${isMobile ? `
           <!-- MOBILE OS CASING FOR TABLET & SMARTPHONE -->
@@ -2354,37 +2486,38 @@ renderDesktopOS(node, pane, winInst) {
         <div class="desktop-app-window-container hidden" style="position:absolute;inset:0;background:var(--blender-dark-850,rgba(15,23,42,0.98));z-index:20;padding:12px"></div>
       </div>
     `;
+    }
 
-  const shell = pane.querySelector('.desktop-modern-shell');
-  const container = pane.querySelector('.desktop-app-window-container');
+    const shell = pane.querySelector('.desktop-modern-shell');
+    const container = pane.querySelector('.desktop-app-window-container');
 
-  const searchInput = pane.querySelector('.cpt-app-search-input');
-  if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      const q = e.target.value.toLowerCase().trim();
-      pane.querySelectorAll('.cpt-desktop-card').forEach(card => {
-        const text = card.innerText.toLowerCase();
-        card.style.display = text.includes(q) ? 'flex' : 'none';
+    const searchInput = pane.querySelector('.cpt-app-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        pane.querySelectorAll('.cpt-desktop-card').forEach(card => {
+          const text = card.innerText.toLowerCase();
+          card.style.display = text.includes(q) ? 'flex' : 'none';
+        });
+      });
+    }
+
+    pane.querySelectorAll('[data-cptapp]').forEach(card => {
+      card.addEventListener('click', () => {
+        const appKey = card.dataset.cptapp;
+        this.openDesktopSubwindow(appKey, node, shell, container, winInst);
       });
     });
   }
 
-  pane.querySelectorAll('.cpt-desktop-card').forEach(card => {
-    card.addEventListener('click', () => {
-      const appKey = card.dataset.cptapp;
-      this.openDesktopSubwindow(appKey, node, shell, container, winInst);
-    });
-  });
-}
+  openDesktopSubwindow(appKey, node, shell, container, winInst) {
+    if (!container || !shell) return;
+    const apps = this.getDesktopAppSuite();
+    const appInfo = apps.find(a => a.key === appKey) || { title: 'Aplicación', desc: '' };
 
-openDesktopSubwindow(appKey, node, shell, container, winInst) {
-  if (!container || !shell) return;
-  const apps = this.getDesktopAppSuite();
-  const appInfo = apps.find(a => a.key === appKey) || { title: 'Aplicación', desc: '' };
+    container.classList.remove('hidden');
 
-  container.classList.remove('hidden');
-
-  container.innerHTML = `
+    container.innerHTML = `
       <div class="desktop-subwindow" style="height:100%;display:flex;flex-direction:column">
         <div class="desktop-subwindow-header">
           <div class="desktop-subwindow-title">
@@ -2403,65 +2536,65 @@ openDesktopSubwindow(appKey, node, shell, container, winInst) {
       </div>
     `;
 
-  container.querySelector('.btn-close-cpt-subwindow')?.addEventListener('click', () => {
-    container.classList.add('hidden');
-    container.innerHTML = '';
-  });
+    container.querySelector('.btn-close-cpt-subwindow')?.addEventListener('click', () => {
+      container.classList.add('hidden');
+      container.innerHTML = '';
+    });
 
-  const body = container.querySelector('.cpt-subwindow-body');
-  if (!body) return;
+    const body = container.querySelector('.cpt-subwindow-body');
+    if (!body) return;
 
-  if (appKey === 'sniffer') {
-    this._renderSubwindowSniffer(body, node);
-  } else if (appKey === 'ipconfig') {
-    this._renderSubwindowIPConfig(body, node);
-  } else if (appKey === 'cmd') {
-    this._renderSubwindowCMD(body, node);
-  } else if (appKey === 'browser') {
-    this._renderSubwindowBrowser(body, node);
-  } else if (appKey === 'wireless') {
-    this._renderSubwindowWireless(body, node);
-  } else if (appKey === 'terminal') {
-    this._renderSubwindowTerminal(body, node);
-  } else if (appKey === 'editor') {
-    this._renderSubwindowEditor(body, node);
-  } else if (appKey === 'email') {
-    this._renderSubwindowEmail(body, node);
-  } else if (appKey === 'iot') {
-    this._renderSubwindowIoT(body, node);
-  } else if (appKey === 'traffic') {
-    this._renderSubwindowTraffic(body, node);
-  } else if (appKey === 'phone') {
-    this._renderSubwindowPhone(body, node);
-  } else if (appKey === 'vpn') {
-    this._renderSubwindowVPN(body, node);
-  } else if (appKey === 'firewall') {
-    this._renderSubwindowFirewall(body, node);
-  } else if (appKey === 'bluetooth') {
-    this._renderSubwindowBluetooth(body, node);
-  } else if (appKey === 'dialup') {
-    this._renderSubwindowDialup(body, node);
-  } else if (appKey === 'mib') {
-    this._renderSubwindowMIB(body, node);
-  } else if (appKey === 'userapps') {
-    this._renderSubwindowUserApps(body, node);
-  } else if (appKey === 'iperf') {
-    this._renderSubwindowIperf(body, node);
-  } else if (appKey === 'nmap') {
-    this._renderSubwindowNmap(body, node);
+    if (appKey === 'sniffer') {
+      this._renderSubwindowSniffer(body, node);
+    } else if (appKey === 'ipconfig') {
+      this._renderSubwindowIPConfig(body, node);
+    } else if (appKey === 'cmd') {
+      this._renderSubwindowCMD(body, node);
+    } else if (appKey === 'browser') {
+      this._renderSubwindowBrowser(body, node);
+    } else if (appKey === 'wireless') {
+      this._renderSubwindowWireless(body, node);
+    } else if (appKey === 'terminal') {
+      this._renderSubwindowTerminal(body, node);
+    } else if (appKey === 'editor') {
+      this._renderSubwindowEditor(body, node);
+    } else if (appKey === 'email') {
+      this._renderSubwindowEmail(body, node);
+    } else if (appKey === 'iot') {
+      this._renderSubwindowIoT(body, node);
+    } else if (appKey === 'traffic') {
+      this._renderSubwindowTraffic(body, node);
+    } else if (appKey === 'phone') {
+      this._renderSubwindowPhone(body, node);
+    } else if (appKey === 'vpn') {
+      this._renderSubwindowVPN(body, node);
+    } else if (appKey === 'firewall') {
+      this._renderSubwindowFirewall(body, node);
+    } else if (appKey === 'bluetooth') {
+      this._renderSubwindowBluetooth(body, node);
+    } else if (appKey === 'dialup') {
+      this._renderSubwindowDialup(body, node);
+    } else if (appKey === 'mib') {
+      this._renderSubwindowMIB(body, node);
+    } else if (appKey === 'userapps') {
+      this._renderSubwindowUserApps(body, node);
+    } else if (appKey === 'iperf') {
+      this._renderSubwindowIperf(body, node);
+    } else if (appKey === 'nmap') {
+      this._renderSubwindowNmap(body, node);
+    }
   }
-}
 
-getAppVectorSVG(appKey, size = 36) {
-  switch (appKey) {
-    case 'sniffer':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+  getAppVectorSVG(appKey, size = 36) {
+    switch (appKey) {
+      case 'sniffer':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="4" y="8" width="40" height="32" rx="6" fill="#0f172a" stroke="#0284c7" stroke-width="2.5"/>
           <path d="M12 24h6l4-8 6 16 4-8h6" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="38" cy="14" r="2" fill="#ef4444"/>
         </svg>`;
-    case 'ipconfig':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'ipconfig':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="4" y="8" width="40" height="32" rx="6" fill="#1e293b" stroke="#0284c7" stroke-width="2.5"/>
           <rect x="10" y="14" width="28" height="12" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
           <circle cx="16" cy="20" r="2.5" fill="#38bdf8"/>
@@ -2469,8 +2602,8 @@ getAppVectorSVG(appKey, size = 36) {
           <circle cx="32" cy="20" r="2.5" fill="#22c55e"/>
           <path d="M12 32h24M18 36h12" stroke="#ea580c" stroke-width="2.5" stroke-linecap="round"/>
         </svg>`;
-    case 'cmd':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'cmd':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="4" y="8" width="40" height="32" rx="6" fill="#090d16" stroke="#334155" stroke-width="2.5"/>
           <rect x="4" y="8" width="40" height="10" rx="6" fill="#1e293b"/>
           <circle cx="10" cy="13" r="2" fill="#ef4444"/>
@@ -2478,154 +2611,154 @@ getAppVectorSVG(appKey, size = 36) {
           <circle cx="22" cy="13" r="2" fill="#22c55e"/>
           <path d="M12 26l6 5-6 5M22 36h10" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>`;
-    case 'browser':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'browser':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <circle cx="24" cy="24" r="18" fill="#0c4a6e" stroke="#0284c7" stroke-width="2.5"/>
           <ellipse cx="24" cy="24" rx="8" ry="18" stroke="#38bdf8" stroke-width="2"/>
           <path d="M6 24h36M8 15h32M8 33h32" stroke="#38bdf8" stroke-width="1.8"/>
           <circle cx="36" cy="12" r="5" fill="#ea580c"/>
         </svg>`;
-    case 'wifi':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'wifi':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="8" y="18" width="32" height="22" rx="5" fill="#1e293b" stroke="#16a34a" stroke-width="2.5"/>
           <circle cx="24" cy="29" r="3" fill="#22c55e"/>
           <path d="M17 22a10 10 0 0 1 14 0M12 17a17 17 0 0 1 24 0M7 12a24 24 0 0 1 34 0" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round"/>
           <line x1="34" y1="18" x2="38" y2="6" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
         </svg>`;
-    case 'terminal':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'terminal':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="6" y="8" width="36" height="28" rx="5" fill="#18181b" stroke="#f59e0b" stroke-width="2.5"/>
           <rect x="10" y="12" width="28" height="20" rx="3" fill="#0a0a0c"/>
           <path d="M14 20h8M14 24h14M14 28h6" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
           <path d="M16 36l-4 6h24l-4-6" fill="#27272a" stroke="#71717a" stroke-width="2"/>
         </svg>`;
-    case 'dialup':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'dialup':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="6" y="16" width="36" height="20" rx="4" fill="#1e293b" stroke="#6366f1" stroke-width="2.5"/>
           <circle cx="14" cy="26" r="2.5" fill="#818cf8"/>
           <circle cx="22" cy="26" r="2.5" fill="#818cf8"/>
           <circle cx="30" cy="26" r="2.5" fill="#22c55e"/>
           <path d="M10 12c4-4 12-4 16 0M34 16c2-3 6-3 8 0" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round"/>
         </svg>`;
-    case 'vpn':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'vpn':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <path d="M24 6l16 6v12c0 10-7 16-16 18-9-2-16-8-16-18V12l16-6z" fill="#312e81" stroke="#818cf8" stroke-width="2.5"/>
           <circle cx="24" cy="22" r="4.5" fill="#fbbf24"/>
           <path d="M24 26.5v7M21 30.5h6" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
         </svg>`;
-    case 'traffic':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'traffic':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="6" y="8" width="36" height="32" rx="6" fill="#1e1b4b" stroke="#c084fc" stroke-width="2.5"/>
           <path d="M10 24h6l4-10 6 20 4-10h8" stroke="#e879f9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="26" cy="34" r="2" fill="#38bdf8"/>
         </svg>`;
-    case 'mib':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'mib':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="18" y="6" width="12" height="8" rx="2" fill="#0f766e" stroke="#2dd4bf" stroke-width="2"/>
           <path d="M24 14v8M14 22h20M14 22v6M34 22v6" stroke="#2dd4bf" stroke-width="2"/>
           <rect x="8" y="28" width="12" height="8" rx="2" fill="#134e4a" stroke="#2dd4bf" stroke-width="2"/>
           <rect x="28" y="28" width="12" height="8" rx="2" fill="#134e4a" stroke="#2dd4bf" stroke-width="2"/>
         </svg>`;
-    case 'cisco_phone':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'cisco_phone':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="8" y="6" width="32" height="36" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
           <rect x="12" y="10" width="24" height="12" rx="2" fill="#0284c7"/>
           <circle cx="16" cy="27" r="1.8" fill="#94a3b8"/><circle cx="24" cy="27" r="1.8" fill="#94a3b8"/><circle cx="32" cy="27" r="1.8" fill="#94a3b8"/>
           <circle cx="16" cy="33" r="1.8" fill="#94a3b8"/><circle cx="24" cy="33" r="1.8" fill="#94a3b8"/><circle cx="32" cy="33" r="1.8" fill="#94a3b8"/>
         </svg>`;
-    case 'email':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'email':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="6" y="10" width="36" height="28" rx="5" fill="#1d4ed8" stroke="#60a5fa" stroke-width="2.5"/>
           <path d="M8 12l16 14L40 12" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
           <circle cx="34" cy="26" r="5" fill="#f59e0b"/>
           <text x="34" y="28" font-size="7" fill="#000" font-weight="bold" text-anchor="middle">@</text>
         </svg>`;
-    case 'editor':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'editor':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <path d="M12 6h16l10 10v24a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#475569" stroke="#cbd5e1" stroke-width="2.5"/>
           <path d="M28 6v10h10" stroke="#cbd5e1" stroke-width="2.5"/>
           <line x1="14" y1="22" x2="32" y2="22" stroke="#f1f5f9" stroke-width="2" stroke-linecap="round"/>
           <line x1="14" y1="28" x2="30" y2="28" stroke="#f1f5f9" stroke-width="2" stroke-linecap="round"/>
           <line x1="14" y1="34" x2="24" y2="34" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
         </svg>`;
-    case 'iot':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'iot':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <path d="M24 6l16 12v22a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V18l16-12z" fill="#065f46" stroke="#34d399" stroke-width="2.5"/>
           <circle cx="24" cy="26" r="6" fill="#10b981"/>
           <path d="M18 20a9 9 0 0 1 12 0M15 16a14 14 0 0 1 18 0" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/>
         </svg>`;
-    case 'firewall':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'firewall':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="6" y="8" width="36" height="32" rx="4" fill="#991b1b" stroke="#f87171" stroke-width="2.5"/>
           <path d="M6 18h36M6 28h36M18 8v10M30 8v10M12 18v10M24 18v10M36 18v10M18 28v12M30 28v12" stroke="#fca5a5" stroke-width="2"/>
         </svg>`;
-    case 'bluetooth':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'bluetooth':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <circle cx="24" cy="24" r="18" fill="#1e1b4b" stroke="#6366f1" stroke-width="2.5"/>
           <path d="M17 17l14 14-7 7V10l7 7-14 14" stroke="#818cf8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>`;
-        case 'iperf':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'iperf':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <path d="M8 36a18 18 0 1 1 32 0" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/>
           <path d="M14 34a12 12 0 1 1 20 0" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="2 3"/>
           <line x1="24" y1="26" x2="33" y2="15" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
           <circle cx="24" cy="26" r="4" fill="#38bdf8"/>
           <path d="M12 38h24" stroke="#64748b" stroke-width="2" stroke-linecap="round"/>
         </svg>`;
-    case 'nmap':
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'nmap':
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <path d="M24 4L8 11v13c0 10.5 6.8 20.3 16 23 9.2-2.7 16-12.5 16-23V11L24 4z" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
           <circle cx="24" cy="22" r="9" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="2 2"/>
           <circle cx="24" cy="22" r="4" fill="#38bdf8"/>
           <path d="M24 13v18M15 22h18" stroke="#38bdf8" stroke-width="1.8"/>
         </svg>`;
-    case 'userapps':
-    default:
-      return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
+      case 'userapps':
+      default:
+        return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none">
           <rect x="6" y="8" width="36" height="32" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
           <path d="M16 18l-5 6 5 6M32 18l5 6-5 6M26 16l-4 16" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>`;
+    }
   }
-}
 
-getDesktopAppSuite() {
-  return [
-    { key: 'sniffer', title: 'Packet Sniffer Analizador', desc: 'Captura y Análisis de Tramas L2/L3 en Vivo', cat: 'tools' },
-    { key: 'ipconfig', title: 'Configuración IP', desc: 'IPv4, IPv6, Gateway & DNS', cat: 'network' },
-    { key: 'cmd', title: 'Command Prompt', desc: 'Ping, Tracert, Arp & Ipconfig', cat: 'terminal' },
-    { key: 'browser', title: 'Navegador Web', desc: 'Cliente HTTP / HTTPS', cat: 'network' },
-    { key: 'wifi', title: 'PC Wireless', desc: 'Site Survey & Conexión Wi-Fi', cat: 'network' },
-    { key: 'terminal', title: 'Terminal Serie', desc: 'Consola COM1 RS-232 a IOS', cat: 'terminal' },
-    { key: 'dialup', title: 'Módem Telefónico', desc: 'Marcación Dial-up & PPP', cat: 'network' },
-    { key: 'vpn', title: 'Cliente VPN', desc: 'Túneles Seguros IPsec / SSL', cat: 'security' },
-    { key: 'nmap', title: 'Nmap Scanner', desc: 'Auditoría de Seguridad y Puertos', cat: 'security' },
-    { key: 'iperf', title: 'Iperf SpeedTest', desc: 'Prueba de Ancho de Banda y Rendimiento', cat: 'tools' },
-    { key: 'traffic', title: 'Generador Tráfico', desc: 'Pruebas de Paquetes UDP/ICMP', cat: 'tools' },
-    { key: 'mib', title: 'Navegador MIB', desc: 'Árbol Jerárquico SNMP OID', cat: 'tools' },
-    { key: 'cisco_phone', title: 'IP Communicator', desc: 'Teléfono Softphone VoIP Cisco', cat: 'voice' },
-    { key: 'email', title: 'Correo Electrónico', desc: 'Cliente POP3 & SMTP', cat: 'network' },
-    { key: 'editor', title: 'Editor de Texto', desc: 'Bloc de Notas & Scripts', cat: 'tools' },
-    { key: 'iot', title: 'Monitor IoT', desc: 'Sensores & Actuadores en Vivo', cat: 'iot' },
-    { key: 'firewall', title: 'Cortafuegos IPv4/v6', desc: 'Filtro de Tráfico & Puertos', cat: 'security' },
-    { key: 'bluetooth', title: 'Bluetooth Inalámbrico', desc: 'Emparejamiento de Dispositivos', cat: 'wireless' },
-    { key: 'userapps', title: 'User Apps', desc: 'Scripts & Procesos de Usuario', cat: 'tools' }
-  ];
-}
+  getDesktopAppSuite() {
+    return [
+      { key: 'sniffer', title: 'Packet Sniffer Analizador', desc: 'Captura y Análisis de Tramas L2/L3 en Vivo', cat: 'tools' },
+      { key: 'ipconfig', title: 'Configuración IP', desc: 'IPv4, IPv6, Gateway & DNS', cat: 'network' },
+      { key: 'cmd', title: 'Command Prompt', desc: 'Ping, Tracert, Arp & Ipconfig', cat: 'terminal' },
+      { key: 'browser', title: 'Navegador Web', desc: 'Cliente HTTP / HTTPS', cat: 'network' },
+      { key: 'wifi', title: 'PC Wireless', desc: 'Site Survey & Conexión Wi-Fi', cat: 'network' },
+      { key: 'terminal', title: 'Terminal Serie', desc: 'Consola COM1 RS-232 a IOS', cat: 'terminal' },
+      { key: 'dialup', title: 'Módem Telefónico', desc: 'Marcación Dial-up & PPP', cat: 'network' },
+      { key: 'vpn', title: 'Cliente VPN', desc: 'Túneles Seguros IPsec / SSL', cat: 'security' },
+      { key: 'nmap', title: 'Nmap Scanner', desc: 'Auditoría de Seguridad y Puertos', cat: 'security' },
+      { key: 'iperf', title: 'Iperf SpeedTest', desc: 'Prueba de Ancho de Banda y Rendimiento', cat: 'tools' },
+      { key: 'traffic', title: 'Generador Tráfico', desc: 'Pruebas de Paquetes UDP/ICMP', cat: 'tools' },
+      { key: 'mib', title: 'Navegador MIB', desc: 'Árbol Jerárquico SNMP OID', cat: 'tools' },
+      { key: 'cisco_phone', title: 'IP Communicator', desc: 'Teléfono Softphone VoIP Cisco', cat: 'voice' },
+      { key: 'email', title: 'Correo Electrónico', desc: 'Cliente POP3 & SMTP', cat: 'network' },
+      { key: 'editor', title: 'Editor de Texto', desc: 'Bloc de Notas & Scripts', cat: 'tools' },
+      { key: 'iot', title: 'Monitor IoT', desc: 'Sensores & Actuadores en Vivo', cat: 'iot' },
+      { key: 'firewall', title: 'Cortafuegos IPv4/v6', desc: 'Filtro de Tráfico & Puertos', cat: 'security' },
+      { key: 'bluetooth', title: 'Bluetooth Inalámbrico', desc: 'Emparejamiento de Dispositivos', cat: 'wireless' },
+      { key: 'userapps', title: 'User Apps', desc: 'Scripts & Procesos de Usuario', cat: 'tools' }
+    ];
+  }
 
 
-_renderSubwindowSniffer(body, node) {
-  node.snifferPackets = node.snifferPackets || [
-    { num: 1, time: '0.000', src: '192.168.1.10', dst: '192.168.1.1', proto: 'ARP', len: 42, info: 'Who has 192.168.1.1? Tell 192.168.1.10' },
-    { num: 2, time: '0.002', src: '192.168.1.1', dst: '192.168.1.10', proto: 'ARP', len: 42, info: '192.168.1.1 is at 0001.C7D4.1A01' },
-    { num: 3, time: '0.015', src: '192.168.1.10', dst: '192.168.1.1', proto: 'ICMP', len: 74, info: 'Echo (ping) request  id=0x0001, seq=1/256, ttl=128' },
-    { num: 4, time: '0.017', src: '192.168.1.1', dst: '192.168.1.10', proto: 'ICMP', len: 74, info: 'Echo (ping) reply    id=0x0001, seq=1/256, ttl=255' },
-    { num: 5, time: '0.120', src: '192.168.1.10', dst: '192.168.1.100', proto: 'DNS', len: 68, info: 'Standard query 0x1a2b A cisco.com' },
-    { num: 6, time: '0.125', src: '192.168.1.100', dst: '192.168.1.10', proto: 'DNS', len: 84, info: 'Standard query response 0x1a2b A 198.51.100.1' },
-    { num: 7, time: '0.140', src: '192.168.1.10', dst: '198.51.100.1', proto: 'TCP', len: 66, info: '52410 → 80 [SYN] Seq=0 Win=64240 Len=0' },
-    { num: 8, time: '0.143', src: '198.51.100.1', dst: '192.168.1.10', proto: 'TCP', len: 66, info: '80 → 52410 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0' }
-  ];
+  _renderSubwindowSniffer(body, node) {
+    node.snifferPackets = node.snifferPackets || [
+      { num: 1, time: '0.000', src: '192.168.1.10', dst: '192.168.1.1', proto: 'ARP', len: 42, info: 'Who has 192.168.1.1? Tell 192.168.1.10' },
+      { num: 2, time: '0.002', src: '192.168.1.1', dst: '192.168.1.10', proto: 'ARP', len: 42, info: '192.168.1.1 is at 0001.C7D4.1A01' },
+      { num: 3, time: '0.015', src: '192.168.1.10', dst: '192.168.1.1', proto: 'ICMP', len: 74, info: 'Echo (ping) request  id=0x0001, seq=1/256, ttl=128' },
+      { num: 4, time: '0.017', src: '192.168.1.1', dst: '192.168.1.10', proto: 'ICMP', len: 74, info: 'Echo (ping) reply    id=0x0001, seq=1/256, ttl=255' },
+      { num: 5, time: '0.120', src: '192.168.1.10', dst: '192.168.1.100', proto: 'DNS', len: 68, info: 'Standard query 0x1a2b A cisco.com' },
+      { num: 6, time: '0.125', src: '192.168.1.100', dst: '192.168.1.10', proto: 'DNS', len: 84, info: 'Standard query response 0x1a2b A 198.51.100.1' },
+      { num: 7, time: '0.140', src: '192.168.1.10', dst: '198.51.100.1', proto: 'TCP', len: 66, info: '52410 → 80 [SYN] Seq=0 Win=64240 Len=0' },
+      { num: 8, time: '0.143', src: '198.51.100.1', dst: '192.168.1.10', proto: 'TCP', len: 66, info: '80 → 52410 [SYN, ACK] Seq=0 Ack=1 Win=65535 Len=0' }
+    ];
 
-  body.innerHTML = `
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#090d16;border:1px solid #1e293b;border-radius:4px;overflow:hidden">
         <!-- Sniffer Toolbar -->
         <div style="background:#0f172a;padding:8px 12px;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;gap:10px">
@@ -2679,17 +2812,17 @@ _renderSubwindowSniffer(body, node) {
       </div>
     `;
 
-  const renderTable = (filter = 'ALL') => {
-    const tbody = body.querySelector('#sniffer-packet-tbody');
-    if (!tbody) return;
-    tbody.innerHTML = '';
-    const list = node.snifferPackets.filter(p => filter === 'ALL' || p.proto === filter);
-    list.forEach(p => {
-      const tr = document.createElement('tr');
-      tr.style.borderBottom = '1px solid rgba(255,255,255,0.04)';
-      tr.style.cursor = 'pointer';
-      const protoColor = p.proto === 'ICMP' ? '#38bdf8' : (p.proto === 'ARP' ? '#f59e0b' : (p.proto === 'DNS' ? '#a855f7' : '#22c55e'));
-      tr.innerHTML = `
+    const renderTable = (filter = 'ALL') => {
+      const tbody = body.querySelector('#sniffer-packet-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      const list = node.snifferPackets.filter(p => filter === 'ALL' || p.proto === filter);
+      list.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.style.borderBottom = '1px solid rgba(255,255,255,0.04)';
+        tr.style.cursor = 'pointer';
+        const protoColor = p.proto === 'ICMP' ? '#38bdf8' : (p.proto === 'ARP' ? '#f59e0b' : (p.proto === 'DNS' ? '#a855f7' : '#22c55e'));
+        tr.innerHTML = `
           <td style="padding:4px 8px;color:#64748b">${p.num}</td>
           <td style="padding:4px 8px;color:#94a3b8">${p.time}</td>
           <td style="padding:4px 8px;color:#cbd5e1">${p.src}</td>
@@ -2698,36 +2831,36 @@ _renderSubwindowSniffer(body, node) {
           <td style="padding:4px 8px;color:#64748b">${p.len}</td>
           <td style="padding:4px 8px;color:#e2e8f0">${p.info}</td>
         `;
-      tbody.appendChild(tr);
-    });
-  };
+        tbody.appendChild(tr);
+      });
+    };
 
-  renderTable();
-
-  body.querySelector('#sniffer-proto-filter')?.addEventListener('change', (e) => {
-    renderTable(e.target.value);
-  });
-
-  body.querySelector('#btn-sniffer-clear')?.addEventListener('click', () => {
-    node.snifferPackets = [];
     renderTable();
-    this.app._showToast('Buffer del Sniffer vaciado.', 'info');
-  });
 
-  let isCapturing = true;
-  body.querySelector('#btn-sniffer-toggle')?.addEventListener('click', (e) => {
-    isCapturing = !isCapturing;
-    e.target.style.background = isCapturing ? '#22c55e' : '#dc2626';
-    e.target.innerText = isCapturing ? '● Capturando Tráfico' : '■ Captura Detenida';
-  });
-}
+    body.querySelector('#sniffer-proto-filter')?.addEventListener('change', (e) => {
+      renderTable(e.target.value);
+    });
 
-_renderSubwindowIPConfig(body, node) {
-  const ports = Object.keys(node.interfaces);
-  const activePort = ports[0] || 'FastEthernet0';
-  const iface = node.interfaces[activePort] || {};
+    body.querySelector('#btn-sniffer-clear')?.addEventListener('click', () => {
+      node.snifferPackets = [];
+      renderTable();
+      this.app._showToast('Buffer del Sniffer vaciado.', 'info');
+    });
 
-  body.innerHTML = `
+    let isCapturing = true;
+    body.querySelector('#btn-sniffer-toggle')?.addEventListener('click', (e) => {
+      isCapturing = !isCapturing;
+      e.target.style.background = isCapturing ? '#22c55e' : '#dc2626';
+      e.target.innerText = isCapturing ? '● Capturando Tráfico' : '■ Captura Detenida';
+    });
+  }
+
+  _renderSubwindowIPConfig(body, node) {
+    const ports = Object.keys(node.interfaces);
+    const activePort = ports[0] || 'FastEthernet0';
+    const iface = node.interfaces[activePort] || {};
+
+    body.innerHTML = `
       <div class="ipconfig-box" style="background:var(--blender-dark-800,#111827);border:1px solid var(--blender-border,#374151);border-radius:6px;padding:16px;color:var(--text-primary,#f3f4f6)">
         <div style="display:flex;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--blender-border-subtle,rgba(255,255,255,0.08));padding-bottom:10px">
           <label style="width:140px;font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600">Interfaz de Red:</label>
@@ -2778,98 +2911,98 @@ _renderSubwindowIPConfig(body, node) {
       </div>
     `;
 
-  const saveChanges = () => {
-    const port = (body.querySelector('#' + 'sub-ip-port-select') || document.getElementById('sub-ip-port-select'))?.value;
-    if (!port || !node.interfaces[port]) return;
-    node.interfaces[port].ip = (body.querySelector('#' + 'sub-ip-val') || document.getElementById('sub-ip-val'))?.value.trim();
-    node.interfaces[port].subnet = (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask'))?.value.trim();
-    node.interfaces[port].mask = (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask'))?.value.trim();
-    node.interfaces[port].gateway = (body.querySelector('#' + 'sub-ip-gw') || document.getElementById('sub-ip-gw'))?.value.trim();
-    node.interfaces[port].dns = (body.querySelector('#' + 'sub-ip-dns') || document.getElementById('sub-ip-dns'))?.value.trim();
-    if (this.app) {
-      this.app.updateDiagnosticsUI?.();
-      this.app.updateOutlinerUI?.();
-    }
-    const fb = (body.querySelector('#' + 'sub-ip-feedback') || document.getElementById('sub-ip-feedback'));
-    if (fb) {
-      fb.innerText = '✓ Parámetros IP guardados y sincronizados en la simulación.';
-      fb.style.color = '#22c55e';
-    }
-  };
-
-  ['sub-ip-val', 'sub-ip-mask', 'sub-ip-gw', 'sub-ip-dns'].forEach(id => {
-    (body.querySelector('#' + id) || document.getElementById(id))?.addEventListener('input', saveChanges);
-  });
-
-  const portSelectEl = body.querySelector('#sub-ip-port-select');
-  portSelectEl?.addEventListener('change', () => {
-    const pName = portSelectEl.value;
-    const selIf = node.interfaces[pName];
-    if (!selIf) return;
-    const ipEl = body.querySelector('#sub-ip-val');
-    const maskEl = body.querySelector('#sub-ip-mask');
-    const gwEl = body.querySelector('#sub-ip-gw');
-    const dnsEl = body.querySelector('#sub-ip-dns');
-    if (ipEl) ipEl.value = selIf.ip || '';
-    if (maskEl) maskEl.value = selIf.subnet || selIf.mask || '255.255.255.0';
-    if (gwEl) gwEl.value = selIf.gateway || '';
-    if (dnsEl) dnsEl.value = selIf.dns || '';
-    const rDhcp = body.querySelector('input[name="sub-ip-dhcp-toggle"][value="dhcp"]');
-    const rStat = body.querySelector('input[name="sub-ip-dhcp-toggle"][value="static"]');
-    if (rDhcp && rStat) {
-      rDhcp.checked = Boolean(selIf.dhcpEnabled);
-      rStat.checked = !selIf.dhcpEnabled;
-    }
-  });
-
-  body.querySelectorAll('input[name="sub-ip-dhcp-toggle"]').forEach(radio => {
-    radio.addEventListener('change', (e) => {
-      if (e.target.value === 'static') {
-        const ifaceKey = body.querySelector('#sub-ip-port-select')?.value || activePort;
-        if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = false;
-        return;
+    const saveChanges = () => {
+      const port = (body.querySelector('#' + 'sub-ip-port-select') || document.getElementById('sub-ip-port-select'))?.value;
+      if (!port || !node.interfaces[port]) return;
+      node.interfaces[port].ip = (body.querySelector('#' + 'sub-ip-val') || document.getElementById('sub-ip-val'))?.value.trim();
+      node.interfaces[port].subnet = (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask'))?.value.trim();
+      node.interfaces[port].mask = (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask'))?.value.trim();
+      node.interfaces[port].gateway = (body.querySelector('#' + 'sub-ip-gw') || document.getElementById('sub-ip-gw'))?.value.trim();
+      node.interfaces[port].dns = (body.querySelector('#' + 'sub-ip-dns') || document.getElementById('sub-ip-dns'))?.value.trim();
+      if (this.app) {
+        this.app.updateDiagnosticsUI?.();
+        this.app.updateOutlinerUI?.();
       }
-      if (e.target.value === 'dhcp') {
-        const fb = body.querySelector('#sub-ip-feedback') || document.getElementById('sub-ip-feedback');
-        if (fb) { fb.innerText = '⏳ Solicitando dirección IP vía DHCP (DISCOVER/OFFER/REQUEST/ACK)...'; fb.style.color = '#38bdf8'; }
-        setTimeout(() => {
-          const engine = window.app?.engine || this.app?.engine;
-          const lease = engine?.requestDHCP ? engine.requestDHCP(node.id) : null;
-          if (lease) {
-            body.querySelector('#sub-ip-val').value = lease.ip;
-            body.querySelector('#sub-ip-mask').value = lease.subnet;
-            body.querySelector('#sub-ip-gw').value = lease.gateway;
-            body.querySelector('#sub-ip-dns').value = lease.dns;
-            const ifaceKey = body.querySelector('#sub-ip-port-select')?.value || activePort;
-            if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = true;
-            node.defaultGateway = lease.gateway;
-            node.dnsServer = lease.dns;
-            saveChanges();
-            if (fb) { fb.innerText = `✓ DHCP Request Successful (Lease IP: ${lease.ip} Msk: ${lease.subnet})`; fb.style.color = '#22c55e'; }
-            window.app?._showToast(`✓ IP concedida vía DHCP: ${lease.ip}`, 'success');
-          } else {
-            const r1 = 1 + Math.floor(Math.random() * 254);
-            const r2 = 1 + Math.floor(Math.random() * 254);
-            const apipaIp = `169.254.${r1}.${r2}`;
-            (body.querySelector('#' + 'sub-ip-val') || document.getElementById('sub-ip-val')).value = apipaIp;
-            (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask')).value = '255.255.0.0';
-            (body.querySelector('#' + 'sub-ip-gw') || document.getElementById('sub-ip-gw')).value = '0.0.0.0';
-            (body.querySelector('#' + 'sub-ip-dns') || document.getElementById('sub-ip-dns')).value = '0.0.0.0';
-            const ifaceKey = (body.querySelector('#' + 'sub-ip-port-select') || document.getElementById('sub-ip-port-select'))?.value || activePort;
-            if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = true;
-            saveChanges();
-            if (fb) { fb.innerText = `⚠️ DHCP failed. APIPA is being used (${apipaIp}).`; fb.style.color = '#f59e0b'; }
-            window.app?._showToast(`⚠️ Servidor DHCP no respondió. Concedida APIPA ${apipaIp}`, 'warning');
-          }
-        }, 400);
+      const fb = (body.querySelector('#' + 'sub-ip-feedback') || document.getElementById('sub-ip-feedback'));
+      if (fb) {
+        fb.innerText = '✓ Parámetros IP guardados y sincronizados en la simulación.';
+        fb.style.color = '#22c55e';
+      }
+    };
+
+    ['sub-ip-val', 'sub-ip-mask', 'sub-ip-gw', 'sub-ip-dns'].forEach(id => {
+      (body.querySelector('#' + id) || document.getElementById(id))?.addEventListener('input', saveChanges);
+    });
+
+    const portSelectEl = body.querySelector('#sub-ip-port-select');
+    portSelectEl?.addEventListener('change', () => {
+      const pName = portSelectEl.value;
+      const selIf = node.interfaces[pName];
+      if (!selIf) return;
+      const ipEl = body.querySelector('#sub-ip-val');
+      const maskEl = body.querySelector('#sub-ip-mask');
+      const gwEl = body.querySelector('#sub-ip-gw');
+      const dnsEl = body.querySelector('#sub-ip-dns');
+      if (ipEl) ipEl.value = selIf.ip || '';
+      if (maskEl) maskEl.value = selIf.subnet || selIf.mask || '255.255.255.0';
+      if (gwEl) gwEl.value = selIf.gateway || '';
+      if (dnsEl) dnsEl.value = selIf.dns || '';
+      const rDhcp = body.querySelector('input[name="sub-ip-dhcp-toggle"][value="dhcp"]');
+      const rStat = body.querySelector('input[name="sub-ip-dhcp-toggle"][value="static"]');
+      if (rDhcp && rStat) {
+        rDhcp.checked = Boolean(selIf.dhcpEnabled);
+        rStat.checked = !selIf.dhcpEnabled;
       }
     });
-  });
-}
 
-// 2. COMMAND PROMPT (CMD) SUBWINDOW
-_renderSubwindowCMD(body, node) {
-  body.innerHTML = `
+    body.querySelectorAll('input[name="sub-ip-dhcp-toggle"]').forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        if (e.target.value === 'static') {
+          const ifaceKey = body.querySelector('#sub-ip-port-select')?.value || activePort;
+          if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = false;
+          return;
+        }
+        if (e.target.value === 'dhcp') {
+          const fb = body.querySelector('#sub-ip-feedback') || document.getElementById('sub-ip-feedback');
+          if (fb) { fb.innerText = '⏳ Solicitando dirección IP vía DHCP (DISCOVER/OFFER/REQUEST/ACK)...'; fb.style.color = '#38bdf8'; }
+          setTimeout(() => {
+            const engine = window.app?.engine || this.app?.engine;
+            const lease = engine?.requestDHCP ? engine.requestDHCP(node.id) : null;
+            if (lease) {
+              body.querySelector('#sub-ip-val').value = lease.ip;
+              body.querySelector('#sub-ip-mask').value = lease.subnet;
+              body.querySelector('#sub-ip-gw').value = lease.gateway;
+              body.querySelector('#sub-ip-dns').value = lease.dns;
+              const ifaceKey = body.querySelector('#sub-ip-port-select')?.value || activePort;
+              if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = true;
+              node.defaultGateway = lease.gateway;
+              node.dnsServer = lease.dns;
+              saveChanges();
+              if (fb) { fb.innerText = `✓ DHCP Request Successful (Lease IP: ${lease.ip} Msk: ${lease.subnet})`; fb.style.color = '#22c55e'; }
+              window.app?._showToast(`✓ IP concedida vía DHCP: ${lease.ip}`, 'success');
+            } else {
+              const r1 = 1 + Math.floor(Math.random() * 254);
+              const r2 = 1 + Math.floor(Math.random() * 254);
+              const apipaIp = `169.254.${r1}.${r2}`;
+              (body.querySelector('#' + 'sub-ip-val') || document.getElementById('sub-ip-val')).value = apipaIp;
+              (body.querySelector('#' + 'sub-ip-mask') || document.getElementById('sub-ip-mask')).value = '255.255.0.0';
+              (body.querySelector('#' + 'sub-ip-gw') || document.getElementById('sub-ip-gw')).value = '0.0.0.0';
+              (body.querySelector('#' + 'sub-ip-dns') || document.getElementById('sub-ip-dns')).value = '0.0.0.0';
+              const ifaceKey = (body.querySelector('#' + 'sub-ip-port-select') || document.getElementById('sub-ip-port-select'))?.value || activePort;
+              if (node.interfaces[ifaceKey]) node.interfaces[ifaceKey].dhcpEnabled = true;
+              saveChanges();
+              if (fb) { fb.innerText = `⚠️ DHCP failed. APIPA is being used (${apipaIp}).`; fb.style.color = '#f59e0b'; }
+              window.app?._showToast(`⚠️ Servidor DHCP no respondió. Concedida APIPA ${apipaIp}`, 'warning');
+            }
+          }, 400);
+        }
+      });
+    });
+  }
+
+  // 2. COMMAND PROMPT (CMD) SUBWINDOW
+  _renderSubwindowCMD(body, node) {
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#090d16;border:1px solid #1e293b;border-radius:6px;overflow:hidden;font-family:monospace">
         <div id="cpt-cmd-screen" style="flex:1;padding:12px;color:#22c55e;font-size:12px;overflow-y:auto;line-height:1.45">
           <div>Símbolo del sistema [Jaspe Network OS v8.2]</div>
@@ -2884,23 +3017,23 @@ _renderSubwindowCMD(body, node) {
       </div>
     `;
 
-  const input = (body.querySelector('#' + 'cpt-cmd-input') || document.getElementById('cpt-cmd-input'));
-  const screen = (body.querySelector('#' + 'cpt-cmd-screen') || document.getElementById('cpt-cmd-screen'));
-  input?.focus();
+    const input = (body.querySelector('#' + 'cpt-cmd-input') || document.getElementById('cpt-cmd-input'));
+    const screen = (body.querySelector('#' + 'cpt-cmd-screen') || document.getElementById('cpt-cmd-screen'));
+    input?.focus();
 
-  input?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const raw = input.value.trim();
-      input.value = '';
-      if (!raw) return;
+    input?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const raw = input.value.trim();
+        input.value = '';
+        if (!raw) return;
 
-      screen.innerHTML += `<div><span style="color:#22c55e">C:\\></span> ${raw}</div>`;
-      const parts = raw.split(/\s+/);
-      const cmd = parts[0].toLowerCase();
-      const arg = parts[1] || '';
+        screen.innerHTML += `<div><span style="color:#22c55e">C:\\></span> ${raw}</div>`;
+        const parts = raw.split(/\s+/);
+        const cmd = parts[0].toLowerCase();
+        const arg = parts[1] || '';
 
-      if (cmd === 'help') {
-        screen.innerHTML += `
+        if (cmd === 'help') {
+          screen.innerHTML += `
             <div style="color:#94a3b8">Comandos disponibles en el Símbolo del sistema:</div>
             <div style="color:#f1f5f9;margin-left:12px">
               <strong>ipconfig</strong> / <strong>ipconfig /all</strong> / <strong>/release</strong> / <strong>/renew</strong><br>
@@ -2911,31 +3044,31 @@ _renderSubwindowCMD(body, node) {
               <strong>cls</strong> - Limpia la pantalla de la consola
             </div><br>
           `;
-      } else if (cmd === 'cls') {
-        screen.innerHTML = '<div>Símbolo del sistema [Jaspe Network OS v8.2]</div><br>';
-      } else if (cmd === 'ipconfig') {
-        const subOpt = (parts[1] || '').toLowerCase();
-        const engine = window.app?.engine || this.app?.engine;
-        if (subOpt === '/release') {
-          Object.values(node.interfaces || {}).forEach(ifc => {
-            if (ifc.dhcpEnabled) { ifc.ip = '0.0.0.0'; ifc.gateway = ''; ifc.dns = ''; }
-          });
-          screen.innerHTML += '<div style="color:#f59e0b">Dirección IP liberada (0.0.0.0).</div><br>';
-        } else if (subOpt === '/renew') {
-          const lease = engine?.requestDHCP ? engine.requestDHCP(node.id) : null;
-          const firstIf = Object.values(node.interfaces || {})[0];
-          if (lease && firstIf) {
-            firstIf.ip = lease.ip; firstIf.subnet = lease.subnet; firstIf.mask = lease.subnet;
-            firstIf.gateway = lease.gateway; firstIf.dns = lease.dns; firstIf.dhcpEnabled = true;
-            node.defaultGateway = lease.gateway; node.dnsServer = lease.dns;
-            screen.innerHTML += `<div style="color:#22c55e">DHCP renovado: IP ${lease.ip}, Máscara ${lease.subnet}, Gateway ${lease.gateway}, DNS ${lease.dns}</div><br>`;
+        } else if (cmd === 'cls') {
+          screen.innerHTML = '<div>Símbolo del sistema [Jaspe Network OS v8.2]</div><br>';
+        } else if (cmd === 'ipconfig') {
+          const subOpt = (parts[1] || '').toLowerCase();
+          const engine = window.app?.engine || this.app?.engine;
+          if (subOpt === '/release') {
+            Object.values(node.interfaces || {}).forEach(ifc => {
+              if (ifc.dhcpEnabled) { ifc.ip = '0.0.0.0'; ifc.gateway = ''; ifc.dns = ''; }
+            });
+            screen.innerHTML += '<div style="color:#f59e0b">Dirección IP liberada (0.0.0.0).</div><br>';
+          } else if (subOpt === '/renew') {
+            const lease = engine?.requestDHCP ? engine.requestDHCP(node.id) : null;
+            const firstIf = Object.values(node.interfaces || {})[0];
+            if (lease && firstIf) {
+              firstIf.ip = lease.ip; firstIf.subnet = lease.subnet; firstIf.mask = lease.subnet;
+              firstIf.gateway = lease.gateway; firstIf.dns = lease.dns; firstIf.dhcpEnabled = true;
+              node.defaultGateway = lease.gateway; node.dnsServer = lease.dns;
+              screen.innerHTML += `<div style="color:#22c55e">DHCP renovado: IP ${lease.ip}, Máscara ${lease.subnet}, Gateway ${lease.gateway}, DNS ${lease.dns}</div><br>`;
+            } else {
+              screen.innerHTML += '<div style="color:#ef4444">Error al renovar DHCP: no se pudo contactar al servidor DHCP.</div><br>';
+            }
           } else {
-            screen.innerHTML += '<div style="color:#ef4444">Error al renovar DHCP: no se pudo contactar al servidor DHCP.</div><br>';
-          }
-        } else {
-          Object.keys(node.interfaces).forEach(ifaceName => {
-            const iface = node.interfaces[ifaceName];
-            screen.innerHTML += `
+            Object.keys(node.interfaces).forEach(ifaceName => {
+              const iface = node.interfaces[ifaceName];
+              screen.innerHTML += `
                 <div style="color:#38bdf8;margin-top:6px">Adaptador Ethernet ${ifaceName}:</div>
                 <div style="margin-left:16px;color:#e2e8f0">
                   Dirección IPv4. . . . . . . . . . : ${iface.ip || '0.0.0.0'}<br>
@@ -2944,149 +3077,149 @@ _renderSubwindowCMD(body, node) {
                   ${subOpt === '/all' ? 'Dirección física (MAC) . . . . . : ' + (iface.mac || '0001.42A3.89B1') + '<br>DHCP habilitado . . . . . . . . . : ' + (iface.dhcpEnabled ? 'Sí' : 'No') + '<br>Servidor DNS . . . . . . . . . . : ' + (iface.dns || node.dnsServer || '0.0.0.0') + '<br>' : ''}
                 </div>
               `;
-          });
-          screen.innerHTML += '<br>';
-        }
-      } else if (cmd === 'ping') {
-        if (!arg) {
-          screen.innerHTML += '<div style="color:#ef4444">Uso: ping &lt;dirección_ip&gt;</div><br>';
-        } else {
-          const engine = window.app?.engine || this.app?.engine;
-          screen.innerHTML += `<div>Haciendo ping a ${arg} con 32 bytes de datos:</div>`;
-          screen.scrollTop = screen.scrollHeight;
-
-          let seq = 0;
-          let received = 0;
-          const rtts = [];
-          const interval = setInterval(() => {
-            seq++;
-            const probe = engine?.probeSingleICMP ? engine.probeSingleICMP(node.id, arg, { arpFirstDrop: seq === 1 }) : { success: false, msg: 'Motor no disponible.' };
-            if (probe.success) {
-              received++;
-              rtts.push(probe.rttMs || 2);
-              screen.innerHTML += `<div>Respuesta desde ${arg}: bytes=32 tiempo=${probe.rttMs || 2}ms TTL=${probe.ttl || 128}</div>`;
-            } else if (probe.reason === 'NO_ROUTE' || probe.reason === 'NO_GATEWAY') {
-              const myIp = Object.values(node.interfaces || {})[0]?.ip || '127.0.0.1';
-              screen.innerHTML += `<div style="color:#f59e0b">Respuesta desde ${myIp}: Host de destino inaccesible (${probe.msg}).</div>`;
-            } else {
-              screen.innerHTML += `<div style="color:#f59e0b">Tiempo de espera agotado para esta solicitud.</div>`;
-            }
+            });
+            screen.innerHTML += '<br>';
+          }
+        } else if (cmd === 'ping') {
+          if (!arg) {
+            screen.innerHTML += '<div style="color:#ef4444">Uso: ping &lt;dirección_ip&gt;</div><br>';
+          } else {
+            const engine = window.app?.engine || this.app?.engine;
+            screen.innerHTML += `<div>Haciendo ping a ${arg} con 32 bytes de datos:</div>`;
             screen.scrollTop = screen.scrollHeight;
 
-            if (seq >= 4) {
-              clearInterval(interval);
-              const lost = 4 - received;
-              const lossPct = Math.round((lost / 4) * 100);
-              screen.innerHTML += `
+            let seq = 0;
+            let received = 0;
+            const rtts = [];
+            const interval = setInterval(() => {
+              seq++;
+              const probe = engine?.probeSingleICMP ? engine.probeSingleICMP(node.id, arg, { arpFirstDrop: seq === 1 }) : { success: false, msg: 'Motor no disponible.' };
+              if (probe.success) {
+                received++;
+                rtts.push(probe.rttMs || 2);
+                screen.innerHTML += `<div>Respuesta desde ${arg}: bytes=32 tiempo=${probe.rttMs || 2}ms TTL=${probe.ttl || 128}</div>`;
+              } else if (probe.reason === 'NO_ROUTE' || probe.reason === 'NO_GATEWAY') {
+                const myIp = Object.values(node.interfaces || {})[0]?.ip || '127.0.0.1';
+                screen.innerHTML += `<div style="color:#f59e0b">Respuesta desde ${myIp}: Host de destino inaccesible (${probe.msg}).</div>`;
+              } else {
+                screen.innerHTML += `<div style="color:#f59e0b">Tiempo de espera agotado para esta solicitud.</div>`;
+              }
+              screen.scrollTop = screen.scrollHeight;
+
+              if (seq >= 4) {
+                clearInterval(interval);
+                const lost = 4 - received;
+                const lossPct = Math.round((lost / 4) * 100);
+                screen.innerHTML += `
                 <br><div>Estadísticas de ping para ${arg}:</div>
                 <div style="margin-left:16px">Paquetes: enviados = 4, recibidos = ${received}, perdidos = ${lost} (${lossPct}% perdidos)</div>
               `;
-              if (received > 0) {
-                const minR = Math.min(...rtts);
-                const maxR = Math.max(...rtts);
-                const avgR = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
-                screen.innerHTML += `
+                if (received > 0) {
+                  const minR = Math.min(...rtts);
+                  const maxR = Math.max(...rtts);
+                  const avgR = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
+                  screen.innerHTML += `
                   <div style="margin-left:16px">Tiempos aproximados de ida y vuelta en milisegundos:</div>
                   <div style="margin-left:24px">Mínimo = ${minR}ms, Máximo = ${maxR}ms, Media = ${avgR}ms</div><br>
                 `;
-              } else {
-                screen.innerHTML += '<div style="color:#ef4444;margin-left:16px;margin-top:4px">Fallo de comunicación: verifique interfaces, máscara VLSM, gateway o tablas de enrutamiento.</div><br>';
+                } else {
+                  screen.innerHTML += '<div style="color:#ef4444;margin-left:16px;margin-top:4px">Fallo de comunicación: verifique interfaces, máscara VLSM, gateway o tablas de enrutamiento.</div><br>';
+                }
+                screen.scrollTop = screen.scrollHeight;
+                window.app?.renderFlowGraph?.();
               }
-              screen.scrollTop = screen.scrollHeight;
-              window.app?.renderFlowGraph?.();
-            }
-          }, 700);
-        }
-      } else if (cmd === 'tracert' || cmd === 'traceroute') {
-        if (!arg) {
-          screen.innerHTML += '<div style="color:#ef4444">Uso: tracert &lt;dirección_ip&gt;</div><br>';
-        } else {
-          const engine = window.app?.engine || this.app?.engine;
-          screen.innerHTML += `<div>Traza a la dirección ${arg} sobre un máximo de 30 saltos:</div>`;
-          screen.scrollTop = screen.scrollHeight;
-          const res = engine?.resolveL3Route ? engine.resolveL3Route(node.id, arg) : { success: false, traceHops: [] };
-          const hops = [...(res.traceHops || [])];
-          if (res.success && res.targetIface && res.targetNode.id !== node.id) {
-            hops.push({ name: res.targetNode.name, ip: res.targetIface.ip });
+            }, 700);
           }
-          let idx = 0;
-          const hopInterval = setInterval(() => {
-            if (idx < hops.length) {
-              const h = hops[idx];
-              const rtt1 = Math.max(1, (idx + 1) * 2);
-              screen.innerHTML += `<div>  ${String(idx + 1).padStart(2, ' ')}    ${rtt1} ms    ${rtt1 + 1} ms    ${rtt1} ms  ${h.name} [${h.ip}]</div>`;
-              idx++;
-              screen.scrollTop = screen.scrollHeight;
-            } else {
-              clearInterval(hopInterval);
-              if (res.success) {
-                screen.innerHTML += '<div style="color:#22c55e;margin-top:4px">Traza completa.</div><br>';
-              } else {
-                screen.innerHTML += `<div>  ${String(idx + 1).padStart(2, ' ')}     *        *        *     ${res.msg || 'Tiempo de espera agotado para esta solicitud.'}</div><br>`;
-              }
-              screen.scrollTop = screen.scrollHeight;
-            }
-          }, 350);
-        }
-      } else if (cmd === 'pathping') {
-        screen.innerHTML += `<div>Calculando estadísticas de salto para ${arg || '192.168.1.1'}...</div>`;
-        const engine = window.app?.engine || this.app?.engine;
-        const res = engine?.resolveL3Route ? engine.resolveL3Route(node.id, arg) : { success: false };
-        setTimeout(() => {
-          if (res.success) {
-            screen.innerHTML += `<div style="color:#22c55e;margin-top:4px">PathPing completado hacia ${arg}: 0% de pérdida (${(res.traceHops?.length || 0) + 1} saltos).</div><br>`;
+        } else if (cmd === 'tracert' || cmd === 'traceroute') {
+          if (!arg) {
+            screen.innerHTML += '<div style="color:#ef4444">Uso: tracert &lt;dirección_ip&gt;</div><br>';
           } else {
-            screen.innerHTML += `<div style="color:#ef4444;margin-top:4px">PathPing fallido: ${res.msg || '100% de paquetes perdidos.'}</div><br>`;
+            const engine = window.app?.engine || this.app?.engine;
+            screen.innerHTML += `<div>Traza a la dirección ${arg} sobre un máximo de 30 saltos:</div>`;
+            screen.scrollTop = screen.scrollHeight;
+            const res = engine?.resolveL3Route ? engine.resolveL3Route(node.id, arg) : { success: false, traceHops: [] };
+            const hops = [...(res.traceHops || [])];
+            if (res.success && res.targetIface && res.targetNode.id !== node.id) {
+              hops.push({ name: res.targetNode.name, ip: res.targetIface.ip });
+            }
+            let idx = 0;
+            const hopInterval = setInterval(() => {
+              if (idx < hops.length) {
+                const h = hops[idx];
+                const rtt1 = Math.max(1, (idx + 1) * 2);
+                screen.innerHTML += `<div>  ${String(idx + 1).padStart(2, ' ')}    ${rtt1} ms    ${rtt1 + 1} ms    ${rtt1} ms  ${h.name} [${h.ip}]</div>`;
+                idx++;
+                screen.scrollTop = screen.scrollHeight;
+              } else {
+                clearInterval(hopInterval);
+                if (res.success) {
+                  screen.innerHTML += '<div style="color:#22c55e;margin-top:4px">Traza completa.</div><br>';
+                } else {
+                  screen.innerHTML += `<div>  ${String(idx + 1).padStart(2, ' ')}     *        *        *     ${res.msg || 'Tiempo de espera agotado para esta solicitud.'}</div><br>`;
+                }
+                screen.scrollTop = screen.scrollHeight;
+              }
+            }, 350);
           }
-          screen.scrollTop = screen.scrollHeight;
-        }, 400);
-      } else if (cmd === 'arp') {
-        const ifc = Object.values(node.interfaces || {})[0] || {};
-        screen.innerHTML += `
+        } else if (cmd === 'pathping') {
+          screen.innerHTML += `<div>Calculando estadísticas de salto para ${arg || '192.168.1.1'}...</div>`;
+          const engine = window.app?.engine || this.app?.engine;
+          const res = engine?.resolveL3Route ? engine.resolveL3Route(node.id, arg) : { success: false };
+          setTimeout(() => {
+            if (res.success) {
+              screen.innerHTML += `<div style="color:#22c55e;margin-top:4px">PathPing completado hacia ${arg}: 0% de pérdida (${(res.traceHops?.length || 0) + 1} saltos).</div><br>`;
+            } else {
+              screen.innerHTML += `<div style="color:#ef4444;margin-top:4px">PathPing fallido: ${res.msg || '100% de paquetes perdidos.'}</div><br>`;
+            }
+            screen.scrollTop = screen.scrollHeight;
+          }, 400);
+        } else if (cmd === 'arp') {
+          const ifc = Object.values(node.interfaces || {})[0] || {};
+          screen.innerHTML += `
             <div style="color:#38bdf8">Interfaz: ${ifc.ip || '0.0.0.0'} --- 0x2 (MAC: ${ifc.mac || '0050.7966.0001'})</div>
             <div style="color:#94a3b8">  Dirección de Internet      Dirección física      Tipo</div>
         `;
-        if (node.arpTable instanceof Map && node.arpTable.size > 0) {
-          node.arpTable.forEach((entry, ip) => {
-            const macStr = (typeof entry === 'object' && entry !== null) ? (entry.mac || '0050.7966.0001') : String(entry);
-            screen.innerHTML += `<div style="color:#e2e8f0">  ${ip.padEnd(25, ' ')} ${macStr.padEnd(20, ' ')} dinámico</div>`;
-          });
-        } else {
-          screen.innerHTML += '<div style="color:#94a3b8">  No se encontraron entradas ARP en caché.</div>';
-        }
-        screen.innerHTML += '<br>';
-        screen.scrollTop = screen.scrollHeight;
-      } else if (cmd === 'nmap') {
-        const targetIp = (parts[1] && !parts[1].startsWith('-')) ? parts[1] : (parts[2] || '192.168.1.1');
-        const isSyn = raw.includes('-sS');
-        const isVersion = raw.includes('-sV') || raw.includes('-A');
-        screen.innerHTML += `<div>Starting Nmap 7.94 ( https://nmap.org ) at ${new Date().toLocaleDateString('es-ES')} ${new Date().toLocaleTimeString('es-ES')}</div>`;
-        screen.innerHTML += `<div>Initiating ${isSyn ? 'SYN Stealth' : 'TCP Connect'} Scan against ${targetIp}...</div>`;
-        screen.scrollTop = screen.scrollHeight;
-
-        setTimeout(() => {
-          const report = (window.app?.runNmapScan)
-            ? window.app.runNmapScan(node, targetIp, isVersion ? 'service' : (isSyn ? 'syn' : 'quick'))
-            : null;
-
-          if (report && report.rawText) {
-            screen.innerHTML += `<div style="white-space:pre-wrap;margin-top:4px;color:#f8fafc">${report.rawText}</div><br>`;
+          if (node.arpTable instanceof Map && node.arpTable.size > 0) {
+            node.arpTable.forEach((entry, ip) => {
+              const macStr = (typeof entry === 'object' && entry !== null) ? (entry.mac || '0050.7966.0001') : String(entry);
+              screen.innerHTML += `<div style="color:#e2e8f0">  ${ip.padEnd(25, ' ')} ${macStr.padEnd(20, ' ')} dinámico</div>`;
+            });
           } else {
-            screen.innerHTML += `<div style="color:#ef4444">Note: Host ${targetIp} seems down.</div><br>`;
+            screen.innerHTML += '<div style="color:#94a3b8">  No se encontraron entradas ARP en caché.</div>';
           }
+          screen.innerHTML += '<br>';
           screen.scrollTop = screen.scrollHeight;
-        }, 300);
-      } else {
-        screen.innerHTML += `<div style="color:#ef4444">'${cmd}' no se reconoce como un comando interno o externo, programa o archivo por lotes ejecutable.</div><br>`;
-      }
-      screen.scrollTop = screen.scrollHeight;
-    }
-  });
-}
+        } else if (cmd === 'nmap') {
+          const targetIp = (parts[1] && !parts[1].startsWith('-')) ? parts[1] : (parts[2] || '192.168.1.1');
+          const isSyn = raw.includes('-sS');
+          const isVersion = raw.includes('-sV') || raw.includes('-A');
+          screen.innerHTML += `<div>Starting Nmap 7.94 ( https://nmap.org ) at ${new Date().toLocaleDateString('es-ES')} ${new Date().toLocaleTimeString('es-ES')}</div>`;
+          screen.innerHTML += `<div>Initiating ${isSyn ? 'SYN Stealth' : 'TCP Connect'} Scan against ${targetIp}...</div>`;
+          screen.scrollTop = screen.scrollHeight;
 
-// 3. WEB BROWSER SUBWINDOW
-_renderSubwindowBrowser(body, node) {
-  body.innerHTML = `
+          setTimeout(() => {
+            const report = (window.app?.runNmapScan)
+              ? window.app.runNmapScan(node, targetIp, isVersion ? 'service' : (isSyn ? 'syn' : 'quick'))
+              : null;
+
+            if (report && report.rawText) {
+              screen.innerHTML += `<div style="white-space:pre-wrap;margin-top:4px;color:#f8fafc">${report.rawText}</div><br>`;
+            } else {
+              screen.innerHTML += `<div style="color:#ef4444">Note: Host ${targetIp} seems down.</div><br>`;
+            }
+            screen.scrollTop = screen.scrollHeight;
+          }, 300);
+        } else {
+          screen.innerHTML += `<div style="color:#ef4444">'${cmd}' no se reconoce como un comando interno o externo, programa o archivo por lotes ejecutable.</div><br>`;
+        }
+        screen.scrollTop = screen.scrollHeight;
+      }
+    });
+  }
+
+  // 3. WEB BROWSER SUBWINDOW
+  _renderSubwindowBrowser(body, node) {
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;border:1px solid #334155;border-radius:6px;overflow:hidden">
         <div style="display:flex;gap:6px;background:#1e293b;padding:8px;align-items:center;border-bottom:1px solid #334155">
           <button style="background:#334155;border:none;color:#fff;padding:4px 8px;border-radius:3px;cursor:pointer">◀</button>
@@ -3118,66 +3251,66 @@ _renderSubwindowBrowser(body, node) {
       </div>
     `;
 
-  const btnGo = (body.querySelector('#' + 'sub-browser-btn-go') || document.getElementById('sub-browser-btn-go'));
-  const urlInput = (body.querySelector('#' + 'sub-browser-url') || document.getElementById('sub-browser-url'));
-  const screen = (body.querySelector('#' + 'sub-browser-screen') || document.getElementById('sub-browser-screen'));
+    const btnGo = (body.querySelector('#' + 'sub-browser-btn-go') || document.getElementById('sub-browser-btn-go'));
+    const urlInput = (body.querySelector('#' + 'sub-browser-url') || document.getElementById('sub-browser-url'));
+    const screen = (body.querySelector('#' + 'sub-browser-screen') || document.getElementById('sub-browser-screen'));
 
-  btnGo?.addEventListener('click', () => {
-    let raw = urlInput.value.trim();
-    if (!raw) return;
-    if (!raw.startsWith('http://') && !raw.startsWith('https://')) raw = 'http://' + raw;
-    let hostname = raw.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+    btnGo?.addEventListener('click', () => {
+      let raw = urlInput.value.trim();
+      if (!raw) return;
+      if (!raw.startsWith('http://') && !raw.startsWith('https://')) raw = 'http://' + raw;
+      let hostname = raw.replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
 
-    const engine = window.app?.engine || this.app?.engine;
-    let targetIp = hostname;
-    let isDomain = !/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
+      const engine = window.app?.engine || this.app?.engine;
+      let targetIp = hostname;
+      let isDomain = !/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
 
-    // DNS Resolution if domain name entered (supports object map & array records + real reachability)
-    if (isDomain && engine) {
-      let resolvedIp = null;
-      let dnsServerNode = null;
-      const clientDnsIp = Object.values(node.interfaces || {}).find(i => i.dns)?.dns || node.dnsServer || '';
+      // DNS Resolution if domain name entered (supports object map & array records + real reachability)
+      if (isDomain && engine) {
+        let resolvedIp = null;
+        let dnsServerNode = null;
+        const clientDnsIp = Object.values(node.interfaces || {}).find(i => i.dns)?.dns || node.dnsServer || '';
 
-      for (const n of engine.nodes.values()) {
-        if (n.services?.dns?.enabled && n.services.dns.records) {
-          if (clientDnsIp) {
-            const hasDnsIp = Object.values(n.interfaces || {}).some(i => i.ip === clientDnsIp);
-            if (!hasDnsIp) continue;
-          }
-          const recs = n.services.dns.records;
-          let foundIp = null;
-          if (Array.isArray(recs)) {
-            const match = recs.find(r => (r.name || '').toLowerCase() === hostname.toLowerCase());
-            if (match && match.ip) foundIp = match.ip;
-          } else if (typeof recs === 'object') {
-            const key = Object.keys(recs).find(k => k.toLowerCase() === hostname.toLowerCase());
-            if (key) foundIp = recs[key];
-          }
-          if (foundIp) {
-            // Verify L2/L3 reachability to DNS server
-            const dnsIp = Object.values(n.interfaces || {}).find(i => i.ip)?.ip;
-            const dnsRoute = dnsIp ? engine.resolveL3Route(node.id, dnsIp, { skipHistory: true }) : { success: false };
-            if (dnsRoute.success) {
-              resolvedIp = foundIp;
-              dnsServerNode = n;
-              break;
+        for (const n of engine.nodes.values()) {
+          if (n.services?.dns?.enabled && n.services.dns.records) {
+            if (clientDnsIp) {
+              const hasDnsIp = Object.values(n.interfaces || {}).some(i => i.ip === clientDnsIp);
+              if (!hasDnsIp) continue;
+            }
+            const recs = n.services.dns.records;
+            let foundIp = null;
+            if (Array.isArray(recs)) {
+              const match = recs.find(r => (r.name || '').toLowerCase() === hostname.toLowerCase());
+              if (match && match.ip) foundIp = match.ip;
+            } else if (typeof recs === 'object') {
+              const key = Object.keys(recs).find(k => k.toLowerCase() === hostname.toLowerCase());
+              if (key) foundIp = recs[key];
+            }
+            if (foundIp) {
+              // Verify L2/L3 reachability to DNS server
+              const dnsIp = Object.values(n.interfaces || {}).find(i => i.ip)?.ip;
+              const dnsRoute = dnsIp ? engine.resolveL3Route(node.id, dnsIp, { skipHistory: true }) : { success: false };
+              if (dnsRoute.success) {
+                resolvedIp = foundIp;
+                dnsServerNode = n;
+                break;
+              }
             }
           }
         }
-      }
 
-      if (resolvedIp) {
-        targetIp = resolvedIp;
-        if (engine.packetHistory) {
-          engine.packetHistory.unshift(
-            { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: dnsServerNode.id, srcIp: Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0', dstIp: Object.values(dnsServerNode.interfaces || {})[0]?.ip || '8.8.8.8', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query A ${hostname}` },
-            { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: dnsServerNode.id, dstNodeId: node.id, srcIp: Object.values(dnsServerNode.interfaces || {})[0]?.ip || '8.8.8.8', dstIp: Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query response A ${hostname} -> ${resolvedIp}` }
-          );
-          window.app?.updatePacketInspectorUI?.();
-          window.app?.renderFlowGraph?.();
-        }
-      } else {
-        screen.innerHTML = `
+        if (resolvedIp) {
+          targetIp = resolvedIp;
+          if (engine.packetHistory) {
+            engine.packetHistory.unshift(
+              { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: dnsServerNode.id, srcIp: Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0', dstIp: Object.values(dnsServerNode.interfaces || {})[0]?.ip || '8.8.8.8', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query A ${hostname}` },
+              { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: dnsServerNode.id, dstNodeId: node.id, srcIp: Object.values(dnsServerNode.interfaces || {})[0]?.ip || '8.8.8.8', dstIp: Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0', protocol: 'DNS', type: 'DNS', status: 'DELIVERED', info: `Standard query response A ${hostname} -> ${resolvedIp}` }
+            );
+            window.app?.updatePacketInspectorUI?.();
+            window.app?.renderFlowGraph?.();
+          }
+        } else {
+          screen.innerHTML = `
           <div style="background:#fff;color:#0f172a;padding:30px;font-family:Segoe UI,sans-serif">
             <h2 style="color:#dc2626;margin:0 0 10px;font-size:18px">Host Name Unresolved</h2>
             <div style="color:#64748b;font-size:13px;line-height:1.5">
@@ -3186,15 +3319,15 @@ _renderSubwindowBrowser(body, node) {
             </div>
           </div>
         `;
-        return;
+          return;
+        }
       }
-    }
 
-    // HTTP / Real L2/L3 Reachability check
-    const httpRoute = engine?.resolveL3Route ? engine.resolveL3Route(node.id, targetIp, { skipHistory: true }) : { success: false };
-    const srvNode = httpRoute.targetNode || null;
-    if (!httpRoute.success || !srvNode) {
-      screen.innerHTML = `
+      // HTTP / Real L2/L3 Reachability check
+      const httpRoute = engine?.resolveL3Route ? engine.resolveL3Route(node.id, targetIp, { skipHistory: true }) : { success: false };
+      const srvNode = httpRoute.targetNode || null;
+      if (!httpRoute.success || !srvNode) {
+        screen.innerHTML = `
         <div style="background:#fff;color:#0f172a;padding:30px;font-family:Segoe UI,sans-serif">
           <h2 style="color:#dc2626;margin:0 0 10px;font-size:18px">Request Time Out</h2>
           <div style="color:#64748b;font-size:13px;line-height:1.5">
@@ -3202,11 +3335,11 @@ _renderSubwindowBrowser(body, node) {
           </div>
         </div>
       `;
-      return;
-    }
+        return;
+      }
 
-    if (srvNode.services?.http?.enabled === false) {
-      screen.innerHTML = `
+      if (srvNode.services?.http?.enabled === false) {
+        screen.innerHTML = `
         <div style="background:#fff;color:#0f172a;padding:30px;font-family:Segoe UI,sans-serif">
           <h2 style="color:#dc2626;margin:0 0 10px;font-size:18px">Connection Refused (Puerto 80 cerrado)</h2>
           <div style="color:#64748b;font-size:13px;line-height:1.5">
@@ -3214,49 +3347,49 @@ _renderSubwindowBrowser(body, node) {
           </div>
         </div>
       `;
-      return;
-    }
+        return;
+      }
 
-    // Log HTTP & TCP traffic
-    if (engine && engine.packetHistory) {
-      const myIp = httpRoute.srcIface?.ip || Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0';
-      engine.packetHistory.unshift(
-        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `54120 -> 80 [SYN] Seq=0 Win=64240` },
-        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: srvNode.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `80 -> 54120 [SYN, ACK] Seq=0 Ack=1 Win=65535` },
-        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `GET / HTTP/1.1 (Host: ${hostname})` },
-        { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: srvNode.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'HTTP', type: 'HTTP', status: 'DELIVERED', info: `HTTP/1.1 200 OK (text/html)` }
-      );
-      window.app?.updatePacketInspectorUI?.();
-      window.app?.renderFlowGraph?.();
-    }
+      // Log HTTP & TCP traffic
+      if (engine && engine.packetHistory) {
+        const myIp = httpRoute.srcIface?.ip || Object.values(node.interfaces || {})[0]?.ip || '0.0.0.0';
+        engine.packetHistory.unshift(
+          { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `54120 -> 80 [SYN] Seq=0 Win=64240` },
+          { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: srvNode.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `80 -> 54120 [SYN, ACK] Seq=0 Ack=1 Win=65535` },
+          { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: node.id, dstNodeId: srvNode.id, srcIp: myIp, dstIp: targetIp, protocol: 'TCP', type: 'TCP', status: 'DELIVERED', info: `GET / HTTP/1.1 (Host: ${hostname})` },
+          { id: engine.nextPacketId++, time: new Date().toLocaleTimeString(), srcNodeId: srvNode.id, dstNodeId: node.id, srcIp: targetIp, dstIp: myIp, protocol: 'HTTP', type: 'HTTP', status: 'DELIVERED', info: `HTTP/1.1 200 OK (text/html)` }
+        );
+        window.app?.updatePacketInspectorUI?.();
+        window.app?.renderFlowGraph?.();
+      }
 
-    // Render real server index.html content (supports .content and .html)
-    const rawWeb = srvNode?.services?.http?.content || srvNode?.services?.http?.html || `
+      // Render real server index.html content (supports .content and .html)
+      const rawWeb = srvNode?.services?.http?.content || srvNode?.services?.http?.html || `
       <div style="font-family:sans-serif;padding:24px;text-align:center">
         <h1 style="color:#0284c7;margin:0 0 10px">Servidor Web (${srvNode.name})</h1>
         <p style="color:#475569;font-size:14px">Conexión HTTP 200 OK con <strong>${hostname} (${targetIp})</strong>.</p>
       </div>
     `;
 
-    // Render inside sandboxed iframe srcdoc so custom HTML works safely without XSS into host UI
-    screen.innerHTML = '';
-    const frame = document.createElement('iframe');
-    frame.setAttribute('sandbox', '');
-    frame.style.cssText = 'width:100%;height:100%;border:none;background:#ffffff;';
-    frame.srcdoc = rawWeb;
-    screen.appendChild(frame);
-  });
-}
+      // Render inside sandboxed iframe srcdoc so custom HTML works safely without XSS into host UI
+      screen.innerHTML = '';
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', '');
+      frame.style.cssText = 'width:100%;height:100%;border:none;background:#ffffff;';
+      frame.srcdoc = rawWeb;
+      screen.appendChild(frame);
+    });
+  }
 
-// 4. PC WIRELESS SUBWINDOW (SITE SURVEY & CONNECT)
-_renderSubwindowWireless(body, node) {
-  const aps = Array.from(this.app?.engine?.nodes?.values() || []).filter(n => {
-    const cat = (n.category || '').toLowerCase();
-    const t = (n.type || '').toLowerCase();
-    return cat === 'wireless' || t.includes('wifi') || t.includes('router') || t.includes('ap');
-  });
+  // 4. PC WIRELESS SUBWINDOW (SITE SURVEY & CONNECT)
+  _renderSubwindowWireless(body, node) {
+    const aps = Array.from(this.app?.engine?.nodes?.values() || []).filter(n => {
+      const cat = (n.category || '').toLowerCase();
+      const t = (n.type || '').toLowerCase();
+      return cat === 'wireless' || t.includes('wifi') || t.includes('router') || t.includes('ap');
+    });
 
-  body.innerHTML = `
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#111827;border:1px solid #334155;border-radius:6px;padding:14px;color:#f3f4f6">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px;margin-bottom:12px">
           <div>
@@ -3284,26 +3417,26 @@ _renderSubwindowWireless(body, node) {
       </div>
     `;
 
-  body.querySelectorAll('.btn-connect-wifi-ap').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      const apId = e.target.dataset.apid;
-      const apNode = this.app?.engine?.nodes?.get(apId);
-      if (apNode) {
-        e.target.innerText = '✓ Conectado';
-        e.target.style.background = '#16a34a';
-        if (node.interfaces['Wireless0']) {
-          node.interfaces['Wireless0'].connectedTo = apId;
-          node.interfaces['Wireless0'].ssid = apNode.name;
+    body.querySelectorAll('.btn-connect-wifi-ap').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const apId = e.target.dataset.apid;
+        const apNode = this.app?.engine?.nodes?.get(apId);
+        if (apNode) {
+          e.target.innerText = '✓ Conectado';
+          e.target.style.background = '#16a34a';
+          if (node.interfaces['Wireless0']) {
+            node.interfaces['Wireless0'].connectedTo = apId;
+            node.interfaces['Wireless0'].ssid = apNode.name;
+          }
+          if (this.app) this.app.soundEngine?.playDevicePlace?.();
         }
-        if (this.app) this.app.soundEngine?.playDevicePlace?.();
-      }
+      });
     });
-  });
-}
+  }
 
-// 5. TERMINAL SUBWINDOW (RS-232 COM1 CONSOLE)
-_renderSubwindowTerminal(body, node) {
-  body.innerHTML = `
+  // 5. TERMINAL SUBWINDOW (RS-232 COM1 CONSOLE)
+  _renderSubwindowTerminal(body, node) {
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#18181b;border:1px solid #f59e0b;border-radius:6px;overflow:hidden">
         <div style="padding:10px 14px;background:#27272a;border-bottom:1px solid #3f3f46;display:flex;justify-content:space-between;align-items:center">
           <span style="font-size:12px;font-weight:700;color:#fbbf24">Puerto Serie COM1: 9600-8-N-1 (Cisco IOS Console)</span>
@@ -3323,11 +3456,11 @@ _renderSubwindowTerminal(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 6. TEXT EDITOR SUBWINDOW
-_renderSubwindowEditor(body, node) {
-  body.innerHTML = `
+  // 6. TEXT EDITOR SUBWINDOW
+  _renderSubwindowEditor(body, node) {
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden">
         <div style="display:flex;gap:8px;padding:6px 10px;background:#1e293b;border-bottom:1px solid #334155;align-items:center">
           <button style="background:#334155;border:none;color:#fff;padding:3px 8px;border-radius:3px;font-size:11px;cursor:pointer">Nuevo</button>
@@ -3341,14 +3474,14 @@ Gateway: 192.168.1.1
 VLAN Asignada: VLAN 10 (Datos Corporativos)</textarea>
       </div>
     `;
-  (body.querySelector('#' + 'btn-save-note') || document.getElementById('btn-save-note'))?.addEventListener('click', () => {
-    alert('Documento guardado localmente en la memoria del dispositivo ' + node.name);
-  });
-}
+    (body.querySelector('#' + 'btn-save-note') || document.getElementById('btn-save-note'))?.addEventListener('click', () => {
+      alert('Documento guardado localmente en la memoria del dispositivo ' + node.name);
+    });
+  }
 
-// 7. EMAIL CLIENT SUBWINDOW
-_renderSubwindowEmail(body, node) {
-  body.innerHTML = `
+  // 7. EMAIL CLIENT SUBWINDOW
+  _renderSubwindowEmail(body, node) {
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#0f172a;border:1px solid #1e3a8a;border-radius:6px;padding:14px;color:#f8fafc">
         <div style="display:flex;gap:12px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:8px">
           <button style="background:#1d4ed8;border:none;color:#fff;padding:6px 12px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer">✉ Redactar</button>
@@ -3365,17 +3498,17 @@ _renderSubwindowEmail(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 8. IOT MONITOR SUBWINDOW
-_renderSubwindowIoT(body, node) {
-  const iotNodes = Array.from(this.app?.engine?.nodes?.values() || []).filter(n => {
-    const t = (n.type || '').toLowerCase();
-    const m = (n.modelName || '').toLowerCase();
-    return t.includes('sensor') || t.includes('actuator') || t.includes('iot') || m.includes('sensor') || m.includes('siren');
-  });
+  // 8. IOT MONITOR SUBWINDOW
+  _renderSubwindowIoT(body, node) {
+    const iotNodes = Array.from(this.app?.engine?.nodes?.values() || []).filter(n => {
+      const t = (n.type || '').toLowerCase();
+      const m = (n.modelName || '').toLowerCase();
+      return t.includes('sensor') || t.includes('actuator') || t.includes('iot') || m.includes('sensor') || m.includes('siren');
+    });
 
-  body.innerHTML = `
+    body.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;background:#064e3b;border:1px solid #059669;border-radius:6px;padding:14px;color:#f8fafc">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:8px;margin-bottom:12px">
           <div>
@@ -3396,11 +3529,11 @@ _renderSubwindowIoT(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 9. TRAFFIC GENERATOR SUBWINDOW
-_renderSubwindowTraffic(body, node) {
-  body.innerHTML = `
+  // 9. TRAFFIC GENERATOR SUBWINDOW
+  _renderSubwindowTraffic(body, node) {
+    body.innerHTML = `
       <div style="background:#1e1b4b;border:1px solid #4338ca;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 12px;color:#c084fc;font-size:13px">Generador de Tráfico de Red (Traffic Generator)</h4>
         <div style="display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;font-size:11px">
@@ -3423,11 +3556,11 @@ _renderSubwindowTraffic(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 10. CISCO IP COMMUNICATOR (SOFTPHONE) SUBWINDOW
-_renderSubwindowPhone(body, node) {
-  body.innerHTML = `
+  // 10. CISCO IP COMMUNICATOR (SOFTPHONE) SUBWINDOW
+  _renderSubwindowPhone(body, node) {
+    body.innerHTML = `
       <div style="display:flex;justify-content:center;height:100%;background:#090d16;padding:10px">
         <div style="width:240px;background:#1e293b;border:2px solid #475569;border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,0.6)">
           <div style="background:#0284c7;color:#fff;border-radius:6px;padding:8px;text-align:center;font-size:11px;font-family:monospace;margin-bottom:12px">
@@ -3446,11 +3579,11 @@ _renderSubwindowPhone(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 11. VPN CLIENT SUBWINDOW
-_renderSubwindowVPN(body, node) {
-  body.innerHTML = `
+  // 11. VPN CLIENT SUBWINDOW
+  _renderSubwindowVPN(body, node) {
+    body.innerHTML = `
       <div style="background:#1e1b4b;border:1px solid #4338ca;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 12px;color:#818cf8;font-size:13px">Cisco AnyConnect / IPsec VPN Client</h4>
         <div style="display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;font-size:11px">
@@ -3464,11 +3597,11 @@ _renderSubwindowVPN(body, node) {
         <button style="margin-top:16px;background:#4f46e5;border:none;color:#fff;padding:6px 18px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer">Conectar Túnel Seguro</button>
       </div>
     `;
-}
+  }
 
-// 12. FIREWALL SUBWINDOW
-_renderSubwindowFirewall(body, node) {
-  body.innerHTML = `
+  // 12. FIREWALL SUBWINDOW
+  _renderSubwindowFirewall(body, node) {
+    body.innerHTML = `
       <div style="background:#1f2937;border:1px solid #374151;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 8px;color:#f87171;font-size:13px">Filtro de Cortafuegos IPv4 / IPv6 (Firewall Rules)</h4>
         <div style="font-size:11px;color:#9ca3af;margin-bottom:12px">Reglas de inspección de estado y lista de control de acceso por puerto.</div>
@@ -3500,11 +3633,11 @@ _renderSubwindowFirewall(body, node) {
         </table>
       </div>
     `;
-}
+  }
 
-// 13. BLUETOOTH SUBWINDOW
-_renderSubwindowBluetooth(body, node) {
-  body.innerHTML = `
+  // 13. BLUETOOTH SUBWINDOW
+  _renderSubwindowBluetooth(body, node) {
+    body.innerHTML = `
       <div style="background:#1e1b4b;border:1px solid #4338ca;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 8px;color:#818cf8;font-size:13px">Bluetooth Wireless Manager</h4>
         <div style="font-size:11px;color:#cbd5e1;margin-bottom:14px">Estado: Bluetooth 5.2 Activo • Visible para dispositivos cercanos</div>
@@ -3514,11 +3647,11 @@ _renderSubwindowBluetooth(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 14. DIAL-UP SUBWINDOW
-_renderSubwindowDialup(body, node) {
-  body.innerHTML = `
+  // 14. DIAL-UP SUBWINDOW
+  _renderSubwindowDialup(body, node) {
+    body.innerHTML = `
       <div style="background:#1e293b;border:1px solid #334155;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 12px;color:#60a5fa;font-size:13px">Módem Telefónico Dial-up (Línea Conmutada PSTN)</h4>
         <div style="display:grid;grid-template-columns:140px 1fr;gap:10px;align-items:center;font-size:11px">
@@ -3530,11 +3663,11 @@ _renderSubwindowDialup(body, node) {
         <button style="margin-top:16px;background:#0284c7;border:none;color:#fff;padding:6px 16px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer">Marcar Línea</button>
       </div>
     `;
-}
+  }
 
-// 15. MIB BROWSER (SNMP) SUBWINDOW
-_renderSubwindowMIB(body, node) {
-  body.innerHTML = `
+  // 15. MIB BROWSER (SNMP) SUBWINDOW
+  _renderSubwindowMIB(body, node) {
+    body.innerHTML = `
       <div style="background:#042f2e;border:1px solid #0d9488;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 8px;color:#2dd4bf;font-size:13px">Navegador SNMP MIB (Management Information Base)</h4>
         <div style="font-family:monospace;font-size:11px;color:#99f6e4;line-height:1.6">
@@ -3547,11 +3680,11 @@ _renderSubwindowMIB(body, node) {
         </div>
       </div>
     `;
-}
+  }
 
-// 16. USER APPS SUBWINDOW
-_renderSubwindowUserApps(body, node) {
-  body.innerHTML = `
+  // 16. USER APPS SUBWINDOW
+  _renderSubwindowUserApps(body, node) {
+    body.innerHTML = `
       <div style="background:#1e293b;border:1px solid #475569;border-radius:6px;padding:16px;color:#f8fafc;height:100%;overflow-y:auto">
         <h4 style="margin:0 0 8px;color:#f59e0b;font-size:13px">Aplicaciones de Usuario & Scripts Socket</h4>
         <p style="font-size:11px;color:#cbd5e1;line-height:1.5">
@@ -3560,12 +3693,12 @@ _renderSubwindowUserApps(body, node) {
         <button style="background:#d97706;border:none;color:#fff;padding:6px 14px;border-radius:4px;font-size:11px;font-weight:700;cursor:pointer">Ejecutar Script de Demostración</button>
       </div>
     `;
-}
+  }
 
-// 17. NMAP SCANNER SUBWINDOW
-_renderSubwindowNmap(body, node) {
-  const defaultTarget = node.defaultGateway || '192.168.1.1';
-  body.innerHTML = `
+  // 17. NMAP SCANNER SUBWINDOW
+  _renderSubwindowNmap(body, node) {
+    const defaultTarget = node.defaultGateway || '192.168.1.1';
+    body.innerHTML = `
     <div style="display:flex;flex-direction:column;height:100%;background:#090d16;border:1px solid #1e293b;border-radius:6px;overflow:hidden">
       <div style="background:#0f172a;padding:10px 14px;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
         <div style="display:flex;align-items:center;gap:8px">
@@ -3613,64 +3746,64 @@ Selecciona una IP destino y haz clic en 'Escanear'.</pre>
     </div>
   `;
 
-  const btnScan = body.querySelector('#nmap-subwin-btn-scan');
-  const btnGlobal = body.querySelector('#nmap-subwin-btn-open-global');
-  const targetInp = body.querySelector('#nmap-subwin-target');
-  const profSel = body.querySelector('#nmap-subwin-profile');
-  const termEl = body.querySelector('#nmap-subwin-term');
-  const matrixEl = body.querySelector('#nmap-subwin-matrix');
-  const tbodyEl = body.querySelector('#nmap-subwin-tbody');
-  const tabTerm = body.querySelector('#nmap-subwin-tab-term');
-  const tabMatrix = body.querySelector('#nmap-subwin-tab-matrix');
+    const btnScan = body.querySelector('#nmap-subwin-btn-scan');
+    const btnGlobal = body.querySelector('#nmap-subwin-btn-open-global');
+    const targetInp = body.querySelector('#nmap-subwin-target');
+    const profSel = body.querySelector('#nmap-subwin-profile');
+    const termEl = body.querySelector('#nmap-subwin-term');
+    const matrixEl = body.querySelector('#nmap-subwin-matrix');
+    const tbodyEl = body.querySelector('#nmap-subwin-tbody');
+    const tabTerm = body.querySelector('#nmap-subwin-tab-term');
+    const tabMatrix = body.querySelector('#nmap-subwin-tab-matrix');
 
-  tabTerm?.addEventListener('click', () => {
-    tabTerm.style.background = '#1e293b'; tabTerm.style.color = '#38bdf8';
-    tabMatrix.style.background = 'transparent'; tabMatrix.style.color = '#94a3b8';
-    termEl.classList.remove('hidden'); matrixEl.classList.add('hidden');
-  });
+    tabTerm?.addEventListener('click', () => {
+      tabTerm.style.background = '#1e293b'; tabTerm.style.color = '#38bdf8';
+      tabMatrix.style.background = 'transparent'; tabMatrix.style.color = '#94a3b8';
+      termEl.classList.remove('hidden'); matrixEl.classList.add('hidden');
+    });
 
-  tabMatrix?.addEventListener('click', () => {
-    tabMatrix.style.background = '#1e293b'; tabMatrix.style.color = '#38bdf8';
-    tabTerm.style.background = 'transparent'; tabTerm.style.color = '#94a3b8';
-    matrixEl.classList.remove('hidden'); termEl.classList.add('hidden');
-  });
+    tabMatrix?.addEventListener('click', () => {
+      tabMatrix.style.background = '#1e293b'; tabMatrix.style.color = '#38bdf8';
+      tabTerm.style.background = 'transparent'; tabTerm.style.color = '#94a3b8';
+      matrixEl.classList.remove('hidden'); termEl.classList.add('hidden');
+    });
 
-  btnGlobal?.addEventListener('click', () => {
-    const tgt = targetInp?.value.trim();
-    window.app?.openNmapScannerModal(tgt);
-  });
+    btnGlobal?.addEventListener('click', () => {
+      const tgt = targetInp?.value.trim();
+      window.app?.openNmapScannerModal(tgt);
+    });
 
-  btnScan?.addEventListener('click', () => {
-    const tgt = targetInp?.value.trim() || '192.168.1.1';
-    const prof = profSel?.value || 'syn';
-    btnScan.disabled = true;
-    btnScan.innerText = '⏳ Escaneando...';
-    termEl.innerText = `[${node.name}] Iniciando escaneo Nmap hacia ${tgt}...\n`;
+    btnScan?.addEventListener('click', () => {
+      const tgt = targetInp?.value.trim() || '192.168.1.1';
+      const prof = profSel?.value || 'syn';
+      btnScan.disabled = true;
+      btnScan.innerText = '⏳ Escaneando...';
+      termEl.innerText = `[${node.name}] Iniciando escaneo Nmap hacia ${tgt}...\n`;
 
-    setTimeout(() => {
-      btnScan.disabled = false;
-      btnScan.innerText = '⚡ Escanear';
-      const res = window.app?.runNmapScan(node, tgt, prof);
-      if (res) {
-        termEl.innerText = res.rawText;
-        if (res.ports.length === 0) {
-          tbodyEl.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:12px;color:#ef4444">No se detectaron puertos abiertos.</td></tr>';
-        } else {
-          tbodyEl.innerHTML = res.ports.map(p => {
-            const riskColor = p.risk === 'Alto' ? '#ef4444' : (p.risk === 'Medio' ? '#f59e0b' : '#22c55e');
-            return `<tr style="border-bottom:1px solid #1e293b">
+      setTimeout(() => {
+        btnScan.disabled = false;
+        btnScan.innerText = '⚡ Escanear';
+        const res = window.app?.runNmapScan(node, tgt, prof);
+        if (res) {
+          termEl.innerText = res.rawText;
+          if (res.ports.length === 0) {
+            tbodyEl.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:12px;color:#ef4444">No se detectaron puertos abiertos.</td></tr>';
+          } else {
+            tbodyEl.innerHTML = res.ports.map(p => {
+              const riskColor = p.risk === 'Alto' ? '#ef4444' : (p.risk === 'Medio' ? '#f59e0b' : '#22c55e');
+              return `<tr style="border-bottom:1px solid #1e293b">
               <td style="padding:6px;color:#38bdf8;font-weight:700">${p.port}</td>
               <td style="padding:6px;color:#22c55e">${p.state}</td>
               <td style="padding:6px;color:#f8fafc">${p.service}</td>
               <td style="padding:6px;color:#cbd5e1">${p.version}</td>
               <td style="padding:6px;color:${riskColor};font-weight:700">${p.risk}</td>
             </tr>`;
-          }).join('');
+            }).join('');
+          }
         }
-      }
-    }, 400);
-  });
-}
+      }, 400);
+    });
+  }
 
 
 
@@ -3678,7 +3811,7 @@ Selecciona una IP destino y haz clic en 'Escanear'.</pre>
   _renderSubwindowIperf(body, node) {
     const engine = window.app?.engine || this.app?.engine;
     const allNodes = engine ? Array.from(engine.nodes.values()).filter(n => n.id !== node.id) : [];
-    
+
     // Pick default target IP
     let defaultTargetIp = node.defaultGateway || '192.168.1.1';
     const serverNode = allNodes.find(n => n.category === 'server' || (n.type || '').toLowerCase().includes('server'));

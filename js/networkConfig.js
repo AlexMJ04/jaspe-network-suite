@@ -54,8 +54,8 @@
   async function ensureLanServerConnection() {
     // 1. If opened directly in browser via http://<master-ip>:8080, origin is already the LAN server
     if ((window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
-        !window.location.hostname.includes('onrender.com') &&
-        !window.location.hostname.includes('tauri.localhost')) {
+      !window.location.hostname.includes('onrender.com') &&
+      !window.location.hostname.includes('tauri.localhost')) {
       CONFIG.LAN_SERVER_URL = window.location.origin;
       return CONFIG.LAN_SERVER_URL;
     }
@@ -66,7 +66,7 @@
         const res = await window.electronAPI.discoverLanServer();
         if (res && res.found && res.url) {
           CONFIG.LAN_SERVER_URL = res.url;
-          try { localStorage.setItem('jaspe_discovered_lan_url', res.url); } catch (e) {}
+          try { localStorage.setItem('jaspe_discovered_lan_url', res.url); } catch (e) { }
           return res.url;
         }
         // No Master responded on the LAN yet -> ensure embedded server starts locally on port 8080
@@ -77,7 +77,7 @@
             return CONFIG.LAN_SERVER_URL;
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     return getLanBaseUrl();

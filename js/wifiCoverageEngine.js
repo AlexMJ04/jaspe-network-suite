@@ -57,8 +57,8 @@ class WifiCoverageEngine {
 
     // STRICT EXCLUSION: End-user client devices NEVER radiate infrastructure Wi-Fi coverage waves!
     if (cat === 'hosts' || t.includes('laptop') || m.includes('laptop') || n.includes('laptop') ||
-        t === 'pc' || m.includes('pc') || t === 'smartphone' || t === 'tablet' || t.includes('printer') ||
-        t.includes('camera') || t.includes('sensor') || t.includes('actuator')) {
+      t === 'pc' || m.includes('pc') || t === 'smartphone' || t === 'tablet' || t.includes('printer') ||
+      t.includes('camera') || t.includes('sensor') || t.includes('actuator')) {
       return false;
     }
 
@@ -315,7 +315,7 @@ class WifiCoverageEngine {
   }
 
   // Detect if mouse cursor is positioned EXACTLY on the circumference of a Wi-Fi circle
-    // On mousemove: completely disable hover tooltip to eliminate visual clutter and confusion
+  // On mousemove: completely disable hover tooltip to eliminate visual clutter and confusion
   inspectHoveredWifi(worldX, worldY, blueprintManager) {
     this.hoveredCircumference = null;
     return null;
@@ -539,7 +539,7 @@ class WifiCoverageEngine {
         const cat = (n.category || '').toLowerCase();
         const hasWirelessPort = Object.keys(n.interfaces || {}).some(k => k.toLowerCase().startsWith('wireless') || k.toLowerCase().startsWith('wlan'));
         if (hasWirelessPort || cat === 'iot' || t.includes('laptop') || t.includes('phone') || t.includes('tablet') ||
-            t.includes('camera') || t.includes('sensor') || t.includes('actuator') || t.includes('smart')) {
+          t.includes('camera') || t.includes('sensor') || t.includes('actuator') || t.includes('smart')) {
           clientList.push(n);
         }
       }

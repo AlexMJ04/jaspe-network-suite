@@ -476,7 +476,7 @@
               <div style="font-size:12px;color:var(--text-primary,#f1f5f9);word-break:break-word">${this._esc(e.action)}</div>
             </div>
             ${e.restored ? `<span style="font-size:10px;color:#16a34a;padding:2px 6px;border-radius:4px;background:rgba(34,197,94,0.14);font-weight:700;white-space:nowrap">Restaurado</span>` :
-              (canRestore && hasRestorablePayload ? `
+            (canRestore && hasRestorablePayload ? `
                 <button class="btn-restore-history" data-entry-id="${this._esc(e.id)}" title="Restaurar este elemento" style="background:var(--blender-dark-700,#1e293b);border:1px solid var(--blender-border-light,#38bdf8);color:var(--text-primary,#7dd3fc);font-size:10px;font-weight:600;padding:3px 7px;border-radius:4px;cursor:pointer;white-space:nowrap">↩ Restaurar</button>
               ` : '')}
           </div>

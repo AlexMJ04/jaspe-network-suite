@@ -184,7 +184,7 @@ if (typeof window !== 'undefined') {
 // =============================================================================
 // UNIVERSAL 8-DIRECTIONAL WINDOW RESIZER & HEADER DRAGGER
 // =============================================================================
-window.makeWindowResizable = function(modalBox, options = {}) {
+window.makeWindowResizable = function (modalBox, options = {}) {
   if (!modalBox || modalBox._isResizableAttached) return;
   modalBox._isResizableAttached = true;
 
@@ -196,10 +196,10 @@ window.makeWindowResizable = function(modalBox, options = {}) {
   }
 
   const handles = [
-    { dir: 'n',  cursor: 'ns-resize',   css: 'top:-4px;left:12px;right:12px;height:8px;' },
-    { dir: 's',  cursor: 'ns-resize',   css: 'bottom:-4px;left:12px;right:12px;height:8px;' },
-    { dir: 'w',  cursor: 'ew-resize',   css: 'left:-4px;top:12px;bottom:12px;width:8px;' },
-    { dir: 'e',  cursor: 'ew-resize',   css: 'right:-4px;top:12px;bottom:12px;width:8px;' },
+    { dir: 'n', cursor: 'ns-resize', css: 'top:-4px;left:12px;right:12px;height:8px;' },
+    { dir: 's', cursor: 'ns-resize', css: 'bottom:-4px;left:12px;right:12px;height:8px;' },
+    { dir: 'w', cursor: 'ew-resize', css: 'left:-4px;top:12px;bottom:12px;width:8px;' },
+    { dir: 'e', cursor: 'ew-resize', css: 'right:-4px;top:12px;bottom:12px;width:8px;' },
     { dir: 'nw', cursor: 'nwse-resize', css: 'top:-4px;left:-4px;width:14px;height:14px;' },
     { dir: 'ne', cursor: 'nesw-resize', css: 'top:-4px;right:-4px;width:14px;height:14px;' },
     { dir: 'sw', cursor: 'nesw-resize', css: 'bottom:-4px;left:-4px;width:14px;height:14px;' },
@@ -274,7 +274,7 @@ window.makeWindowResizable = function(modalBox, options = {}) {
         modalBox.style.top = newT + 'px';
 
         if (typeof options.onResize === 'function') {
-          try { options.onResize(newW, newH); } catch (err) {}
+          try { options.onResize(newW, newH); } catch (err) { }
         }
       };
 
@@ -283,7 +283,7 @@ window.makeWindowResizable = function(modalBox, options = {}) {
         window.removeEventListener('mousemove', onMouseMove);
         window.removeEventListener('mouseup', onMouseUp);
         if (typeof options.onResize === 'function') {
-          try { options.onResize(modalBox.offsetWidth, modalBox.offsetHeight); } catch (err) {}
+          try { options.onResize(modalBox.offsetWidth, modalBox.offsetHeight); } catch (err) { }
         }
       };
 
@@ -293,7 +293,7 @@ window.makeWindowResizable = function(modalBox, options = {}) {
   });
 };
 
-window.makeWindowDraggable = function(header, modalBox) {
+window.makeWindowDraggable = function (header, modalBox) {
   if (!header || !modalBox || header._isDraggableAttached) return;
   header._isDraggableAttached = true;
 
@@ -558,9 +558,9 @@ class App {
 
 
 
-  
 
-  
+
+
 
   // --- WINDOW HIERARCHY & TASKBAR (WINDOWS OS BEHAVIOR) ---
 
@@ -667,11 +667,11 @@ class App {
     if (existingPill) existingPill.remove();
 
     const titleEl = box.querySelector('.device-dialog-title h3') ||
-                    box.querySelector('.cad-dialog-header h3') ||
-                    box.querySelector('.modal-header h3') ||
-                    box.querySelector('h3') ||
-                    box.querySelector('.ai-title') ||
-                    box.querySelector('.mcp-title');
+      box.querySelector('.cad-dialog-header h3') ||
+      box.querySelector('.modal-header h3') ||
+      box.querySelector('h3') ||
+      box.querySelector('.ai-title') ||
+      box.querySelector('.mcp-title');
     let titleText = titleEl ? titleEl.innerText.replace(/[🎒⚡⚙📐💲💵]/g, '').trim() : 'Ventana';
     if (titleText.length > 25) titleText = titleText.substring(0, 24) + '…';
 
@@ -1367,7 +1367,7 @@ class App {
 
     });
 
-        // Quick Upload Blueprint Button next to Save
+    // Quick Upload Blueprint Button next to Save
     document.getElementById('tb-upload-blueprint')?.addEventListener('click', () => {
       document.getElementById('blueprint-quick-file-input')?.click();
     });
@@ -1413,7 +1413,7 @@ class App {
       this.budgetAndZoneManager?.renderZoneExportModal();
     });
 
-    
+
     document.getElementById('flow-graph-filter')?.addEventListener('change', () => this.renderFlowGraph());
     document.getElementById('btn-refresh-flow-graph')?.addEventListener('click', () => this.renderFlowGraph());
     document.getElementById('btn-clear-flow-graph')?.addEventListener('click', () => {
@@ -1570,7 +1570,7 @@ class App {
     const reqName = (customData.name || '').trim();
     const invalidKeywords = ['agregalo', 'agregala', 'responde', 'loca', 'elimina', 'diapositivo', 'dispositivo', 'apartado', 'puedes', 'catalogo', 'lienzo', 'plano', 'ambos'];
     const isInvalid = invalidKeywords.some(k => id.includes(k) || reqName.toLowerCase().includes(k)) ||
-                      reqName.length > 35 || reqName.split(/\s+/).length > 5;
+      reqName.length > 35 || reqName.split(/\s+/).length > 5;
     if (isInvalid) {
       return { success: false, error: 'Nombre de dispositivo no válido' };
     }
@@ -1663,7 +1663,7 @@ class App {
             delete stored[k];
           }
         });
-        try { localStorage.setItem('jaspe_custom_devices', JSON.stringify(stored)); } catch(e) {}
+        try { localStorage.setItem('jaspe_custom_devices', JSON.stringify(stored)); } catch (e) { }
       }
       if (typeof DEVICE_TYPES !== 'undefined') {
         delete DEVICE_TYPES['agregalo'];
@@ -1671,7 +1671,7 @@ class App {
       }
       stored[id] = dev;
       localStorage.setItem('jaspe_custom_devices', JSON.stringify(stored));
-    } catch(e) {
+    } catch (e) {
       console.warn('LocalStorage error saving custom device:', e);
     }
 
@@ -1695,7 +1695,7 @@ class App {
     let custom = {};
     try {
       custom = JSON.parse(localStorage.getItem('jaspe_custom_devices') || '{}');
-    } catch(e) {}
+    } catch (e) { }
 
     const deletedNames = [];
     const deletedKeys = [];
@@ -1705,7 +1705,7 @@ class App {
       const dev = custom[k];
       const devName = (dev?.name || '').toLowerCase();
       const kNorm = k.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      
+
       const match = (
         k.toLowerCase() === raw ||
         kNorm === norm ||
@@ -1758,7 +1758,7 @@ class App {
 
     try {
       localStorage.setItem('jaspe_custom_devices', JSON.stringify(custom));
-    } catch(e) {}
+    } catch (e) { }
 
     // 3. Remove any instances of this device from the canvas
     if (this.engine?.nodes) {
@@ -1802,14 +1802,14 @@ class App {
         let changed = false;
         const cleanFn = (typeof cleanDeviceBrandAndModel === 'function') ? cleanDeviceBrandAndModel : window.cleanDeviceBrandAndModel;
         const garbageWords = ['agregalo', 'responde', 'loca', 'elimina', 'diapositivo', 'dispositivo', 'apartado', 'puedes', 'catalogo', 'home_router_1'];
-        
+
         const seenNames = new Set();
         Object.keys(stored).forEach(k => {
           let dev = stored[k];
           const kLower = k.toLowerCase();
           const nameLower = (dev?.name || '').toLowerCase();
           const isGarbage = garbageWords.some(w => kLower.includes(w) || nameLower.includes(w)) ||
-                            nameLower.length > 35 || nameLower.split(/\s+/).length > 5;
+            nameLower.length > 35 || nameLower.split(/\s+/).length > 5;
           if (isGarbage) {
             delete stored[k];
             delete DEVICE_TYPES[k];
@@ -1848,7 +1848,7 @@ class App {
           localStorage.setItem('jaspe_custom_devices', JSON.stringify(stored));
         }
       }
-    } catch(e) {
+    } catch (e) {
       console.warn('LocalStorage error loading custom devices:', e);
     }
 
@@ -2194,21 +2194,21 @@ class App {
       if (seenTypes.has(typeKey)) return;
       seenTypes.add(typeKey);
 
-        const card = document.createElement('div');
+      const card = document.createElement('div');
 
-        card.className = 'dock-model-card';
+      card.className = 'dock-model-card';
 
-        card.setAttribute('draggable', 'true');
+      card.setAttribute('draggable', 'true');
 
-        card.style.cursor = 'grab';
+      card.style.cursor = 'grab';
 
-        const devSvg = (typeof getDeviceVectorSVG === 'function')
+      const devSvg = (typeof getDeviceVectorSVG === 'function')
 
-          ? getDeviceVectorSVG(dev.type, dev.name, dev.color, 28)
+        ? getDeviceVectorSVG(dev.type, dev.name, dev.color, 28)
 
-          : (dev.icon || '');
+        : (dev.icon || '');
 
-        card.innerHTML = `
+      card.innerHTML = `
 
           <div class="dock-model-icon" style="color:${dev.color}">${devSvg}</div>
 
@@ -2216,62 +2216,62 @@ class App {
 
         `;
 
-        const devInfo = (typeof getDeviceDidacticInfo === 'function')
+      const devInfo = (typeof getDeviceDidacticInfo === 'function')
 
-          ? getDeviceDidacticInfo(dev)
+        ? getDeviceDidacticInfo(dev)
 
-          : { title: dev.name, category: dev.category, icon: dev.icon, desc: dev.description, purpose: 'Simulación y topología.' };
+        : { title: dev.name, category: dev.category, icon: dev.icon, desc: dev.description, purpose: 'Simulación y topología.' };
 
-        card.addEventListener('mouseenter', (e) => this._showDockTooltip(e, devInfo));
+      card.addEventListener('mouseenter', (e) => this._showDockTooltip(e, devInfo));
 
-        card.addEventListener('mouseleave', () => this._hideDockTooltip());
+      card.addEventListener('mouseleave', () => this._hideDockTooltip());
 
 
 
-        card.addEventListener('dragstart', (e) => {
-          if (this.canvasRenderer && !this.canvasRenderer.canAddNodes()) {
-            e.preventDefault();
-            this.canvasRenderer._notifyModificationBlocked();
-            return;
-          }
+      card.addEventListener('dragstart', (e) => {
+        if (this.canvasRenderer && !this.canvasRenderer.canAddNodes()) {
+          e.preventDefault();
+          this.canvasRenderer._notifyModificationBlocked();
+          return;
+        }
 
-          this._hideDockTooltip();
+        this._hideDockTooltip();
 
-          e.dataTransfer.setData('text/plain', key);
+        e.dataTransfer.setData('text/plain', key);
 
-          e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.effectAllowed = 'copy';
 
-        });
+      });
 
-        card.addEventListener('click', () => {
-          if (this.canvasRenderer && !this.canvasRenderer.canAddNodes()) {
-            this.canvasRenderer._notifyModificationBlocked();
-            return;
-          }
+      card.addEventListener('click', () => {
+        if (this.canvasRenderer && !this.canvasRenderer.canAddNodes()) {
+          this.canvasRenderer._notifyModificationBlocked();
+          return;
+        }
 
-          this._hideDockTooltip();
+        this._hideDockTooltip();
 
-          this.saveUndoSnapshot();
+        this.saveUndoSnapshot();
 
-          this.spawnCount++;
+        this.spawnCount++;
 
-          const pos = this.getNextSpawnPosition();
-          const newNode = this.engine.createNode(key, pos.x, pos.y);
-          this.lastSpawnedNodeInfo = { id: newNode.id, x: pos.x, y: pos.y };
-          // Wi-Fi RF coverage requires manual user activation via toolbar toggle
+        const pos = this.getNextSpawnPosition();
+        const newNode = this.engine.createNode(key, pos.x, pos.y);
+        this.lastSpawnedNodeInfo = { id: newNode.id, x: pos.x, y: pos.y };
+        // Wi-Fi RF coverage requires manual user activation via toolbar toggle
 
-          this.onNodeSelected(newNode);
+        this.onNodeSelected(newNode);
 
-          this.updateOutlinerUI();
+        this.updateOutlinerUI();
 
-          this.updateSceneStats();
+        this.updateSceneStats();
 
-          this.updateDiagnosticsUI();
-          window.collaborationEngine?.pushLocalTopologyChange?.();
+        this.updateDiagnosticsUI();
+        window.collaborationEngine?.pushLocalTopologyChange?.();
 
-        });
+      });
 
-        grid.appendChild(card);
+      grid.appendChild(card);
 
     });
 
@@ -3246,7 +3246,7 @@ class App {
 
 
 
-    renderHardwareFaceplate(node, targetFaceplate = null, targetModulesContainer = null) {
+  renderHardwareFaceplate(node, targetFaceplate = null, targetModulesContainer = null) {
     if (!node) return;
 
     // Resolve target containers: explicit argument -> scoped window instance -> scoped element ID -> fallback
@@ -4035,21 +4035,21 @@ class App {
                 </div>
                 <div class="rj45-matrix" style="display:grid;grid-template-columns:repeat(${accessCols}, 1fr);gap:4px">
                   ${swAccessPorts.map(p => {
-                    const ifc = node.interfaces[p];
-                    const isConn = Boolean(ifc && ifc.connectedTo);
-                    const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
-                    const shortName = p.replace('FastEthernet0/', '').replace('GigabitEthernet0/', 'G').replace('Ethernet0/', 'E');
-                    const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
-                    const peerPort = isConn ? ifc.connectedTo.portName : '';
-                    const title = `${p} | ${isConn ? `Conectado a ${peerName} (${peerPort})` : 'Libre (Sin cable)'}`;
-                    return `
+        const ifc = node.interfaces[p];
+        const isConn = Boolean(ifc && ifc.connectedTo);
+        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
+        const shortName = p.replace('FastEthernet0/', '').replace('GigabitEthernet0/', 'G').replace('Ethernet0/', 'E');
+        const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
+        const peerPort = isConn ? ifc.connectedTo.portName : '';
+        const title = `${p} | ${isConn ? `Conectado a ${peerName} (${peerPort})` : 'Libre (Sin cable)'}`;
+        return `
                       <div class="rj45-jack ${isConn ? 'connected' : ''}" style="padding:2px 0;text-align:center;border-color:${isConn ? '#0284c7' : '#475569'}" title="${title}">
                         <div class="jack-pin-lines" style="margin:1px auto"></div>
                         <span class="port-jack-led ${isUp ? 'led-green' : (isConn ? 'led-orange' : 'led-dark')}" style="margin:1px auto"></span>
                         <span class="port-jack-label" style="font-size:8px;color:${isConn ? '#38bdf8' : '#94a3b8'}">${shortName}</span>
                       </div>
                     `;
-                  }).join('')}
+      }).join('')}
                 </div>
               </div>
 
@@ -4058,21 +4058,21 @@ class App {
                 ${swUplinkPorts.length > 0 ? `
                   <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
                     ${swUplinkPorts.map(g => {
-                      const ifc = node.interfaces[g];
-                      const isConn = Boolean(ifc && ifc.connectedTo);
-                      const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
-                      const shortName = g.replace('GigabitEthernet0/', 'Gi').replace('TenGigabitEthernet0/', 'Te').replace('GigabitEthernet', 'Gi');
-                      const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
-                      const peerPort = isConn ? ifc.connectedTo.portName : '';
-                      const title = `Transceptor SFP ${g} | ${isConn ? `Conectado a ${peerName} (${peerPort})` : 'Libre'}`;
-                      return `
+        const ifc = node.interfaces[g];
+        const isConn = Boolean(ifc && ifc.connectedTo);
+        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
+        const shortName = g.replace('GigabitEthernet0/', 'Gi').replace('TenGigabitEthernet0/', 'Te').replace('GigabitEthernet', 'Gi');
+        const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
+        const peerPort = isConn ? ifc.connectedTo.portName : '';
+        const title = `Transceptor SFP ${g} | ${isConn ? `Conectado a ${peerName} (${peerPort})` : 'Libre'}`;
+        return `
                         <div class="sfp-cage-slot ${isConn ? 'connected' : ''}" title="${title}">
                           <span class="port-jack-led ${isUp ? 'led-green' : (isConn ? 'led-orange' : 'led-dark')}" style="position:absolute;top:2px;right:3px;width:4px;height:4px"></span>
                           <span class="sfp-optical-lens"></span>
                           <span style="font-size:7.5px;color:${isConn ? '#38bdf8' : '#94a3b8'};font-family:monospace;margin-top:2px">${shortName}</span>
                         </div>
                       `;
-                    }).join('')}
+      }).join('')}
                   </div>
                 ` : ''}
 
@@ -4148,16 +4148,16 @@ class App {
                 <span style="font-size:10px;font-weight:700;color:#38bdf8;display:block;margin-bottom:4px">PUERTOS DOWNLINK 10/100 BASE-TX (FE1 - FE8)</span>
                 <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:6px">
                   ${fePorts.map(p => {
-                    const ifc = node.interfaces[p];
-                    const isUp = isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo;
-                    return `
+        const ifc = node.interfaces[p];
+        const isUp = isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo;
+        return `
                       <div class="rj45-jack" title="${p}" style="height:36px">
                         <div class="jack-pin-lines"></div>
                         <span class="port-jack-led ${isUp ? 'led-green' : 'led-dark'}"></span>
                         <span class="port-jack-label">${p.replace('FastEthernet0/', 'FE')}</span>
                       </div>
                     `;
-                  }).join('')}
+      }).join('')}
                 </div>
               </div>
 
@@ -4166,15 +4166,15 @@ class App {
                 <span style="font-size:10px;font-weight:700;color:#ea7600;display:block;margin-bottom:4px">UPLINK SFP (GE1-2)</span>
                 <div style="display:flex;gap:6px">
                   ${gePorts.map(p => {
-                    const ifc = node.interfaces[p];
-                    const isUp = isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo;
-                    return `
+        const ifc = node.interfaces[p];
+        const isUp = isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo;
+        return `
                       <div class="rj45-jack" title="${p}" style="border-color:#ea7600;height:36px">
                         <span class="port-jack-led ${isUp ? 'led-green' : 'led-dark'}"></span>
                         <span class="port-jack-label">${p.replace('GigabitEthernet0/', 'GE')}</span>
                       </div>
                     `;
-                  }).join('')}
+      }).join('')}
                 </div>
               </div>
             </div>
@@ -4288,13 +4288,13 @@ class App {
             <!-- Header pins preview on PCB -->
             <div style="background:#040d1a;padding:10px 14px;border-radius:4px;border:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center">
               <div style="display:flex;gap:4px">
-                ${['D0','D1','D2','D3','D4','D5','D6','D7','D8','D9'].map(p => `
+                ${['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9'].map(p => `
                   <div style="width:14px;height:14px;background:#1e293b;border:1px solid #38bdf8;border-radius:50%" title="${p}"></div>
                 `).join('')}
               </div>
               <div style="font-size:10px;font-weight:700;color:#ea7600">ATMEGA / ARM SoC CPT-2026</div>
               <div style="display:flex;gap:4px">
-                ${['A0','A1','A2','A3','A4','A5'].map(p => `
+                ${['A0', 'A1', 'A2', 'A3', 'A4', 'A5'].map(p => `
                   <div style="width:14px;height:14px;background:#1e293b;border:1px solid #f59e0b;border-radius:50%" title="${p}"></div>
                 `).join('')}
               </div>
@@ -4377,7 +4377,7 @@ class App {
       `;
     }
 
-        // =========================================================================
+    // =========================================================================
 
     // FACEPLATE 7: ROUTER CISCO (Modular ISR 2911 / 4331 con Ranuras EHWIC)
 
@@ -4443,21 +4443,21 @@ class App {
                     <span class="port-jack-label" style="color:#94a3b8">AUX</span>
                   </div>
                   ${rLanPorts.map(p => {
-                    const ifc = node.interfaces[p];
-                    const isConn = Boolean(ifc && ifc.connectedTo);
-                    const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
-                    const shortName = p.replace('GigabitEthernet', 'GE').replace('FastEthernet', 'FE').replace('Ethernet', 'Eth');
-                    const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
-                    const peerPort = isConn ? ifc.connectedTo.portName : '';
-                    const title = `${p} | ${isConn ? `Conectado a ${peerName} (${peerPort})` : 'Libre (Sin cable)'}`;
-                    return `
+        const ifc = node.interfaces[p];
+        const isConn = Boolean(ifc && ifc.connectedTo);
+        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
+        const shortName = p.replace('GigabitEthernet', 'GE').replace('FastEthernet', 'FE').replace('Ethernet', 'Eth');
+        const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
+        const peerPort = isConn ? ifc.connectedTo.portName : '';
+        const title = `${p} | ${isConn ? `Conectado a ${peerName} (${peerPort})` : 'Libre (Sin cable)'}`;
+        return `
                       <div class="rj45-jack ${isConn ? 'connected' : ''}" title="${title}" style="border-color:${isConn ? '#0284c7' : '#475569'}">
                         <div class="jack-pin-lines"></div>
                         <span class="port-jack-led ${isUp ? 'led-green' : (isConn ? 'led-orange' : 'led-dark')}"></span>
                         <span class="port-jack-label" style="color:${isConn ? '#38bdf8' : '#94a3b8'}">${shortName}</span>
                       </div>
                     `;
-                  }).join('')}
+      }).join('')}
                 </div>
 
                 ${rSerialPorts.length > 0 ? `
@@ -4465,14 +4465,14 @@ class App {
                     <span class="section-title-engraved" style="color:#ea7600">PUERTOS WAN SERIALES (SMART SERIAL WIC/HWIC)</span>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
                       ${rSerialPorts.map(s => {
-                        const ifc = node.interfaces[s];
-                        const isConn = Boolean(ifc && ifc.connectedTo);
-                        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
-                        const shortName = s.replace('Serial', 'Se');
-                        const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
-                        const peerPort = isConn ? ifc.connectedTo.portName : '';
-                        const title = `Puerto Serial WAN ${s} | ${isConn ? `Enlace WAN con ${peerName} (${peerPort})` : 'Libre (Sin cable serial)'}`;
-                        return `
+        const ifc = node.interfaces[s];
+        const isConn = Boolean(ifc && ifc.connectedTo);
+        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
+        const shortName = s.replace('Serial', 'Se');
+        const peerName = isConn ? (this.engine.nodes.get(ifc.connectedTo.nodeId)?.name || 'Remoto') : '';
+        const peerPort = isConn ? ifc.connectedTo.portName : '';
+        const title = `Puerto Serial WAN ${s} | ${isConn ? `Enlace WAN con ${peerName} (${peerPort})` : 'Libre (Sin cable serial)'}`;
+        return `
                           <div class="serial-jack-faceplate ${isConn ? 'connected' : ''}" style="border-color:${isConn ? '#0284c7' : '#475569'}" title="${title}">
                             <span class="port-jack-led ${isUp ? 'led-green' : (isConn ? 'led-orange' : 'led-dark')}" style="width:4px;height:4px"></span>
                             <div style="display:flex;gap:2px">
@@ -4483,7 +4483,7 @@ class App {
                             <span style="font-size:8.5px;font-family:monospace;font-weight:700;color:${isConn ? '#38bdf8' : '#cbd5e1'}">${shortName}</span>
                           </div>
                         `;
-                      }).join('')}
+      }).join('')}
                     </div>
                   </div>
                 ` : ''}
@@ -4493,18 +4493,18 @@ class App {
                     <span class="section-title-engraved" style="color:#38bdf8">PUERTOS SFP FIBRA GIGABIT</span>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
                       ${rSfpPorts.map(g => {
-                        const ifc = node.interfaces[g];
-                        const isConn = Boolean(ifc && ifc.connectedTo);
-                        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
-                        const shortName = g.replace('GigabitEthernet', 'Gi');
-                        return `
+        const ifc = node.interfaces[g];
+        const isConn = Boolean(ifc && ifc.connectedTo);
+        const isUp = Boolean(isPowerOn && ifc && ifc.status === 'UP' && ifc.connectedTo);
+        const shortName = g.replace('GigabitEthernet', 'Gi');
+        return `
                           <div class="sfp-cage-slot ${isConn ? 'connected' : ''}" title="${g}">
                             <span class="port-jack-led ${isUp ? 'led-green' : 'led-dark'}" style="position:absolute;top:2px;right:2px;width:3px;height:3px"></span>
                             <span class="sfp-optical-lens"></span>
                             <span style="font-size:7.5px;color:#94a3b8;font-family:monospace">${shortName}</span>
                           </div>
                         `;
-                      }).join('')}
+      }).join('')}
                     </div>
                   </div>
                 ` : ''}
@@ -5362,7 +5362,7 @@ class App {
 
     });
 
-        // Wireshark Flow Graph (Top panel & toolbar)
+    // Wireshark Flow Graph (Top panel & toolbar)
     document.getElementById('ws-tab-flow-graph')?.addEventListener('click', (e) => {
       e?.preventDefault();
       this.openFlowGraphModal();
@@ -5603,6 +5603,11 @@ class App {
     document.querySelectorAll('.blender-ws-tab').forEach(t => t.classList.remove('active'));
 
 
+
+    const bottomDock = document.getElementById('bottom-dock-container');
+    if (bottomDock) {
+      bottomDock.style.display = (viewId === 'physical') ? 'none' : '';
+    }
 
     if (viewId === 'logical') {
 
@@ -7815,7 +7820,7 @@ class App {
 
 
 
-    initAIAssistant() {
+  initAIAssistant() {
 
     const openBtn = document.getElementById('btn-open-ai');
 
@@ -7954,11 +7959,11 @@ class App {
               /\b(red|topolog[ií]a|malla|mesh|infraestructura|entorno)\b/i.test(pLower) &&
               /\b(crea|crear|dise[nñ]a|dise[nñ]ar|arma|armar|haz|hacer|construye|construir|monta|montar|realice|realiza|realizar|genera|generar|configura|configurar|despliega|desplegar|prepara|preparar)\b/i.test(pLower)
             ) || (
-              /\b(casa|habitaci[oó]n|habitaciones|cuartos|oficina|oficinas|edificio|edificios|campus|hospital|hotel)\b/i.test(pLower) &&
-              /\b(red|wifi|mesh|malla|router|switch|laptops?|pcs?|telefonos?|tel[eé]fonos?|dispositivos?)\b/i.test(pLower)
-            ) || (
-              /\b(red\s+para|topolog[ií]a\s+para|red\s+de|topolog[ií]a\s+de)\b/i.test(pLower)
-            );
+                /\b(casa|habitaci[oó]n|habitaciones|cuartos|oficina|oficinas|edificio|edificios|campus|hospital|hotel)\b/i.test(pLower) &&
+                /\b(red|wifi|mesh|malla|router|switch|laptops?|pcs?|telefonos?|tel[eé]fonos?|dispositivos?)\b/i.test(pLower)
+              ) || (
+                /\b(red\s+para|topolog[ií]a\s+para|red\s+de|topolog[ií]a\s+de)\b/i.test(pLower)
+              );
 
             if (isNetBuild) {
               matches.push(['', 'pt_full_build', JSON.stringify({ query: prompt })]);
@@ -8526,14 +8531,14 @@ class App {
 
         try {
           const srcIf = Object.values(srcNode.interfaces).find(i => i.ip && i.status === 'UP')
-                     || Object.values(srcNode.interfaces).find(i => i.ip)
-                     || Object.values(srcNode.interfaces)[0];
+            || Object.values(srcNode.interfaces).find(i => i.ip)
+            || Object.values(srcNode.interfaces)[0];
           const srcIp = srcIf?.ip || 'Sin IP configurada';
           const srcMac = srcIf?.mac || '00:00:00:00:00:00';
 
           const dstIf = Object.values(dstNode.interfaces).find(i => i.ip && i.status === 'UP')
-                     || Object.values(dstNode.interfaces).find(i => i.ip)
-                     || Object.values(dstNode.interfaces)[0];
+            || Object.values(dstNode.interfaces).find(i => i.ip)
+            || Object.values(dstNode.interfaces)[0];
           const targetIp = dstIf?.ip;
           const dstMac = dstIf?.mac || '00:00:00:00:00:00';
           let pingRes = null;
@@ -9271,7 +9276,7 @@ class App {
       node.bootState = 'off';
       node.powerOn = false;
       node.bootDots = '';
-      try { this.soundEngine?.playPowerSwitch?.(); } catch (e) {}
+      try { this.soundEngine?.playPowerSwitch?.(); } catch (e) { }
 
       this._syncPowerUI(node);
       this.engine.updateLinkStatuses();
@@ -9287,7 +9292,7 @@ class App {
     node.powerOn = false;
     let dotCount = 1;
     node.bootDots = 'Encendiendo.';
-    try { this.soundEngine?.playPowerSwitch?.(); } catch (e) {}
+    try { this.soundEngine?.playPowerSwitch?.(); } catch (e) { }
 
     const isRouter = node.category === 'routers' || (node.type && node.type.toLowerCase().includes('router'));
     const isSwitch = node.category === 'switches' || (node.type && node.type.toLowerCase().includes('switch'));
@@ -9332,7 +9337,7 @@ class App {
       this.updateDiagnosticsUI();
       this.canvasRenderer?.render();
       window.collaborationEngine?.pushLocalTopologyChange?.(true);
-      try { this.soundEngine?.playPingSuccess?.(); } catch (e) {}
+      try { this.soundEngine?.playPingSuccess?.(); } catch (e) { }
       this._showToast(`⚡ ${node.name} encendido y operativo (POST OK).`, 'success');
     }, bootDuration);
   }
@@ -9520,7 +9525,7 @@ class App {
 
     });
 
-    
+
     menu.querySelector('#ctx-toggle-fault')?.addEventListener('click', () => {
       if (this._ctxLink) {
         this.engine.toggleLinkFault(this._ctxLink.id);
@@ -9662,7 +9667,7 @@ class App {
 
 
 
-        const targetLink = this.canvasRenderer?.getLinkAtWorld(this._ctxWorldPos.x, this._ctxWorldPos.y);
+    const targetLink = this.canvasRenderer?.getLinkAtWorld(this._ctxWorldPos.x, this._ctxWorldPos.y);
     this._ctxLink = targetLink;
     const faultBtn = menu.querySelector('#ctx-toggle-fault');
     const faultText = menu.querySelector('#ctx-toggle-fault-text');
@@ -9939,14 +9944,14 @@ class App {
     const links = this.engine.links || [];
 
     const q = filterQuery.toLowerCase().trim();
-    const filteredNodes = q 
+    const filteredNodes = q
       ? nodes.filter(n => {
-          const ipMatch = Object.values(n.interfaces || {}).some(ifc => (ifc.ip || '').includes(q));
-          return n.name.toLowerCase().includes(q) || 
-                 (n.modelName || n.type || '').toLowerCase().includes(q) ||
-                 (n.category || '').toLowerCase().includes(q) ||
-                 ipMatch;
-        })
+        const ipMatch = Object.values(n.interfaces || {}).some(ifc => (ifc.ip || '').includes(q));
+        return n.name.toLowerCase().includes(q) ||
+          (n.modelName || n.type || '').toLowerCase().includes(q) ||
+          (n.category || '').toLowerCase().includes(q) ||
+          ipMatch;
+      })
       : nodes;
 
     let html = '';
@@ -10168,7 +10173,7 @@ class App {
     });
   }
 
-    initPacketFilterEvents() {
+  initPacketFilterEvents() {
     if (this._filterEventsInited) return;
     this._filterEventsInited = true;
 
@@ -10344,7 +10349,7 @@ class App {
     }
   }
 
-    renderPacketDetails(pkt) {
+  renderPacketDetails(pkt) {
     const detailView = document.getElementById('packet-detail-view');
     if (!detailView || !pkt) return;
 
@@ -10352,8 +10357,8 @@ class App {
     const dstNode = this.engine?.nodes?.get(pkt.dstNodeId);
     const pType = (pkt.protocol || pkt.type || 'IP').toUpperCase();
 
-    const srcMac = pkt.srcMac || (srcNode ? Object.values(srcNode.interfaces||{})[0]?.mac : '00:01:C7:A1:B2:C3') || '00:01:C7:A1:B2:C3';
-    const dstMac = pkt.dstMac || (dstNode ? Object.values(dstNode.interfaces||{})[0]?.mac : (pType.includes('ARP') || pType.includes('DHCP') ? 'FF:FF:FF:FF:FF:FF' : '00:01:C7:DF:88:99')) || 'FF:FF:FF:FF:FF:FF';
+    const srcMac = pkt.srcMac || (srcNode ? Object.values(srcNode.interfaces || {})[0]?.mac : '00:01:C7:A1:B2:C3') || '00:01:C7:A1:B2:C3';
+    const dstMac = pkt.dstMac || (dstNode ? Object.values(dstNode.interfaces || {})[0]?.mac : (pType.includes('ARP') || pType.includes('DHCP') ? 'FF:FF:FF:FF:FF:FF' : '00:01:C7:DF:88:99')) || 'FF:FF:FF:FF:FF:FF';
     const srcIp = pkt.srcIp || '0.0.0.0';
     const dstIp = pkt.dstIp || '255.255.255.255';
 
@@ -10878,7 +10883,7 @@ class App {
     if (!points || points.length < 2) return;
     let distPx = 0;
     for (let i = 0; i < points.length - 1; i++) {
-      distPx += Math.hypot(points[i+1].x - points[i].x, points[i+1].y - points[i].y);
+      distPx += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
     }
     const meters = this.canvasRenderer?.blueprintManager ? this.canvasRenderer.blueprintManager.pixelsToMeters(distPx) : (distPx / 20).toFixed(1);
     const conduit = this.engine.addConduit({
@@ -10899,7 +10904,7 @@ class App {
     this.openConduitModal(conduit);
   }
 
-  
+
   // =========================================================================
   // GEOMETRIC BIDIRECTIONAL CONTAINMENT (CANALETA / TUBO <-> CABLES)
   // =========================================================================
@@ -10986,7 +10991,7 @@ class App {
       if (this._checkLinkOverlapWithConduit(link, conduit)) {
         if (!conduit.cables) conduit.cables = [];
         while (conduit.cables.length < 6) conduit.cables.push(null);
-        
+
         const firstFree = conduit.cables.findIndex(c => !c);
         if (firstFree !== -1 && firstFree < 6) {
           conduit.cables[firstFree] = link.id;
@@ -11116,10 +11121,10 @@ class App {
                 <select class="conduit-assign-select" data-slot="${slotIdx}" style="background:#020617;border:1px solid #334155;color:#f8fafc;padding:4px 8px;border-radius:4px;font-size:11px;max-width:440px;width:100%">
                   <option value="">-- Seleccionar cable del mapa para canalizar --</option>
                   ${availableLinks.map(l => {
-                    const sn = this.engine.nodes.get(l.srcNodeId)?.name || 'Origen';
-                    const dn = this.engine.nodes.get(l.dstNodeId)?.name || 'Destino';
-                    return `<option value="${l.id}">${sn} (${l.srcPort}) ↔ ${dn} (${l.dstPort}) [${(l.cableType || '').toUpperCase()}]` + '</option>';
-                  }).join('')}
+          const sn = this.engine.nodes.get(l.srcNodeId)?.name || 'Origen';
+          const dn = this.engine.nodes.get(l.dstNodeId)?.name || 'Destino';
+          return `<option value="${l.id}">${sn} (${l.srcPort}) ↔ ${dn} (${l.dstPort}) [${(l.cableType || '').toUpperCase()}]` + '</option>';
+        }).join('')}
                 </select>
               </div>
             </div>
@@ -11659,7 +11664,7 @@ class App {
     nodes.forEach((n, idx) => {
       const cx = colMap.get(n.id);
       const icon = n.category === 'router' ? '🌐' : (n.category === 'switch' ? '🔀' : (n.category === 'server' ? '🖧' : '🖥️'));
-      const ip = Object.values(n.interfaces||{})[0]?.ip || 'Sin IP';
+      const ip = Object.values(n.interfaces || {})[0]?.ip || 'Sin IP';
 
       // Header Box
       svg += `
@@ -11693,12 +11698,12 @@ class App {
 
       if (!x1 && p.srcIp) {
         for (const [nid, n] of this.engine.nodes) {
-          if (Object.values(n.interfaces||{}).some(i => i.ip === p.srcIp)) { x1 = colMap.get(nid); break; }
+          if (Object.values(n.interfaces || {}).some(i => i.ip === p.srcIp)) { x1 = colMap.get(nid); break; }
         }
       }
       if (!x2 && p.dstIp) {
         for (const [nid, n] of this.engine.nodes) {
-          if (Object.values(n.interfaces||{}).some(i => i.ip === p.dstIp)) { x2 = colMap.get(nid); break; }
+          if (Object.values(n.interfaces || {}).some(i => i.ip === p.dstIp)) { x2 = colMap.get(nid); break; }
         }
       }
 
@@ -12202,7 +12207,7 @@ if (document.readyState === 'loading') {
 }
 
 
-App.prototype.exportToJSON = function() {
+App.prototype.exportToJSON = function () {
   if (typeof ExportImportManager !== 'undefined' && ExportImportManager.exportToJSON) {
     return ExportImportManager.exportToJSON(this.engine);
   }
@@ -12213,7 +12218,7 @@ App.prototype.exportToJSON = function() {
   });
 };
 
-App.prototype.importFromJSON = function(jsonStr) {
+App.prototype.importFromJSON = function (jsonStr) {
   if (typeof ExportImportManager !== 'undefined' && ExportImportManager.importFromJSON) {
     const res = ExportImportManager.importFromJSON(this.engine, typeof jsonStr === 'string' ? jsonStr : JSON.stringify(jsonStr));
     this.selectedNode = null;
@@ -12228,7 +12233,7 @@ App.prototype.importFromJSON = function(jsonStr) {
   return { success: false };
 };
 
-App.prototype.loadTemplate = function(tpl) {
+App.prototype.loadTemplate = function (tpl) {
   if (this.canvasRenderer?.isModificationBlocked?.()) {
     this.canvasRenderer._notifyModificationBlocked();
     return;
@@ -12245,17 +12250,17 @@ App.prototype.loadTemplate = function(tpl) {
   }
 };
 
-App.prototype.openGuidedLabs = function() {
+App.prototype.openGuidedLabs = function () {
   return this.openGuidedLabsModal();
 };
 
-App.prototype.cutLink = function(linkId) {
+App.prototype.cutLink = function (linkId) {
   const res = this.engine.toggleLinkFault(linkId);
   this.canvasRenderer?.render();
   return res;
 };
 
-App.prototype.restoreLink = function(linkId) {
+App.prototype.restoreLink = function (linkId) {
   const link = this.engine.links.find(l => l.id === linkId);
   if (link && link.isFaulted) {
     const res = this.engine.toggleLinkFault(linkId);

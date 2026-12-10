@@ -209,10 +209,13 @@ async function loadDbFromSupabase() {
   }
 }
 
+let lastSupabaseSyncAt = null;
+let lastSupabaseError = null;
+
 async function flushDbToSupabase() {
-  if (!isSupabaseEnabled()) return;
+  if (!isSupabaseEnabled()) return false;
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/jaspe_cloud_state?on_conflict=key`, {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/jaspe_cloud_state?on_conflict=key`, {
       method: 'POST',
       headers: {
         apikey: SUPABASE_KEY,
@@ -226,9 +229,34 @@ async function flushDbToSupabase() {
         updated_at: new Date().toISOString()
       })
     });
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      lastSupabaseError = `HTTP ${resp.status}: ${errText.slice(0, 200)}`;
+      console.warn('⚠️ [Supabase] Error guardando estado en la nube:', lastSupabaseError);
+      return false;
+    }
+    lastSupabaseSyncAt = new Date().toISOString();
+    lastSupabaseError = null;
+    return true;
   } catch (e) {
+    lastSupabaseError = e.message;
     console.warn('⚠️ [Supabase] Error guardando estado en la nube:', e.message);
+    return false;
   }
+}
+
+// Keep-alive & periodic backup for Supabase Free Tier (prevents auto-pause + keeps rolling backup)
+if (isSupabaseEnabled()) {
+  setInterval(async () => {
+    try {
+      await fetch(`${SUPABASE_URL}/rest/v1/jaspe_cloud_state?key=eq.main_db&select=key`, {
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+      });
+      if (Object.keys(db.users || {}).length > 0 || (db.projects || []).length > 0) {
+        await flushDbToSupabase();
+      }
+    } catch (_) { }
+  }, 6 * 60 * 60 * 1000);
 }
 
 let supabaseReadyPromise = isSupabaseEnabled() ? loadDbFromSupabase() : Promise.resolve();
@@ -252,15 +280,17 @@ if (process.env.RENDER) {
       const reqPing = mod.get(keepAliveTarget, { timeout: 10000 }, (r) => {
         r.resume();
       });
-      reqPing.on('error', () => {});
-    } catch {}
+      reqPing.on('error', () => { });
+    } catch { }
   }, 5 * 60 * 1000);
 }
 
 function saveDb(immediate = false) {
   const writeNow = () => {
     try {
-      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
+      const serialized = JSON.stringify(db, null, 2);
+      fs.writeFileSync(DB_FILE, serialized, 'utf8');
+      fs.writeFileSync(DB_FILE.replace(/\.json$/i, '.backup.json'), serialized, 'utf8');
     } catch (e) {
       console.warn('[Server] Error saving DB:', e.message);
     }
@@ -1500,10 +1530,29 @@ async function handleApiRequest(req, res, parsedUrl) {
     }
 
     if (route === '/api/health/storage' && req.method === 'GET') {
+      let supabaseLiveOk = false;
+      if (isSupabaseEnabled()) {
+        try {
+          const pingResp = await fetch(`${SUPABASE_URL}/rest/v1/jaspe_cloud_state?key=eq.main_db&select=key`, {
+            headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+          });
+          supabaseLiveOk = pingResp.ok;
+          if (!pingResp.ok) {
+            lastSupabaseError = `HTTP ${pingResp.status}`;
+          }
+        } catch (e) {
+          lastSupabaseError = e.message;
+        }
+      }
       return sendJson(res, 200, {
         success: true,
         storageMode: isSupabaseEnabled() ? 'supabase-cloud' : 'local-json',
-        supabaseConfigured: isSupabaseEnabled()
+        supabaseConfigured: isSupabaseEnabled(),
+        supabaseLiveOk,
+        usersCount: Object.keys(db.users || {}).length,
+        projectsCount: (db.projects || []).length,
+        lastSupabaseSyncAt,
+        lastSupabaseError
       });
     }
 

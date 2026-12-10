@@ -73,7 +73,7 @@ class PhysicalViewRenderer {
     const isConnected = Boolean(iface.connectedTo);
     const peerNode = isConnected ? this.engine.nodes.get(iface.connectedTo.nodeId) : null;
     const peerPortName = isConnected ? iface.connectedTo.portName : null;
-    const link = isConnected ? this.engine.links.find(l => 
+    const link = isConnected ? this.engine.links.find(l =>
       (l.srcNodeId === node.id && l.srcPort === ifaceName) ||
       (l.dstNodeId === node.id && l.dstPort === ifaceName)
     ) : null;
@@ -473,7 +473,7 @@ class PhysicalViewRenderer {
   renderDynamicFaceplatePorts(node) {
     const container = document.createElement('div');
     container.className = 'rack-dynamic-ports-container';
-    container.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow-x:auto;max-width:700px;padding:2px 4px;';
+    container.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:visible;max-width:100%;padding:2px 4px;';
 
     const ifaceNames = Object.keys(node.interfaces || {});
     const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
@@ -1062,6 +1062,11 @@ class PhysicalViewRenderer {
   // INTERACTIVE 3D 19" 42U RACK CABINET VIEWER WITH 360° ORBIT & GLASS DOOR
   // =========================================================================
   renderRackCabinet3D() {
+    if (this._rack3dAnimId) {
+      cancelAnimationFrame(this._rack3dAnimId);
+      this._rack3dAnimId = null;
+    }
+
     const wrapper = document.createElement('div');
     wrapper.className = 'rack-3d-wrapper';
     wrapper.style.cssText = `
@@ -1075,7 +1080,6 @@ class PhysicalViewRenderer {
       user-select: none;
     `;
 
-    // Filter: ONLY rackmount equipment (Routers, Switches, Servers)
     const rackNodes = Array.from(this.engine.nodes.values()).filter(n => this.isRackDevice(n));
 
     // 1. Top 3D Control & Telemetry Bar
@@ -1085,22 +1089,26 @@ class PhysicalViewRenderer {
       align-items: center;
       justify-content: space-between;
       padding: 10px 18px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(8px);
       border-bottom: 1px solid #334155;
       z-index: 50;
+      flex-wrap: wrap;
+      gap: 8px;
     `;
 
     topBar.innerHTML = `
-      <div style="display:flex;align-items:center;gap:12px">
-        <button id="btn-toggle-door-3d" style="background:#ea7600;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(234,118,0,0.35);transition:all 0.15s">
-          <span style="font-size:14px">🚪</span> <span id="door-btn-label">Abrir Puerta de Cristal</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button id="btn-toggle-door-3d" style="background:#ea7600;color:#fff;border:none;border-radius:4px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(234,118,0,0.35)">
+          <span>🚪</span> <span id="door-btn-label">Abrir / Ocultar Puerta</span>
         </button>
-        <button id="btn-reset-cam-3d" style="background:#334155;color:#94a3b8;border:none;border-radius:4px;padding:6px 12px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px">
-          🔄 Restablecer Ángulo 3D
+        <button id="btn-zoom-in-3d" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:5px 10px;font-size:11px;cursor:pointer">🔍 + Acercar</button>
+        <button id="btn-zoom-out-3d" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:5px 10px;font-size:11px;cursor:pointer">🔍 - Alejar</button>
+        <button id="btn-reset-cam-3d" style="background:#334155;color:#e2e8f0;border:none;border-radius:4px;padding:6px 12px;font-size:11px;cursor:pointer">
+          🔄 Restablecer 3D
         </button>
         <span style="font-size:11px;color:#cbd5e1;background:rgba(255,255,255,0.05);padding:4px 10px;border-radius:4px;border:1px solid rgba(255,255,255,0.1)">
-          🖱️ <strong>Arrastra con el ratón</strong> para rotar 360° • <strong>Rueda</strong> para Zoom
+          🖱️ Arrastra para rotar 360° • Rueda para Zoom • Click derecho para mover
         </span>
       </div>
       <div style="display:flex;align-items:center;gap:14px;font-size:11px;font-family:monospace">
@@ -1109,361 +1117,267 @@ class PhysicalViewRenderer {
           PDU 220V: <strong>1,420W</strong>
         </span>
         <span style="color:#38bdf8">🌡️ Temp: <strong>21.2 °C</strong></span>
-        <span style="color:#f59e0b">💨 Fans: <strong>4,800 RPM</strong></span>
         <span style="color:#cbd5e1">🗄️ Equipos: <strong>${rackNodes.length} en Rack</strong></span>
       </div>
     `;
     wrapper.appendChild(topBar);
 
-    // 2. 3D Viewport
+    // 2. Split Body: Left 3D Blender GLB Viewport + Right Interactive Rack Units Panel
+    const splitBody = document.createElement('div');
+    splitBody.style.cssText = 'flex:1;display:flex;min-height:0;overflow:hidden;position:relative;';
+
     const viewport = document.createElement('div');
     viewport.className = 'rack-3d-viewport';
-    viewport.style.cssText = `
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      perspective: 1300px;
-      cursor: grab;
-      position: relative;
+    viewport.style.cssText = 'flex:1;position:relative;overflow:hidden;min-width:0;';
+
+    const loadingBadge = document.createElement('div');
+    loadingBadge.style.cssText = 'position:absolute;top:14px;left:14px;z-index:20;background:rgba(15,23,42,0.85);color:#38bdf8;border:1px solid rgba(56,189,248,0.35);padding:6px 12px;border-radius:6px;font-size:11px;font-family:monospace;';
+    loadingBadge.textContent = '⏳ Cargando Gabinete 3D Blender (rack_19in_42u_cabinet.glb)...';
+    viewport.appendChild(loadingBadge);
+
+    const sidePanel = document.createElement('div');
+    sidePanel.style.cssText = 'width:370px;background:rgba(10,14,23,0.92);border-left:1px solid #334155;display:flex;flex-direction:column;overflow-y:auto;padding:12px;gap:10px;z-index:20;';
+    sidePanel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:8px">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#f8fafc">EQUIPOS MONTADOS EN RACK 19"</div>
+          <div style="font-size:10px;color:#94a3b8">Encendido dinámico y reasignación interactiva de puertos</div>
+        </div>
+      </div>
     `;
-
-    // Camera variables
-    let rotX = 8;
-    let rotY = -15;
-    let zoom = 0.95;
-    let isDragging = false;
-    let lastX = 0, lastY = 0;
-    let doorOpen = false;
-
-    // 3D Scene Root
-    const scene = document.createElement('div');
-    scene.className = 'rack-3d-scene';
-    scene.style.cssText = `
-      width: 480px;
-      height: 680px;
-      position: relative;
-      transform-style: preserve-3d;
-      transition: none;
-    `;
-
-    const updateCamera = () => {
-      scene.style.transform = `scale(${zoom}) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
-    };
-    updateCamera();
-
-    // Mouse orbit handlers
-    viewport.addEventListener('mousedown', (e) => {
-      isDragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      viewport.style.cursor = 'grabbing';
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!isDragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      rotY += dx * 0.45;
-      rotX = Math.max(-45, Math.min(45, rotX - dy * 0.45));
-      updateCamera();
-    });
-
-    window.addEventListener('mouseup', () => {
-      isDragging = false;
-      viewport.style.cursor = 'grab';
-    });
-
-    viewport.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      zoom = Math.max(0.60, Math.min(1.6, zoom - e.deltaY * 0.0012));
-      updateCamera();
-    }, { passive: false });
-
-    topBar.querySelector('#btn-reset-cam-3d')?.addEventListener('click', () => {
-      rotX = 8;
-      rotY = -15;
-      zoom = 0.95;
-      updateCamera();
-    });
-
-    // 3. 3D Cabinet Chassis (Outer Frame)
-    const cabinetChassis = document.createElement('div');
-    cabinetChassis.style.width = '100%';
-    cabinetChassis.style.height = '100%';
-    cabinetChassis.style.position = 'absolute';
-    cabinetChassis.style.transformStyle = 'preserve-3d';
-
-    // Left Panel
-    const leftPanel = document.createElement('div');
-    leftPanel.style.position = 'absolute';
-    leftPanel.style.width = '420px';
-    leftPanel.style.height = '100%';
-    leftPanel.style.left = '-210px';
-    leftPanel.style.background = 'linear-gradient(90deg, #090d16 0%, #161e2e 100%)';
-    leftPanel.style.border = '2px solid #334155';
-    leftPanel.style.transformOrigin = 'right center';
-    leftPanel.style.transform = 'rotateY(90deg) translateZ(240px)';
-    leftPanel.style.boxShadow = 'inset 0 0 40px rgba(0,0,0,0.8)';
-    cabinetChassis.appendChild(leftPanel);
-
-    // Right Panel
-    const rightPanel = document.createElement('div');
-    rightPanel.style.position = 'absolute';
-    rightPanel.style.width = '420px';
-    rightPanel.style.height = '100%';
-    rightPanel.style.right = '-210px';
-    rightPanel.style.background = 'linear-gradient(90deg, #161e2e 0%, #090d16 100%)';
-    rightPanel.style.border = '2px solid #334155';
-    rightPanel.style.transformOrigin = 'left center';
-    rightPanel.style.transform = 'rotateY(-90deg) translateZ(240px)';
-    rightPanel.style.boxShadow = 'inset 0 0 40px rgba(0,0,0,0.8)';
-    cabinetChassis.appendChild(rightPanel);
-
-    // Back Panel
-    const backPanel = document.createElement('div');
-    backPanel.style.position = 'absolute';
-    backPanel.style.width = '100%';
-    backPanel.style.height = '100%';
-    backPanel.style.background = '#090d16';
-    backPanel.style.border = '2px solid #1e293b';
-    backPanel.style.transform = 'translateZ(-210px)';
-    cabinetChassis.appendChild(backPanel);
-
-    // Top Panel (With 4 Animated Exhaust Fans)
-    const topPanel = document.createElement('div');
-    topPanel.style.position = 'absolute';
-    topPanel.style.width = '100%';
-    topPanel.style.height = '420px';
-    topPanel.style.top = '-210px';
-    topPanel.style.background = '#111827';
-    topPanel.style.border = '2px solid #334155';
-    topPanel.style.transformOrigin = 'bottom center';
-    topPanel.style.transform = 'rotateX(90deg) translateZ(240px)';
-    topPanel.style.display = 'grid';
-    topPanel.style.gridTemplateColumns = '1fr 1fr';
-    topPanel.style.gridTemplateRows = '1fr 1fr';
-    topPanel.style.gap = '16px';
-    topPanel.style.padding = '24px';
-    for (let f = 0; f < 4; f++) {
-      const fan = document.createElement('div');
-      fan.style.border = '2px solid #475569';
-      fan.style.borderRadius = '50%';
-      fan.style.background = 'radial-gradient(circle, #0284c7 10%, #0f172a 70%)';
-      fan.style.boxShadow = '0 0 10px rgba(2, 132, 199, 0.4)';
-      topPanel.appendChild(fan);
-    }
-    cabinetChassis.appendChild(topPanel);
-
-    // Front Tinted Glass Door (Hinged on Left)
-    const glassDoor = document.createElement('div');
-    glassDoor.id = 'rack-3d-glass-door';
-    glassDoor.style.position = 'absolute';
-    glassDoor.style.width = '100%';
-    glassDoor.style.height = '100%';
-    glassDoor.style.left = '0';
-    glassDoor.style.top = '0';
-    glassDoor.style.background = 'linear-gradient(135deg, rgba(56, 189, 248, 0.15) 0%, rgba(15, 23, 42, 0.75) 50%, rgba(56, 189, 248, 0.1) 100%)';
-    glassDoor.style.border = '4px solid #475569';
-    glassDoor.style.borderRadius = '4px';
-    glassDoor.style.boxShadow = 'inset 0 0 20px rgba(56, 189, 248, 0.3), 0 0 15px rgba(0,0,0,0.6)';
-    glassDoor.style.transformOrigin = 'left center';
-    glassDoor.style.transform = 'translateZ(210px) rotateY(0deg)';
-    glassDoor.style.transition = 'transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1)';
-    glassDoor.style.zIndex = '30';
-    glassDoor.style.cursor = 'pointer';
-
-    // Metal handle
-    const doorHandle = document.createElement('div');
-    doorHandle.style.position = 'absolute';
-    doorHandle.style.right = '12px';
-    doorHandle.style.top = '45%';
-    doorHandle.style.width = '8px';
-    doorHandle.style.height = '70px';
-    doorHandle.style.background = 'linear-gradient(180deg, #cbd5e1 0%, #64748b 100%)';
-    doorHandle.style.borderRadius = '3px';
-    doorHandle.style.boxShadow = '0 2px 8px rgba(0,0,0,0.8)';
-    glassDoor.appendChild(doorHandle);
-
-    cabinetChassis.appendChild(glassDoor);
-
-    const toggleDoor = () => {
-      doorOpen = !doorOpen;
-      glassDoor.style.transform = doorOpen 
-        ? 'translateZ(210px) rotateY(-110deg)' 
-        : 'translateZ(210px) rotateY(0deg)';
-      const btnLabel = topBar.querySelector('#door-btn-label');
-      if (btnLabel) btnLabel.innerText = doorOpen ? 'Cerrar Puerta de Cristal' : 'Abrir Puerta de Cristal';
-    };
-
-    topBar.querySelector('#btn-toggle-door-3d')?.addEventListener('click', toggleDoor);
-    glassDoor.addEventListener('dblclick', toggleDoor);
-
-    // Front Rails
-    const railsContainer = document.createElement('div');
-    railsContainer.style.position = 'absolute';
-    railsContainer.style.width = '100%';
-    railsContainer.style.height = '100%';
-    railsContainer.style.transform = 'translateZ(190px)';
-    railsContainer.style.display = 'flex';
-    railsContainer.style.justifyContent = 'space-between';
-    railsContainer.style.pointerEvents = 'none';
-
-    const leftRail = document.createElement('div');
-    leftRail.style.width = '24px';
-    leftRail.style.height = '100%';
-    leftRail.style.background = '#1e293b';
-    leftRail.style.borderRight = '1px solid #475569';
-    railsContainer.appendChild(leftRail);
-
-    const rightRail = document.createElement('div');
-    rightRail.style.width = '24px';
-    rightRail.style.height = '100%';
-    rightRail.style.background = '#1e293b';
-    rightRail.style.borderLeft = '1px solid #475569';
-    railsContainer.appendChild(rightRail);
-
-    cabinetChassis.appendChild(railsContainer);
-
-    // 4. Mounted Equipment Stack inside 3D Rack
-    const equipmentStack = document.createElement('div');
-    equipmentStack.style.position = 'absolute';
-    equipmentStack.style.width = '432px';
-    equipmentStack.style.height = '620px';
-    equipmentStack.style.left = '24px';
-    equipmentStack.style.top = '30px';
-    equipmentStack.style.transform = 'translateZ(185px)';
-    equipmentStack.style.display = 'flex';
-    equipmentStack.style.flexDirection = 'column';
-    equipmentStack.style.gap = '6px';
-    equipmentStack.style.overflowY = 'auto';
-    equipmentStack.style.padding = '8px 4px';
 
     if (rackNodes.length === 0) {
-      const emptyMsg = document.createElement('div');
-      emptyMsg.style.padding = '60px 20px';
-      emptyMsg.style.textAlign = 'center';
-      emptyMsg.style.color = '#94a3b8';
-      emptyMsg.innerHTML = `
-        <div style="font-size:42px;margin-bottom:12px">🗄️</div>
-        <h4 style="color:#f8fafc;font-size:15px;margin:0 0 6px 0">Gabinete 3D Vacío</h4>
-        <p style="font-size:12px;color:#64748b">Coloca Switches Catalyst, Routers ISR o Servidores UCS en la topología para verlos montados aquí en 3D.</p>
+      const emptyBox = document.createElement('div');
+      emptyBox.style.cssText = 'padding:36px 16px;text-align:center;color:#94a3b8;';
+      emptyBox.innerHTML = `
+        <div style="font-size:34px;margin-bottom:8px">🗄️</div>
+        <div style="color:#f8fafc;font-weight:700;font-size:13px;margin-bottom:4px">Gabinete 3D Vacío</div>
+        <div style="font-size:11px;color:#64748b">Agrega Routers, Switches o Servidores en la vista Lógica para verlos e interactuar aquí.</div>
       `;
-      equipmentStack.appendChild(emptyMsg);
+      sidePanel.appendChild(emptyBox);
     } else {
+      let currentU = 42;
       rackNodes.forEach(node => {
         const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
         const isSwitch = (node.category === 'switches') || nType.includes('switch');
         const isRouter = !isSwitch && ((node.category === 'routers') || nType.includes('router') || node.layer === 3);
-        const isServer = nType.includes('server');
+        const badgeText = isRouter ? 'CISCO ISR' : (isSwitch ? 'CATALYST' : 'SERVER UCS');
+        const accentColor = isRouter ? '#ea7600' : (isSwitch ? '#22c55e' : '#a855f7');
+        const uSpan = isSwitch ? 1 : 2;
+        const uLabel = uSpan > 1 ? `${currentU}U-${currentU - uSpan + 1}U` : `${currentU}U`;
+        currentU -= uSpan;
 
-        const unit = document.createElement('div');
-        unit.className = 'rack-3d-unit';
-        unit.style.height = (isRouter || isServer) ? '54px' : '44px';
-        unit.style.background = isRouter 
-          ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)' 
-          : (isSwitch ? 'linear-gradient(180deg, #134e4a 0%, #042f2e 100%)' : 'linear-gradient(180deg, #1e1b4b 0%, #0f0f23 100%)');
-        unit.style.border = '1px solid ' + (isRouter ? '#475569' : (isSwitch ? '#14b8a6' : '#6366f1'));
-        unit.style.borderRadius = '3px';
-        unit.style.padding = '4px 10px';
-        unit.style.display = 'flex';
-        unit.style.alignItems = 'center';
-        unit.style.justifyContent = 'space-between';
-        unit.style.boxShadow = '0 3px 10px rgba(0,0,0,0.6)';
-        unit.style.cursor = 'pointer';
-        unit.style.transition = 'all 0.15s';
-        unit.title = 'Doble clic: Abrir configuración Cisco IOS';
+        const card = document.createElement('div');
+        card.style.cssText = `background:linear-gradient(180deg,#161e2e 0%,#0f1522 100%);border:1px solid #334155;border-left:4px solid ${accentColor};border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;`;
 
-        unit.addEventListener('mouseenter', () => {
-          unit.style.borderColor = '#ea7600';
-          unit.style.boxShadow = '0 0 12px rgba(234, 118, 0, 0.6)';
-        });
-        unit.addEventListener('mouseleave', () => {
-          unit.style.borderColor = (isRouter ? '#475569' : (isSwitch ? '#14b8a6' : '#6366f1'));
-          unit.style.boxShadow = '0 3px 10px rgba(0,0,0,0.6)';
-        });
-        unit.addEventListener('dblclick', (e) => {
-          e.stopPropagation();
-          if (window.app) window.app.openDeviceDialog(node);
-        });
+        const ifaces = Object.entries(node.interfaces || {});
+        const portsHtml = ifaces.slice(0, 12).map(([pName, ifc]) => {
+          const isUp = ifc.connectedTo && node.powerOn !== false;
+          const borderCol = isUp ? '#22c55e' : '#334155';
+          const bgCol = isUp ? 'rgba(34,197,94,0.16)' : '#020617';
+          return `<button type="button" class="rack3d-port-btn" data-port="${pName}" title="${pName}${ifc.connectedTo ? ' (Conectado)' : ' (Libre)'}" style="padding:2px 6px;font-size:9.5px;font-family:monospace;border-radius:3px;border:1px solid ${borderCol};background:${bgCol};color:#e2e8f0;cursor:pointer">${pName}</button>`;
+        }).join('');
 
-        // Left elements
-        const leftBox = document.createElement('div');
-        leftBox.style.display = 'flex';
-        leftBox.style.alignItems = 'center';
-        leftBox.style.gap = '8px';
-
-        const badge = document.createElement('span');
-        badge.innerText = isRouter ? 'CISCO ISR' : (isSwitch ? 'CATALYST' : 'CISCO UCS');
-        badge.style.fontSize = '8.5px';
-        badge.style.fontWeight = '800';
-        badge.style.padding = '1px 5px';
-        badge.style.borderRadius = '2px';
-        badge.style.background = isRouter ? '#ea7600' : (isSwitch ? '#0d9488' : '#4f46e5');
-        badge.style.color = '#fff';
-        leftBox.appendChild(badge);
-
-        const nameBox = document.createElement('div');
-        nameBox.innerHTML = `<strong style="color:#f8fafc;font-size:11.5px;display:block">${node.name || 'Dispositivo'}</strong><span style="color:#94a3b8;font-size:9.5px">${node.modelName || node.type || 'Cisco Hardware'}</span>`;
-        leftBox.appendChild(nameBox);
-        unit.appendChild(leftBox);
-
-        // Center: Port matrix and blinking LEDs
-        const centerPorts = document.createElement('div');
-        centerPorts.style.display = 'flex';
-        centerPorts.style.alignItems = 'center';
-        centerPorts.style.gap = '3px';
-
-        const portCount = isSwitch ? 12 : (isRouter ? 4 : 2);
-        for (let p = 0; p < portCount; p++) {
-          const portPill = document.createElement('div');
-          portPill.style.width = '14px';
-          portPill.style.height = '14px';
-          portPill.style.background = '#020617';
-          portPill.style.border = '1px solid #334155';
-          portPill.style.borderRadius = '2px';
-          portPill.style.position = 'relative';
-
-          // Activity LED on top
-          const led = document.createElement('span');
-          led.style.position = 'absolute';
-          led.style.top = '-2px';
-          led.style.left = '4px';
-          led.style.width = '5px';
-          led.style.height = '3px';
-          led.style.borderRadius = '1px';
-          const isAct = node.powerOn && (p < 3);
-          led.style.background = isAct ? '#22c55e' : '#475569';
-          if (isAct) {
-            led.style.boxShadow = '0 0 4px #22c55e';
-          }
-          portPill.appendChild(led);
-          centerPorts.appendChild(portPill);
-        }
-        unit.appendChild(centerPorts);
-
-        // Right: Power & Status
-        const statusBox = document.createElement('div');
-        statusBox.style.display = 'flex';
-        statusBox.style.alignItems = 'center';
-        statusBox.style.gap = '6px';
-        statusBox.innerHTML = `
-          <span style="font-size:10px;color:${node.powerOn ? '#4ade80' : '#ef4444'}">${node.powerOn ? '● PWR ON' : '○ OFF'}</span>
-          <span style="font-size:9.5px;color:#94a3b8;font-family:monospace">${(Math.random() * 5 + 18).toFixed(1)}°C</span>
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+              <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:3px;background:${accentColor}22;color:${accentColor};border:1px solid ${accentColor}55;white-space:nowrap">${badgeText}</span>
+              <div style="min-width:0">
+                <div style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${node.name || 'Dispositivo'}</div>
+                <div style="font-size:10px;color:#94a3b8;font-family:monospace">${node.modelName || node.type} • ${uLabel}</div>
+              </div>
+            </div>
+            <button type="button" class="rack3d-pwr-btn" style="padding:4px 8px;border-radius:4px;border:1px solid ${node.powerOn !== false ? '#22c55e' : '#ef4444'};background:${node.powerOn !== false ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'};color:${node.powerOn !== false ? '#4ade80' : '#f87171'};font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap">
+              ${node.powerOn !== false ? '● PWR ON' : '○ PWR OFF'}
+            </button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px">${portsHtml}${ifaces.length > 12 ? `<span style="font-size:9.5px;color:#64748b;padding:2px 4px">+${ifaces.length - 12} más</span>` : ''}</div>
+          <div style="display:flex;justify-content:flex-end">
+            <button type="button" class="rack3d-open-btn" style="padding:4px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:10.5px;cursor:pointer">⚙️ Abrir Consola / Puertos</button>
+          </div>
         `;
-        unit.appendChild(statusBox);
 
-        equipmentStack.appendChild(unit);
+        card.querySelector('.rack3d-pwr-btn')?.addEventListener('click', () => {
+          node.powerOn = node.powerOn === false;
+          this.renderRackCabinet3D();
+          window.app?.canvasRenderer?.render?.();
+        });
+
+        card.querySelectorAll('.rack3d-port-btn').forEach(pBtn => {
+          pBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const pName = pBtn.dataset.port;
+            if (typeof this.showPortPopover === 'function') {
+              this.showPortPopover(node, pName, e.clientX, e.clientY);
+            }
+          });
+        });
+
+        card.querySelector('.rack3d-open-btn')?.addEventListener('click', () => {
+          if (window.app?.openDeviceDialog) window.app.openDeviceDialog(node);
+          else window.app?.deviceDialog?.openWindow?.(node);
+        });
+
+        sidePanel.appendChild(card);
       });
     }
 
-    cabinetChassis.appendChild(equipmentStack);
-    scene.appendChild(cabinetChassis);
-    viewport.appendChild(scene);
-    wrapper.appendChild(viewport);
+    splitBody.appendChild(viewport);
+    splitBody.appendChild(sidePanel);
+    wrapper.appendChild(splitBody);
     this.container.appendChild(wrapper);
+
+    // 3. Initialize Three.js WebGL Scene with Blender GLB Model
+    const initThreeScene = () => {
+      const THREE = window.THREE;
+      const GLTFLoader = window.THREE_GLTFLoader;
+      const OrbitControls = window.THREE_OrbitControls;
+      if (!THREE || !GLTFLoader || !OrbitControls) {
+        loadingBadge.textContent = '⚠️ Visor 3D WebGL no disponible en este entorno.';
+        return;
+      }
+
+      const width = viewport.clientWidth || 720;
+      const height = viewport.clientHeight || 600;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d16);
+
+      const camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 100);
+      camera.position.set(2.4, 1.8, 3.6);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      viewport.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.enableZoom = true;
+      controls.minDistance = 0.6;
+      controls.maxDistance = 15;
+      controls.target.set(0, 1.0, 0);
+      controls.update();
+
+      scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.8);
+      scene.add(hemi);
+      const dir1 = new THREE.DirectionalLight(0xffffff, 1.8);
+      dir1.position.set(4, 7, 5);
+      scene.add(dir1);
+      const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.9);
+      dir2.position.set(-4, 3, -4);
+      scene.add(dir2);
+
+      const grid = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
+      scene.add(grid);
+
+      let doorMeshes = [];
+      let doorOpen = false;
+      let defaultCamPos = new THREE.Vector3(2.4, 1.8, 3.6);
+      let defaultTarget = new THREE.Vector3(0, 1.0, 0);
+
+      const loader = new GLTFLoader();
+      loader.load(
+        'assets/models/rack_19in_42u_cabinet.glb',
+        (gltf) => {
+          const model = gltf.scene;
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = 2.4 / maxDim;
+          model.scale.setScalar(scale);
+          model.position.x = -center.x * scale;
+          model.position.y = -box.min.y * scale;
+          model.position.z = -center.z * scale;
+
+          model.traverse(obj => {
+            if (obj.isMesh && obj.name) {
+              const n = obj.name.toLowerCase();
+              if (n.includes('door') || n.includes('puerta') || n.includes('glass') || n.includes('cristal')) {
+                doorMeshes.push(obj);
+              }
+            }
+          });
+
+          scene.add(model);
+          const fitBox = new THREE.Box3().setFromObject(model);
+          const fitCenter = fitBox.getCenter(new THREE.Vector3());
+          defaultTarget.copy(fitCenter);
+          defaultCamPos.set(fitCenter.x + 2.1, fitCenter.y + 0.4, fitCenter.z + 3.1);
+          camera.position.copy(defaultCamPos);
+          controls.target.copy(defaultTarget);
+          controls.update();
+          loadingBadge.style.display = 'none';
+        },
+        undefined,
+        (err) => {
+          console.error('Error loading GLB:', err);
+          loadingBadge.textContent = '❌ No se pudo cargar rack_19in_42u_cabinet.glb';
+        }
+      );
+
+      topBar.querySelector('#btn-toggle-door-3d')?.addEventListener('click', () => {
+        doorOpen = !doorOpen;
+        doorMeshes.forEach(m => { m.visible = !doorOpen; });
+        const lbl = topBar.querySelector('#door-btn-label');
+        if (lbl) lbl.textContent = doorOpen ? 'Cerrar / Mostrar Puerta' : 'Abrir / Ocultar Puerta';
+      });
+
+      topBar.querySelector('#btn-zoom-in-3d')?.addEventListener('click', () => {
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+        dir.multiplyScalar(0.8);
+        if (dir.length() >= controls.minDistance) {
+          camera.position.copy(controls.target).add(dir);
+          controls.update();
+        }
+      });
+
+      topBar.querySelector('#btn-zoom-out-3d')?.addEventListener('click', () => {
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+        dir.multiplyScalar(1.25);
+        if (dir.length() <= controls.maxDistance) {
+          camera.position.copy(controls.target).add(dir);
+          controls.update();
+        }
+      });
+
+      topBar.querySelector('#btn-reset-cam-3d')?.addEventListener('click', () => {
+        camera.position.copy(defaultCamPos);
+        controls.target.copy(defaultTarget);
+        controls.update();
+      });
+
+      const onResize = () => {
+        if (!viewport.isConnected) return;
+        const w = viewport.clientWidth || 720;
+        const h = viewport.clientHeight || 600;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      };
+      window.addEventListener('resize', onResize);
+
+      const animate = () => {
+        if (!viewport.isConnected) {
+          renderer.dispose();
+          window.removeEventListener('resize', onResize);
+          return;
+        }
+        this._rack3dAnimId = requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+      };
+      animate();
+    };
+
+    if (window.THREE && window.THREE_GLTFLoader && window.THREE_OrbitControls) {
+      initThreeScene();
+    } else {
+      window.addEventListener('three-ready', initThreeScene, { once: true });
+    }
   }
 }
 

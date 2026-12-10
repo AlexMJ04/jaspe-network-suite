@@ -1667,11 +1667,11 @@ end`;
         /\b(red|topolog[ií]a|malla|mesh|infraestructura|entorno)\b/i.test(qLow) &&
         /\b(crea|crear|dise[nñ]a|dise[nñ]ar|arma|armar|haz|hacer|construye|construir|monta|montar|realice|realiza|realizar|genera|generar|configura|configurar|despliega|desplegar|prepara|preparar)\b/i.test(qLow)
       ) || (
-        /\b(casa|habitaci[oó]n|habitaciones|cuartos|oficina|oficinas|edificio|edificios|campus|hospital|hotel)\b/i.test(qLow) &&
-        /\b(red|wifi|mesh|malla|router|switch|laptops?|pcs?|telefonos?|tel[eé]fonos?|dispositivos?)\b/i.test(qLow)
-      ) || (
-        /\b(red\s+para|topolog[ií]a\s+para|red\s+de|topolog[ií]a\s+de)\b/i.test(qLow)
-      );
+          /\b(casa|habitaci[oó]n|habitaciones|cuartos|oficina|oficinas|edificio|edificios|campus|hospital|hotel)\b/i.test(qLow) &&
+          /\b(red|wifi|mesh|malla|router|switch|laptops?|pcs?|telefonos?|tel[eé]fonos?|dispositivos?)\b/i.test(qLow)
+        ) || (
+          /\b(red\s+para|topolog[ií]a\s+para|red\s+de|topolog[ií]a\s+de)\b/i.test(qLow)
+        );
 
       if (isNetBuildReq) {
         const fallbackResp = this._runAutonomousCCNAReasoner(userPrompt, [], []);
@@ -1979,11 +1979,11 @@ HERRAMIENTAS DISPONIBLES:
         /\b(red|topolog[ií]a|malla|mesh|infraestructura|entorno)\b/i.test(q) &&
         /\b(crea|crear|dise[nñ]a|dise[nñ]ar|arma|armar|haz|hacer|construye|construir|monta|montar|realice|realiza|realizar|genera|generar|configura|configurar|despliega|desplegar|prepara|preparar)\b/i.test(q)
       ) || (
-        /\b(casa|habitaci[oó]n|habitaciones|cuartos|oficina|oficinas|edificio|edificios|campus|hospital|hotel|colegio|empresa|sucursal)\b/i.test(q) &&
-        /\b(red|wifi|mesh|malla|router|switch|laptops?|pcs?|telefonos?|tel[eé]fonos?|dispositivos?)\b/i.test(q)
-      ) || (
-        /\b(red\s+para|topolog[ií]a\s+para|red\s+de|topolog[ií]a\s+de)\b/i.test(q)
-      );
+          /\b(casa|habitaci[oó]n|habitaciones|cuartos|oficina|oficinas|edificio|edificios|campus|hospital|hotel|colegio|empresa|sucursal)\b/i.test(q) &&
+          /\b(red|wifi|mesh|malla|router|switch|laptops?|pcs?|telefonos?|tel[eé]fonos?|dispositivos?)\b/i.test(q)
+        ) || (
+          /\b(red\s+para|topolog[ií]a\s+para|red\s+de|topolog[ií]a\s+de)\b/i.test(q)
+        );
 
       if (isNetworkBuildQuery) {
         const cleanQuery = userPrompt.replace(/"/g, '\\"');
@@ -2003,21 +2003,21 @@ HERRAMIENTAS DISPONIBLES:
             "  - **3 Habitaciones de Trabajo/Estudio:** 2 Laptops y 1 PC de escritorio con cableado Cat6 directo (IPs 192.168.1.10 - 192.168.1.12).\n" +
             "  - **4 Habitaciones Inalámbricas:** 4 Smartphones conectados por Wi-Fi Mesh con IP dinámica por DHCP (192.168.1.101 - 192.168.1.104).\n\n" +
             (hasACL ? "#### 2. Regulación y Control de Tráfico de Red (ACL Cisco IOS):\n" +
-            "Se ha configurado y aplicado la siguiente política de filtrado en el router:\n" +
-            "```cisco\n" +
-            "ip access-list extended ACL_REGULACION_TRAFICO\n" +
-            " remark --- Prioridad Alta: Equipos de Trabajo/Estudio (Laptops y PCs) ---\n" +
-            " permit ip 192.168.1.10 0.0.0.7 any\n" +
-            " remark --- Permitir Navegacion Web Segura (HTTP/HTTPS) y DNS ---\n" +
-            " permit tcp 192.168.1.0 0.0.0.255 any eq 80\n" +
-            " permit tcp 192.168.1.0 0.0.0.255 any eq 443\n" +
-            " permit udp 192.168.1.0 0.0.0.255 any eq 53\n" +
-            " remark --- Regular y Aislar Trafico Movil de Telefonos ---\n" +
-            " permit ip 192.168.1.100 0.0.0.63 any\n" +
-            " deny ip any any log\n" +
-            "interface GigabitEthernet0/0/0\n" +
-            " ip access-group ACL_REGULACION_TRAFICO in\n" +
-            "```\n\n" : "") +
+              "Se ha configurado y aplicado la siguiente política de filtrado en el router:\n" +
+              "```cisco\n" +
+              "ip access-list extended ACL_REGULACION_TRAFICO\n" +
+              " remark --- Prioridad Alta: Equipos de Trabajo/Estudio (Laptops y PCs) ---\n" +
+              " permit ip 192.168.1.10 0.0.0.7 any\n" +
+              " remark --- Permitir Navegacion Web Segura (HTTP/HTTPS) y DNS ---\n" +
+              " permit tcp 192.168.1.0 0.0.0.255 any eq 80\n" +
+              " permit tcp 192.168.1.0 0.0.0.255 any eq 443\n" +
+              " permit udp 192.168.1.0 0.0.0.255 any eq 53\n" +
+              " remark --- Regular y Aislar Trafico Movil de Telefonos ---\n" +
+              " permit ip 192.168.1.100 0.0.0.63 any\n" +
+              " deny ip any any log\n" +
+              "interface GigabitEthernet0/0/0\n" +
+              " ip access-group ACL_REGULACION_TRAFICO in\n" +
+              "```\n\n" : "") +
             "Todos los enlaces están conectados con cables válidos y en estado **UP** en el lienzo.";
         } else {
           explanation = "### Diseño y Construcción de Red Empresarial Dinámica\n\n" +

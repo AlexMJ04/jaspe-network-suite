@@ -149,7 +149,7 @@ class SubnetCalculator {
             <div>
               <label style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600);display:block;margin-bottom:4px">PREFIJO BASE:</label>
               <select class="vlsm-base-cidr" style="width:100%;font-family:monospace;font-size:12px;height:31px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px">
-                ${[16,17,18,19,20,21,22,23,24,25,26].map(p => `<option value="${p}" ${p===24?'selected':''}>/${p} (${(Math.pow(2,32-p)-2).toLocaleString()} hosts)</option>`).join('')}
+                ${[16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26].map(p => `<option value="${p}" ${p === 24 ? 'selected' : ''}>/${p} (${(Math.pow(2, 32 - p) - 2).toLocaleString()} hosts)</option>`).join('')}
               </select>
             </div>
             <div>
@@ -189,11 +189,11 @@ class SubnetCalculator {
             <label style="font-size:11px;font-weight:700;color:#ea7600;display:block;margin-bottom:4px">MÁSCARA DE LONGITUD VARIABLE (CIDR):</label>
             <select class="calc-cidr-select" style="width:100%;font-family:monospace;font-size:12px;height:34px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#ffffff);border-radius:3px">
               ${[...Array(25).keys()].map(i => {
-                const p = i + 8;
-                const hosts = Math.pow(2, 32 - p) - (p >= 31 ? 0 : 2);
-                const sel = (p === 24) ? 'selected' : '';
-                return `<option value="${p}" ${sel}>/${p} • ${hosts.toLocaleString()} hosts útiles (${SubnetCalculator.intToIp(((0xFFFFFFFF << (32 - p)) >>> 0))})</option>`;
-              }).join('')}
+      const p = i + 8;
+      const hosts = Math.pow(2, 32 - p) - (p >= 31 ? 0 : 2);
+      const sel = (p === 24) ? 'selected' : '';
+      return `<option value="${p}" ${sel}>/${p} • ${hosts.toLocaleString()} hosts útiles (${SubnetCalculator.intToIp(((0xFFFFFFFF << (32 - p)) >>> 0))})</option>`;
+    }).join('')}
             </select>
           </div>
         </div>
@@ -249,8 +249,16 @@ class SubnetCalculator {
           b.style.borderColor = active ? 'var(--blender-orange,#ea7600)' : 'var(--blender-border,#383838)';
           b.style.color = active ? '#fff' : 'var(--text-primary,#ccc)';
         });
-        container.querySelector('.calc-pane-vlsm').style.display = mode === 'vlsm' ? 'flex' : 'none';
-        container.querySelector('.calc-pane-single').style.display = mode === 'single' ? 'flex' : 'none';
+        const paneVlsm = container.querySelector('.calc-pane-vlsm');
+        const paneSingle = container.querySelector('.calc-pane-single');
+        if (paneVlsm) {
+          paneVlsm.classList.toggle('hidden', mode !== 'vlsm');
+          paneVlsm.style.display = mode === 'vlsm' ? 'flex' : 'none';
+        }
+        if (paneSingle) {
+          paneSingle.classList.toggle('hidden', mode !== 'single');
+          paneSingle.style.display = mode === 'single' ? 'flex' : 'none';
+        }
       });
     });
 
@@ -277,9 +285,31 @@ class SubnetCalculator {
       { name: 'IoT', hosts: 6, routerPort: '' }
     ];
 
+    const getDirectPeer = (routerNode, portName) => {
+      const eng = appInstance?.engine;
+      if (!eng || !routerNode) return null;
+      const conn = routerNode.interfaces?.[portName]?.connectedTo;
+      if (!conn || !conn.nodeId) return null;
+      const peerNode = eng.nodes?.get(conn.nodeId) || null;
+      const peerPort = conn.portName || '';
+      const peerIface = peerNode?.interfaces?.[peerPort] || null;
+      return peerNode ? { peerNode, peerPort, peerIface } : null;
+    };
+
     const getRouterPorts = () => {
       const r = vlsmRouterSel?.value ? appInstance?.engine?.nodes?.get(vlsmRouterSel.value) : null;
-      return r ? Object.keys(r.interfaces || {}).filter(p => !p.toLowerCase().startsWith('serial')) : [];
+      if (!r) return [];
+      return Object.keys(r.interfaces || {}).map(p => {
+        const ifc = r.interfaces[p];
+        const isSerial = p.toLowerCase().startsWith('serial') || p.toLowerCase().startsWith('se');
+        const peer = ifc?.connectedTo ? getDirectPeer(r, p) : null;
+        let label = p;
+        if (peer?.peerNode) {
+          const tag = isSerial || appInstance?.engine?.isRouterNode?.(peer.peerNode) ? ' (WAN)' : '';
+          label = `${p} → ${peer.peerNode.name}${tag}`;
+        }
+        return { port: p, label, isSerial, peer };
+      });
     };
 
     const renderVlsm = () => {
@@ -290,7 +320,7 @@ class SubnetCalculator {
           <input type="number" min="1" class="vlsm-d-hosts" data-idx="${idx}" value="${d.hosts}" placeholder="Hosts" style="padding:4px 8px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px;font-size:11.5px;font-family:monospace">
           <select class="vlsm-d-port" data-idx="${idx}" style="padding:4px 6px;background:var(--blender-dark-900,#141414);border:1px solid var(--blender-border,#383838);color:var(--text-primary,#fff);border-radius:3px;font-size:11px;font-family:monospace">
             <option value="">(Auto puerto conectado)</option>
-            ${ports.map(p => `<option value="${p}" ${d.routerPort === p ? 'selected' : ''}>${p}</option>`).join('')}
+            ${ports.map(pObj => `<option value="${pObj.port}" ${d.routerPort === pObj.port ? 'selected' : ''}>${pObj.label}</option>`).join('')}
           </select>
           <button class="btn-vlsm-del" data-idx="${idx}" style="padding:4px 8px;border:1px solid #ef4444;background:transparent;color:#ef4444;border-radius:3px;cursor:pointer;font-size:11px">✕</button>
         </div>
@@ -359,20 +389,27 @@ class SubnetCalculator {
     });
 
     container.querySelector('.btn-vlsm-autodetect')?.addEventListener('click', () => {
-      const r = vlsmRouterSel?.value ? appInstance?.engine?.nodes?.get(vlsmRouterSel.value) : null;
-      if (!r || !appInstance?.engine) return;
-      const connectedLanPorts = Object.values(r.interfaces || {}).filter(ifc =>
-        ifc.connectedTo && !ifc.name.toLowerCase().startsWith('serial')
-      );
-      if (connectedLanPorts.length === 0) {
-        appInstance._showToast?.('El router seleccionado no tiene puertos LAN conectados.', 'warning');
+      const eng = appInstance?.engine;
+      const r = vlsmRouterSel?.value ? eng?.nodes?.get(vlsmRouterSel.value) : null;
+      if (!r || !eng) return;
+      const connectedPorts = Object.values(r.interfaces || {}).filter(ifc => ifc.connectedTo);
+      if (connectedPorts.length === 0) {
+        appInstance._showToast?.('El router seleccionado no tiene puertos conectados.', 'warning');
         return;
       }
-      vlsmDepts = connectedLanPorts.map((ifc, idx) => {
-        const domain = appInstance.engine.getL2DomainNodes(r.id, ifc.name, ifc.vlanId || ifc.vlan || 1);
-        const hostsCount = Math.max(2, domain.filter(d => d.node.id !== r.id && !appInstance.engine.isRouterNode(d.node)).length);
-        const sw = domain.find(d => appInstance.engine.isSwitchNode(d.node));
-        return { name: sw ? sw.node.name : `Depto_${idx + 1}`, hosts: hostsCount, routerPort: ifc.name };
+      vlsmDepts = connectedPorts.map((ifc, idx) => {
+        const isSerial = ifc.name.toLowerCase().startsWith('serial') || ifc.name.toLowerCase().startsWith('se');
+        const peer = getDirectPeer(r, ifc.name);
+        if (isSerial || (peer?.peerNode && eng.isRouterNode?.(peer.peerNode))) {
+          const wanName = peer?.peerNode ? `WAN (${r.name} ↔ ${peer.peerNode.name})` : `WAN ${ifc.name}`;
+          return { name: wanName, hosts: 2, routerPort: ifc.name };
+        }
+        const domain = eng.getL2DomainNodes(r.id, ifc.name, ifc.vlanId || ifc.vlan || 1);
+        const endHosts = domain.filter(d => d.node.id !== r.id && !eng.isRouterNode(d.node) && !eng.isSwitchNode(d.node));
+        const hostsCount = Math.max(2, endHosts.length);
+        const sw = domain.find(d => eng.isSwitchNode(d.node));
+        const deptName = peer?.peerNode?.name || sw?.node?.name || `Depto_${idx + 1}`;
+        return { name: deptName, hosts: hostsCount, routerPort: ifc.name };
       });
       renderVlsm();
     });
@@ -390,7 +427,7 @@ class SubnetCalculator {
         return;
       }
 
-      const lanPorts = Object.values(r.interfaces || {}).filter(i => i.connectedTo && !i.name.toLowerCase().startsWith('serial')).map(i => i.name);
+      const allConnectedPorts = Object.values(r.interfaces || {}).filter(i => i.connectedTo).map(i => i.name);
       let usedPorts = new Set();
       let totalAssigned = 0;
 
@@ -398,12 +435,12 @@ class SubnetCalculator {
       plan.allocations.forEach(alloc => {
         let portName = alloc.routerPort;
         if (!portName || !r.interfaces[portName]) {
-          portName = lanPorts.find(p => !usedPorts.has(p));
+          portName = allConnectedPorts.find(p => !usedPorts.has(p));
         }
         if (!portName || !r.interfaces[portName]) return;
         usedPorts.add(portName);
 
-        // 1. Set Router interface Gateway IP & VLSM mask
+        // 1. Set Router interface IP & VLSM mask (.1)
         const rIfc = r.interfaces[portName];
         rIfc.ip = alloc.gatewayIp;
         rIfc.subnet = alloc.maskIp;
@@ -411,6 +448,24 @@ class SubnetCalculator {
         rIfc.gateway = '';
         rIfc.status = 'UP';
         totalAssigned++;
+
+        const isSerial = portName.toLowerCase().startsWith('serial') || portName.toLowerCase().startsWith('se');
+        const peer = getDirectPeer(r, portName);
+        if (isSerial || (peer?.peerNode && eng.isRouterNode?.(peer.peerNode))) {
+          // WAN Point-to-Point link between routers: assign .2 to peer router interface
+          if (peer?.peerIface) {
+            const peerIpInt = (alloc.netInt + 2) >>> 0;
+            if (peerIpInt < alloc.bcastInt) {
+              peer.peerIface.ip = SubnetCalculator.intToIp(peerIpInt);
+              peer.peerIface.subnet = alloc.maskIp;
+              peer.peerIface.mask = alloc.maskIp;
+              peer.peerIface.gateway = '';
+              peer.peerIface.status = 'UP';
+              totalAssigned++;
+            }
+          }
+          return;
+        }
 
         // 2. Collect ONLY nodes in the L2 domain behind THIS specific router port
         const domain = eng.getL2DomainNodes(r.id, portName, rIfc.vlanId || rIfc.vlan || 1);
@@ -452,41 +507,41 @@ class SubnetCalculator {
       if (!res) return;
 
       cards.innerHTML = `
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #38bdf8;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">ID de Red</span>
-          <strong style="font-size:13px;color:#38bdf8;font-family:monospace">${res.networkIp} /${res.prefix}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #38bdf8;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">ID de Red</span>
+          <strong style="font-size:13px;color:#0284c7;font-family:monospace">${res.networkIp} /${res.prefix}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #22c55e;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Máscara Decimal</span>
-          <strong style="font-size:13px;color:#22c55e;font-family:monospace">${res.maskIp}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #22c55e;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Máscara Decimal</span>
+          <strong style="font-size:13px;color:#16a34a;font-family:monospace">${res.maskIp}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #10b981;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Puerta de Enlace (Gateway)</span>
-          <strong style="font-size:13px;color:#10b981;font-family:monospace">${res.gatewayIp}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #10b981;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Puerta de Enlace (Gateway)</span>
+          <strong style="font-size:13px;color:#059669;font-family:monospace">${res.gatewayIp}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #f59e0b;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Primer Host Útil</span>
-          <strong style="font-size:13px;color:#f59e0b;font-family:monospace">${res.firstHostIp}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #f59e0b;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Primer Host Útil</span>
+          <strong style="font-size:13px;color:#d97706;font-family:monospace">${res.firstHostIp}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #f59e0b;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Último Host Útil</span>
-          <strong style="font-size:13px;color:#f59e0b;font-family:monospace">${res.lastUsable}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #f59e0b;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Último Host Útil</span>
+          <strong style="font-size:13px;color:#d97706;font-family:monospace">${res.lastUsable}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #ef4444;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Broadcast</span>
-          <strong style="font-size:13px;color:#ef4444;font-family:monospace">${res.broadcastIp}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #ef4444;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Broadcast</span>
+          <strong style="font-size:13px;color:#dc2626;font-family:monospace">${res.broadcastIp}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #a855f7;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Hosts Útiles</span>
-          <strong style="font-size:13px;color:#e2e8f0;font-family:monospace">${res.usableHosts.toLocaleString()}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #a855f7;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Hosts Útiles</span>
+          <strong style="font-size:13px;color:var(--text-primary,#e2e8f0);font-family:monospace">${res.usableHosts.toLocaleString()}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #06b6d4;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Wildcard OSPF</span>
-          <strong style="font-size:13px;color:#06b6d4;font-family:monospace">${res.wildcardIp}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #06b6d4;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Wildcard OSPF</span>
+          <strong style="font-size:13px;color:#0891b2;font-family:monospace">${res.wildcardIp}</strong>
         </div>
-        <div style="background:#242424;border:1px solid #383838;border-left:3px solid #94a3b8;padding:10px 12px;border-radius:4px">
-          <span style="font-size:11.5px;color:#94a3b8;font-weight:500;display:block;margin-bottom:4px">Clase & Alcance</span>
-          <strong style="font-size:12px;color:#cbd5e1">Clase ${res.ipClass} • ${res.isPrivate}</strong>
+        <div style="background:var(--blender-dark-800,#242424);border:1px solid var(--blender-border,#383838);border-left:3px solid #94a3b8;padding:10px 12px;border-radius:4px">
+          <span style="font-size:11.5px;color:var(--text-secondary,#94a3b8);font-weight:500;display:block;margin-bottom:4px">Clase & Alcance</span>
+          <strong style="font-size:12px;color:var(--text-primary,#cbd5e1)">Clase ${res.ipClass} • ${res.isPrivate}</strong>
         </div>
       `;
 
