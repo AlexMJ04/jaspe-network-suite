@@ -384,12 +384,12 @@ class PhysicalViewRenderer {
         rightSec.style.alignItems = 'center';
         rightSec.style.gap = '8px';
 
-        const isBooting = Boolean(node.booting);
+        const isBooting = (node.bootState === 'booting') || Boolean(node.booting);
         const isPowerOn = Boolean(node.powerOn) && !isBooting;
         const pwrColor = isBooting ? '#f59e0b' : (isPowerOn ? '#22c55e' : '#ef4444');
         const pwrTextColor = isBooting ? '#fcd34d' : (isPowerOn ? '#4ade80' : '#fca5a5');
         const pwrBg = isBooting ? 'rgba(245, 158, 11, 0.15)' : (isPowerOn ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)');
-        const pwrLabel = isBooting ? 'ENCENDIENDO...' : (isPowerOn ? 'PWR ON' : 'OFF');
+        const pwrLabel = isBooting ? (node.bootDots || 'ENCENDIENDO...') : (isPowerOn ? 'PWR ON' : 'OFF');
 
         const powerBtn = document.createElement('button');
         powerBtn.className = `rack-power-btn ${isBooting ? 'booting' : (isPowerOn ? 'on' : 'off')}`;
@@ -1222,11 +1222,8 @@ class PhysicalViewRenderer {
       let defaultCamPos = new THREE.Vector3(2.4, 1.8, 3.6);
       let defaultTarget = new THREE.Vector3(0, 1.0, 0);
 
-      const loader = new GLTFLoader();
-      loader.load(
-        'assets/models/rack_19in_42u_cabinet.glb',
-        (gltf) => {
-          const model = gltf.scene;
+      const onGlbReady = (gltfScene) => {
+          const model = gltfScene.clone(true);
           const box = new THREE.Box3().setFromObject(model);
           const size = box.getSize(new THREE.Vector3());
           const center = box.getCenter(new THREE.Vector3());
@@ -1236,6 +1233,7 @@ class PhysicalViewRenderer {
           model.position.x = -center.x * scale;
           model.position.y = -box.min.y * scale;
           model.position.z = -center.z * scale;
+          model.updateMatrixWorld(true);
 
           model.traverse(obj => {
             if (obj.isMesh && obj.name) {
@@ -1251,17 +1249,16 @@ class PhysicalViewRenderer {
           const fitSize = fitBox.getSize(new THREE.Vector3());
           const fitCenter = fitBox.getCenter(new THREE.Vector3());
 
-          // Mount 3D Rack Unit meshes directly inside the Blender cabinet
+          // Mount 3D Rack Unit meshes snugly inside the Blender cabinet rails
           const unitMeshes = [];
-          const rackInnerW = Math.max(0.45, fitSize.x * 0.78);
-          const rackInnerD = Math.max(0.35, fitSize.z * 0.72);
-          let cursorY = fitBox.max.y - fitSize.y * 0.12;
+          const rackInnerW = Math.max(0.20, fitSize.x * 0.72);
+          const rackInnerD = Math.max(0.18, fitSize.z * 0.68);
+          let cursorY = fitBox.max.y - fitSize.y * 0.08;
 
-          rackNodes.forEach((node) => {
+          const drawUnitFaceplate = (node) => {
             const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
             const isSwitch = (node.category === 'switches') || nType.includes('switch');
             const isRouter = !isSwitch && ((node.category === 'routers') || nType.includes('router') || node.layer === 3);
-            const unitH = isSwitch ? 0.055 : 0.085;
             const accentHex = isRouter ? '#ea7600' : (isSwitch ? '#22c55e' : '#a855f7');
 
             const cvs = document.createElement('canvas');
@@ -1283,8 +1280,8 @@ class PhysicalViewRenderer {
             ctx.font = '16px monospace';
             ctx.fillText(node.modelName || node.type || 'Cisco', 22, 62);
 
-            const isBooting = Boolean(node.booting);
-            const isOn = node.powerOn !== false;
+            const isBooting = (node.bootState === 'booting') || Boolean(node.booting);
+            const isOn = Boolean(node.powerOn) && !isBooting;
             ctx.fillStyle = isBooting ? '#f59e0b' : (isOn ? '#22c55e' : '#ef4444');
             ctx.beginPath();
             ctx.arc(478, 30, 8, 0, Math.PI * 2);
@@ -1293,13 +1290,21 @@ class PhysicalViewRenderer {
             const ifaces = Object.values(node.interfaces || {}).slice(0, 10);
             ifaces.forEach((ifc, idx) => {
               const px = 220 + idx * 24;
-              ctx.fillStyle = (isOn && !isBooting && ifc.connectedTo) ? '#22c55e' : '#1e293b';
+              ctx.fillStyle = (isOn && ifc.connectedTo) ? '#22c55e' : '#1e293b';
               ctx.fillRect(px, 50, 16, 16);
               ctx.strokeStyle = '#475569';
               ctx.lineWidth = 1;
               ctx.strokeRect(px, 50, 16, 16);
             });
+            return cvs;
+          };
 
+          rackNodes.forEach((node) => {
+            const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
+            const isSwitch = (node.category === 'switches') || nType.includes('switch');
+            const unitH = isSwitch ? Math.max(0.035, fitSize.y * 0.032) : Math.max(0.05, fitSize.y * 0.048);
+
+            const cvs = drawUnitFaceplate(node);
             const tex = new THREE.CanvasTexture(cvs);
             tex.colorSpace = THREE.SRGBColorSpace;
             const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
@@ -1310,10 +1315,22 @@ class PhysicalViewRenderer {
             );
             unitMesh.position.set(fitCenter.x, cursorY - unitH / 2, fitCenter.z);
             unitMesh.userData.node = node;
+            unitMesh.userData.frontMat = frontMat;
             scene.add(unitMesh);
             unitMeshes.push(unitMesh);
-            cursorY -= (unitH + 0.015);
+            cursorY -= (unitH + 0.01);
           });
+
+          this.update3DDeviceState = (targetNode) => {
+            const m = unitMeshes.find(u => u.userData?.node?.id === targetNode?.id);
+            if (m && m.userData?.frontMat) {
+              const tex = new THREE.CanvasTexture(drawUnitFaceplate(targetNode));
+              tex.colorSpace = THREE.SRGBColorSpace;
+              m.userData.frontMat.map?.dispose?.();
+              m.userData.frontMat.map = tex;
+              m.userData.frontMat.needsUpdate = true;
+            }
+          };
 
           const raycaster = new THREE.Raycaster();
           const mouseVec = new THREE.Vector2();
@@ -1336,13 +1353,25 @@ class PhysicalViewRenderer {
           controls.target.copy(defaultTarget);
           controls.update();
           loadingBadge.style.display = 'none';
-        },
-        undefined,
-        (err) => {
-          console.error('Error loading GLB:', err);
-          loadingBadge.textContent = '❌ No se pudo cargar rack_19in_42u_cabinet.glb';
-        }
-      );
+      };
+
+      if (window.__cachedRackGlbScene) {
+        onGlbReady(window.__cachedRackGlbScene);
+      } else {
+        const loader = new GLTFLoader();
+        loader.load(
+          'assets/models/rack_19in_42u_cabinet.glb',
+          (gltf) => {
+            window.__cachedRackGlbScene = gltf.scene;
+            onGlbReady(gltf.scene);
+          },
+          undefined,
+          (err) => {
+            console.error('Error loading GLB:', err);
+            loadingBadge.textContent = '❌ No se pudo cargar rack_19in_42u_cabinet.glb';
+          }
+        );
+      }
 
       topBar.querySelector('#btn-toggle-door-3d')?.addEventListener('click', () => {
         doorOpen = !doorOpen;

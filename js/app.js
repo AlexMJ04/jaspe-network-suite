@@ -9195,6 +9195,13 @@ class App {
   _syncPowerUI(node) {
     if (!node) return;
     const isBooting = (node.bootState === 'booting');
+    if (document.getElementById('physical-view')?.classList.contains('active')) {
+      if (this.physicalRenderer?.currentMode === 'rack') {
+        this.physicalRenderer.render();
+      } else if (this.physicalRenderer?.currentMode === 'rack3d') {
+        this.physicalRenderer.update3DDeviceState?.(node);
+      }
+    }
 
     // 1. Properties Panel power button
     const propPower = document.getElementById('prop-btn-power');

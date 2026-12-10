@@ -2669,9 +2669,10 @@ input:checked+.slider:before {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.1);
   transition: all 0.15s ease;
   cursor: pointer;
-  height: 48px;
-  min-height: 48px;
-  overflow: hidden;
+  min-height: 54px;
+  height: auto !important;
+  overflow: visible !important;
+  padding: 8px 14px;
 }
 
 .rack-chassis:hover {
@@ -2697,8 +2698,9 @@ input:checked+.slider:before {
 .rack-chassis.switch {
   display: flex !important;
   width: 100% !important;
-  height: 48px !important;
-  min-height: 48px !important;
+  min-height: 58px !important;
+  height: auto !important;
+  padding: 8px 14px;
   background: linear-gradient(180deg, #222b37 0%, #151c24 100%);
   border-left: 4px solid #4ade80;
 }
