@@ -346,8 +346,9 @@ class PhysicalViewRenderer {
 
         const chassis = document.createElement('div');
         chassis.className = `rack-chassis ${chassisClass} ${isSel ? 'active' : ''}`;
+        chassis.dataset.nodeId = node.id;
         chassis.style.minHeight = (isRouter || isServer) ? '62px' : '52px';
-        chassis.style.height = (isRouter || isServer) ? '62px' : '52px';
+        chassis.style.height = 'auto';
 
         // 1. Left Faceplate Section
         const leftSec = document.createElement('div');
@@ -1093,6 +1094,25 @@ class PhysicalViewRenderer {
   // =========================================================================
   // INTERACTIVE 3D 19" 42U RACK CABINET VIEWER WITH 360° ORBIT & GLASS DOOR
   // =========================================================================
+  update2DDeviceState(node) {
+    if (!node || !this.container) return;
+    const chassis = this.container.querySelector(`.rack-chassis[data-node-id="${node.id}"]`);
+    if (!chassis) return;
+    const powerBtn = chassis.querySelector('.rack-power-btn');
+    if (!powerBtn) return;
+    const isBooting = (node.bootState === 'booting') || Boolean(node.booting);
+    const isPowerOn = Boolean(node.powerOn) && !isBooting;
+    const pwrColor = isBooting ? '#f59e0b' : (isPowerOn ? '#22c55e' : '#ef4444');
+    const pwrTextColor = isBooting ? '#fcd34d' : (isPowerOn ? '#4ade80' : '#fca5a5');
+    const pwrBg = isBooting ? 'rgba(245, 158, 11, 0.15)' : (isPowerOn ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)');
+    const pwrLabel = isBooting ? (node.bootDots || 'ENCENDIENDO...') : (isPowerOn ? 'PWR ON' : 'OFF');
+    powerBtn.className = `rack-power-btn ${isBooting ? 'booting' : (isPowerOn ? 'on' : 'off')}`;
+    powerBtn.style.background = pwrBg;
+    powerBtn.style.borderColor = pwrColor;
+    powerBtn.style.color = pwrTextColor;
+    powerBtn.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${pwrColor};box-shadow:0 0 6px ${pwrColor}"></span><span>${pwrLabel}</span>`;
+  }
+
   renderRackCabinet3D() {
     if (this._rack3dAnimId) {
       cancelAnimationFrame(this._rack3dAnimId);
@@ -1245,7 +1265,19 @@ class PhysicalViewRenderer {
           });
 
           scene.add(model);
-          const fitBox = new THREE.Box3().setFromObject(model);
+          const fitBox = new THREE.Box3();
+          const tmpBox = new THREE.Box3();
+          const tmpSize = new THREE.Vector3();
+          model.traverse(obj => {
+            if (!obj.isMesh) return;
+            const n = (obj.name || '').toLowerCase();
+            if (n.includes('floor') || n.includes('ground') || n.includes('plane') || n.includes('suelo') || n.includes('piso')) return;
+            tmpBox.setFromObject(obj);
+            tmpBox.getSize(tmpSize);
+            if (tmpSize.y < tmpSize.x * 0.15 && Math.max(tmpSize.x, tmpSize.z) > 1.2) return;
+            fitBox.union(tmpBox);
+          });
+          if (fitBox.isEmpty()) fitBox.setFromObject(model);
           const fitSize = fitBox.getSize(new THREE.Vector3());
           const fitCenter = fitBox.getCenter(new THREE.Vector3());
 

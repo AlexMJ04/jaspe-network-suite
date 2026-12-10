@@ -9197,7 +9197,7 @@ class App {
     const isBooting = (node.bootState === 'booting');
     if (document.getElementById('physical-view')?.classList.contains('active')) {
       if (this.physicalRenderer?.currentMode === 'rack') {
-        this.physicalRenderer.render();
+        this.physicalRenderer.update2DDeviceState?.(node);
       } else if (this.physicalRenderer?.currentMode === 'rack3d') {
         this.physicalRenderer.update3DDeviceState?.(node);
       }
