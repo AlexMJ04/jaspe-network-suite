@@ -384,25 +384,33 @@ class PhysicalViewRenderer {
         rightSec.style.alignItems = 'center';
         rightSec.style.gap = '8px';
 
+        const isBooting = Boolean(node.booting);
+        const isPowerOn = Boolean(node.powerOn) && !isBooting;
+        const pwrColor = isBooting ? '#f59e0b' : (isPowerOn ? '#22c55e' : '#ef4444');
+        const pwrTextColor = isBooting ? '#fcd34d' : (isPowerOn ? '#4ade80' : '#fca5a5');
+        const pwrBg = isBooting ? 'rgba(245, 158, 11, 0.15)' : (isPowerOn ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)');
+        const pwrLabel = isBooting ? 'ENCENDIENDO...' : (isPowerOn ? 'PWR ON' : 'OFF');
+
         const powerBtn = document.createElement('button');
-        powerBtn.className = `rack-power-btn ${node.powerOn ? 'on' : 'off'}`;
+        powerBtn.className = `rack-power-btn ${isBooting ? 'booting' : (isPowerOn ? 'on' : 'off')}`;
         powerBtn.title = 'Alternar alimentación del equipo (Power Switch)';
         powerBtn.style.cssText = `
           display: flex;
           align-items: center;
           gap: 5px;
-          background: ${node.powerOn ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)'};
-          border: 1px solid ${node.powerOn ? '#22c55e' : '#ef4444'};
-          color: ${node.powerOn ? '#4ade80' : '#fca5a5'};
+          background: ${pwrBg};
+          border: 1px solid ${pwrColor};
+          color: ${pwrTextColor};
           padding: 3px 8px;
           border-radius: 4px;
           font-size: 10px;
           font-weight: 700;
           cursor: pointer;
+          white-space: nowrap;
         `;
         powerBtn.innerHTML = `
-          <span style="width:6px;height:6px;border-radius:50%;background:${node.powerOn ? '#22c55e' : '#ef4444'};box-shadow:0 0 6px ${node.powerOn ? '#22c55e' : '#ef4444'}"></span>
-          <span>${node.powerOn ? 'PWR ON' : 'OFF'}</span>
+          <span style="width:6px;height:6px;border-radius:50%;background:${pwrColor};box-shadow:0 0 6px ${pwrColor}"></span>
+          <span>${pwrLabel}</span>
         `;
         powerBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -677,20 +685,34 @@ class PhysicalViewRenderer {
       container.appendChild(serialBay);
     }
 
-    // 4. UNUSED EXPANSION SLOTS (Blank Plates)
-    if (node.slots && Array.isArray(node.slots)) {
+    // 4. INSTALLED & UNUSED EXPANSION SLOTS
+    if (node.slots && Array.isArray(node.slots) && (isRouter || isSwitch)) {
+      const filledSlots = node.slots.filter(s => s.module);
+      filledSlots.forEach(s => {
+        const modBadge = document.createElement('div');
+        modBadge.className = 'rack-installed-slot';
+        modBadge.style.cssText = 'display:flex;align-items:center;gap:4px;background:#0f172a;border:1px solid #ea7600;border-radius:3px;padding:2px 6px;font-size:9px;font-family:monospace;color:#fdba74;cursor:pointer;';
+        modBadge.title = `Módulo instalado en ${s.name}: ${s.module}`;
+        modBadge.innerHTML = `<span>🧩 ${s.name.replace('Slot', 'SLOT')}: <strong>${s.module}</strong></span>`;
+        modBadge.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (window.app) window.app.openDeviceDialog(node);
+        });
+        container.appendChild(modBadge);
+      });
+
       const emptySlots = node.slots.filter(s => !s.module);
-      if (emptySlots.length > 0 && (isRouter || isSwitch)) {
+      emptySlots.forEach(s => {
         const blank = document.createElement('div');
         blank.className = 'rack-blank-slot';
-        blank.title = `Ranura de Expansión Vacía (${emptySlots[0].name}). Doble clic en el chasis para instalar módulos HWIC/WIC/SFP.`;
-        blank.innerHTML = `<span>⊘ ${emptySlots[0].name.replace('Slot', 'SLOT')}</span>`;
+        blank.title = `Ranura de Expansión Vacía (${s.name}). Clic para instalar módulos HWIC/WIC/SFP.`;
+        blank.innerHTML = `<span>⊘ ${s.name.replace('Slot', 'SLOT')}</span>`;
         blank.addEventListener('click', (e) => {
           e.stopPropagation();
           if (window.app) window.app.openDeviceDialog(node);
         });
         container.appendChild(blank);
-      }
+      });
     }
 
     // 5. OTHER PORTS (Console, Aux, Management)
@@ -820,51 +842,61 @@ class PhysicalViewRenderer {
       overflow-y: auto;
     `;
 
-    // Room Definitions
+    // Dynamic Room Definitions generated directly from the Logical Canvas
     const rooms = [
       {
         id: 'room-datacenter',
         title: 'SALA DE TELECOMUNICACIONES (MDF)',
-        subtitle: 'Armario de cableado principal & Rack 42U',
-        gridPos: '1 / 1 / 2 / 2',
+        subtitle: 'Armario de cableado principal y Rack 42U',
         isDatacenter: true
-      },
-      {
-        id: 'room-executive',
-        title: 'OFICINA DE DIRECCIÓN / GERENCIA',
-        subtitle: 'Tomas de red ejecutivas RJ45-DIR-01 / 02',
-        gridPos: '1 / 2 / 2 / 3',
-        desks: [
-          { id: 'desk-dir-1', label: 'Escritorio Gerente General' },
-          { id: 'desk-dir-2', label: 'Credenza Ejecutiva' }
-        ]
-      },
-      {
-        id: 'room-conference',
-        title: 'SALA DE CONFERENCIAS & CAPACITACIÓN TI',
-        subtitle: 'Mesa de juntas y Access Point Wi-Fi de techo',
-        gridPos: '2 / 1 / 3 / 2',
-        hasWifiAP: true,
-        desks: [
-          { id: 'desk-conf-1', label: 'Puesto Conferencia 1' },
-          { id: 'desk-conf-2', label: 'Puesto Conferencia 2' }
-        ]
-      },
-      {
-        id: 'room-openoffice',
-        title: 'ÁREA DE TRABAJO & CUBÍCULOS (OPEN OFFICE)',
-        subtitle: '6 Puestos de trabajo modulares con rosetas de pared RJ45',
-        gridPos: '2 / 2 / 3 / 3',
-        desks: [
-          { id: 'desk-cub-1', label: 'Cubículo 1 (Contabilidad)' },
-          { id: 'desk-cub-2', label: 'Cubículo 2 (Ventas)' },
-          { id: 'desk-cub-3', label: 'Cubículo 3 (Operaciones)' },
-          { id: 'desk-cub-4', label: 'Cubículo 4 (Atención al Cliente)' },
-          { id: 'desk-cub-5', label: 'Cubículo 5 (Sistemas TI)' },
-          { id: 'desk-cub-6', label: 'Cubículo 6 (Desarrollo)' }
-        ]
       }
     ];
+
+    const assignedHostIds = new Set();
+    const switchNodes = Array.from(this.engine.nodes.values()).filter(n => this.engine.isSwitchNode?.(n));
+
+    switchNodes.forEach((sw, swIdx) => {
+      const domain = this.engine.getL2DomainNodes ? this.engine.getL2DomainNodes(sw.id) : [];
+      const deptHosts = domain
+        .map(d => d.node)
+        .filter(n => n && !this.isRackDevice(n) && !assignedHostIds.has(n.id));
+      if (deptHosts.length > 0) {
+        const desks = deptHosts.map((h, hIdx) => {
+          assignedHostIds.add(h.id);
+          const deskId = `desk-${sw.id}-${hIdx}`;
+          h.officeDesk = deskId;
+          return { id: deskId, label: h.name || `Equipo ${hIdx + 1}` };
+        });
+        rooms.push({
+          id: `room-sw-${swIdx}`,
+          title: `DEPARTAMENTO: ${(sw.name || 'Switch').toUpperCase()}`,
+          subtitle: `${desks.length} equipo(s) conectado(s) en el lienzo lógico`,
+          desks
+        });
+      }
+    });
+
+    const ungroupedHosts = endHosts.filter(h => !assignedHostIds.has(h.id));
+    if (ungroupedHosts.length > 0) {
+      const desks = ungroupedHosts.map((h, hIdx) => {
+        const deskId = `desk-gen-${hIdx}`;
+        h.officeDesk = deskId;
+        return { id: deskId, label: h.name || `Equipo ${hIdx + 1}` };
+      });
+      rooms.push({
+        id: 'room-general',
+        title: 'ÁREA GENERAL DE EQUIPOS',
+        subtitle: `${desks.length} dispositivo(s) en el lienzo lógico`,
+        desks
+      });
+    } else if (rooms.length === 1) {
+      rooms.push({
+        id: 'room-empty',
+        title: 'ÁREA DE TRABAJO (LIENZO VACÍO)',
+        subtitle: 'Agrega PCs, Laptops, Smart TVs o Cámaras en la vista Lógica para verlos aquí',
+        desks: []
+      });
+    }
 
     // Collect all desks across rooms for automatic placement
     const allDesks = [];
@@ -1122,109 +1154,17 @@ class PhysicalViewRenderer {
     `;
     wrapper.appendChild(topBar);
 
-    // 2. Split Body: Left 3D Blender GLB Viewport + Right Interactive Rack Units Panel
-    const splitBody = document.createElement('div');
-    splitBody.style.cssText = 'flex:1;display:flex;min-height:0;overflow:hidden;position:relative;';
-
+    // 2. Full-bleed 3D Blender GLB Viewport (no side list)
     const viewport = document.createElement('div');
     viewport.className = 'rack-3d-viewport';
-    viewport.style.cssText = 'flex:1;position:relative;overflow:hidden;min-width:0;';
+    viewport.style.cssText = 'flex:1;position:relative;overflow:hidden;width:100%;height:100%;';
 
     const loadingBadge = document.createElement('div');
     loadingBadge.style.cssText = 'position:absolute;top:14px;left:14px;z-index:20;background:rgba(15,23,42,0.85);color:#38bdf8;border:1px solid rgba(56,189,248,0.35);padding:6px 12px;border-radius:6px;font-size:11px;font-family:monospace;';
     loadingBadge.textContent = '⏳ Cargando Gabinete 3D Blender (rack_19in_42u_cabinet.glb)...';
     viewport.appendChild(loadingBadge);
 
-    const sidePanel = document.createElement('div');
-    sidePanel.style.cssText = 'width:370px;background:rgba(10,14,23,0.92);border-left:1px solid #334155;display:flex;flex-direction:column;overflow-y:auto;padding:12px;gap:10px;z-index:20;';
-    sidePanel.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:8px">
-        <div>
-          <div style="font-size:12px;font-weight:700;color:#f8fafc">EQUIPOS MONTADOS EN RACK 19"</div>
-          <div style="font-size:10px;color:#94a3b8">Encendido dinámico y reasignación interactiva de puertos</div>
-        </div>
-      </div>
-    `;
-
-    if (rackNodes.length === 0) {
-      const emptyBox = document.createElement('div');
-      emptyBox.style.cssText = 'padding:36px 16px;text-align:center;color:#94a3b8;';
-      emptyBox.innerHTML = `
-        <div style="font-size:34px;margin-bottom:8px">🗄️</div>
-        <div style="color:#f8fafc;font-weight:700;font-size:13px;margin-bottom:4px">Gabinete 3D Vacío</div>
-        <div style="font-size:11px;color:#64748b">Agrega Routers, Switches o Servidores en la vista Lógica para verlos e interactuar aquí.</div>
-      `;
-      sidePanel.appendChild(emptyBox);
-    } else {
-      let currentU = 42;
-      rackNodes.forEach(node => {
-        const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
-        const isSwitch = (node.category === 'switches') || nType.includes('switch');
-        const isRouter = !isSwitch && ((node.category === 'routers') || nType.includes('router') || node.layer === 3);
-        const badgeText = isRouter ? 'CISCO ISR' : (isSwitch ? 'CATALYST' : 'SERVER UCS');
-        const accentColor = isRouter ? '#ea7600' : (isSwitch ? '#22c55e' : '#a855f7');
-        const uSpan = isSwitch ? 1 : 2;
-        const uLabel = uSpan > 1 ? `${currentU}U-${currentU - uSpan + 1}U` : `${currentU}U`;
-        currentU -= uSpan;
-
-        const card = document.createElement('div');
-        card.style.cssText = `background:linear-gradient(180deg,#161e2e 0%,#0f1522 100%);border:1px solid #334155;border-left:4px solid ${accentColor};border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;`;
-
-        const ifaces = Object.entries(node.interfaces || {});
-        const portsHtml = ifaces.slice(0, 12).map(([pName, ifc]) => {
-          const isUp = ifc.connectedTo && node.powerOn !== false;
-          const borderCol = isUp ? '#22c55e' : '#334155';
-          const bgCol = isUp ? 'rgba(34,197,94,0.16)' : '#020617';
-          return `<button type="button" class="rack3d-port-btn" data-port="${pName}" title="${pName}${ifc.connectedTo ? ' (Conectado)' : ' (Libre)'}" style="padding:2px 6px;font-size:9.5px;font-family:monospace;border-radius:3px;border:1px solid ${borderCol};background:${bgCol};color:#e2e8f0;cursor:pointer">${pName}</button>`;
-        }).join('');
-
-        card.innerHTML = `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <span style="font-size:9px;font-weight:800;padding:2px 6px;border-radius:3px;background:${accentColor}22;color:${accentColor};border:1px solid ${accentColor}55;white-space:nowrap">${badgeText}</span>
-              <div style="min-width:0">
-                <div style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${node.name || 'Dispositivo'}</div>
-                <div style="font-size:10px;color:#94a3b8;font-family:monospace">${node.modelName || node.type} • ${uLabel}</div>
-              </div>
-            </div>
-            <button type="button" class="rack3d-pwr-btn" style="padding:4px 8px;border-radius:4px;border:1px solid ${node.powerOn !== false ? '#22c55e' : '#ef4444'};background:${node.powerOn !== false ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'};color:${node.powerOn !== false ? '#4ade80' : '#f87171'};font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap">
-              ${node.powerOn !== false ? '● PWR ON' : '○ PWR OFF'}
-            </button>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px">${portsHtml}${ifaces.length > 12 ? `<span style="font-size:9.5px;color:#64748b;padding:2px 4px">+${ifaces.length - 12} más</span>` : ''}</div>
-          <div style="display:flex;justify-content:flex-end">
-            <button type="button" class="rack3d-open-btn" style="padding:4px 10px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:10.5px;cursor:pointer">⚙️ Abrir Consola / Puertos</button>
-          </div>
-        `;
-
-        card.querySelector('.rack3d-pwr-btn')?.addEventListener('click', () => {
-          node.powerOn = node.powerOn === false;
-          this.renderRackCabinet3D();
-          window.app?.canvasRenderer?.render?.();
-        });
-
-        card.querySelectorAll('.rack3d-port-btn').forEach(pBtn => {
-          pBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const pName = pBtn.dataset.port;
-            if (typeof this.showPortPopover === 'function') {
-              this.showPortPopover(node, pName, e.clientX, e.clientY);
-            }
-          });
-        });
-
-        card.querySelector('.rack3d-open-btn')?.addEventListener('click', () => {
-          if (window.app?.openDeviceDialog) window.app.openDeviceDialog(node);
-          else window.app?.deviceDialog?.openWindow?.(node);
-        });
-
-        sidePanel.appendChild(card);
-      });
-    }
-
-    splitBody.appendChild(viewport);
-    splitBody.appendChild(sidePanel);
-    wrapper.appendChild(splitBody);
+    wrapper.appendChild(viewport);
     this.container.appendChild(wrapper);
 
     // 3. Initialize Three.js WebGL Scene with Blender GLB Model
@@ -1255,8 +1195,12 @@ class PhysicalViewRenderer {
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
       controls.enableZoom = true;
-      controls.minDistance = 0.6;
-      controls.maxDistance = 15;
+      controls.zoomToCursor = true;
+      controls.zoomSpeed = 1.25;
+      controls.minDistance = 0.25;
+      controls.maxDistance = 12;
+      controls.maxPolarAngle = Math.PI * 0.48;
+      controls.enablePan = true;
       controls.target.set(0, 1.0, 0);
       controls.update();
 
@@ -1304,9 +1248,90 @@ class PhysicalViewRenderer {
 
           scene.add(model);
           const fitBox = new THREE.Box3().setFromObject(model);
+          const fitSize = fitBox.getSize(new THREE.Vector3());
           const fitCenter = fitBox.getCenter(new THREE.Vector3());
+
+          // Mount 3D Rack Unit meshes directly inside the Blender cabinet
+          const unitMeshes = [];
+          const rackInnerW = Math.max(0.45, fitSize.x * 0.78);
+          const rackInnerD = Math.max(0.35, fitSize.z * 0.72);
+          let cursorY = fitBox.max.y - fitSize.y * 0.12;
+
+          rackNodes.forEach((node) => {
+            const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
+            const isSwitch = (node.category === 'switches') || nType.includes('switch');
+            const isRouter = !isSwitch && ((node.category === 'routers') || nType.includes('router') || node.layer === 3);
+            const unitH = isSwitch ? 0.055 : 0.085;
+            const accentHex = isRouter ? '#ea7600' : (isSwitch ? '#22c55e' : '#a855f7');
+
+            const cvs = document.createElement('canvas');
+            cvs.width = 512;
+            cvs.height = 96;
+            const ctx = cvs.getContext('2d');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, 512, 96);
+            ctx.fillStyle = accentHex;
+            ctx.fillRect(0, 0, 10, 96);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1, 1, 510, 94);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.fillText(node.name || 'Dispositivo', 22, 34);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '16px monospace';
+            ctx.fillText(node.modelName || node.type || 'Cisco', 22, 62);
+
+            const isBooting = Boolean(node.booting);
+            const isOn = node.powerOn !== false;
+            ctx.fillStyle = isBooting ? '#f59e0b' : (isOn ? '#22c55e' : '#ef4444');
+            ctx.beginPath();
+            ctx.arc(478, 30, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            const ifaces = Object.values(node.interfaces || {}).slice(0, 10);
+            ifaces.forEach((ifc, idx) => {
+              const px = 220 + idx * 24;
+              ctx.fillStyle = (isOn && !isBooting && ifc.connectedTo) ? '#22c55e' : '#1e293b';
+              ctx.fillRect(px, 50, 16, 16);
+              ctx.strokeStyle = '#475569';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(px, 50, 16, 16);
+            });
+
+            const tex = new THREE.CanvasTexture(cvs);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+            const frontMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.2, roughness: 0.5 });
+            const unitMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(rackInnerW, unitH, rackInnerD),
+              [bodyMat, bodyMat, bodyMat, bodyMat, frontMat, bodyMat]
+            );
+            unitMesh.position.set(fitCenter.x, cursorY - unitH / 2, fitCenter.z);
+            unitMesh.userData.node = node;
+            scene.add(unitMesh);
+            unitMeshes.push(unitMesh);
+            cursorY -= (unitH + 0.015);
+          });
+
+          const raycaster = new THREE.Raycaster();
+          const mouseVec = new THREE.Vector2();
+          renderer.domElement.addEventListener('dblclick', (ev) => {
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouseVec.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+            mouseVec.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouseVec, camera);
+            const hits = raycaster.intersectObjects(unitMeshes, false);
+            if (hits.length > 0 && hits[0].object?.userData?.node) {
+              const targetNode = hits[0].object.userData.node;
+              if (window.app?.openDeviceDialog) window.app.openDeviceDialog(targetNode);
+              else window.app?.deviceDialog?.openWindow?.(targetNode);
+            }
+          });
+
           defaultTarget.copy(fitCenter);
-          defaultCamPos.set(fitCenter.x + 2.1, fitCenter.y + 0.4, fitCenter.z + 3.1);
+          defaultCamPos.set(fitCenter.x + 1.8, fitCenter.y + 0.35, fitCenter.z + 2.8);
           camera.position.copy(defaultCamPos);
           controls.target.copy(defaultTarget);
           controls.update();

@@ -2676,7 +2676,6 @@ input:checked+.slider:before {
 
 .rack-chassis:hover {
   border-color: #64748b;
-  transform: translateY(-1px);
 }
 
 .rack-chassis.active {
