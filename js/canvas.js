@@ -3310,14 +3310,14 @@ class CanvasRenderer {
       const isPhone = (key === 'ip_phone' || key === 'voip_phone');
       const isIoT = key.startsWith('iot_');
 
-      let targetW = 76 * scale;
-      if (isRack) targetW = 56 * scale;
-      else if (isTower) targetW = 60 * scale;
-      else if (isPhone) targetW = 64 * scale;
-      else if (isIoT) targetW = 66 * scale;
+      let targetW = 104 * scale;
+      if (isRack) targetW = 72 * scale;
+      else if (isTower) targetW = 76 * scale;
+      else if (isPhone) targetW = 80 * scale;
+      else if (isIoT) targetW = 84 * scale;
 
       const targetH = (img.naturalHeight / img.naturalWidth) * targetW;
-      const drawY = isRack ? (cy - targetH / 2 - 6 * scale) : (isTower ? (cy - targetH / 2 - 10 * scale) : (cy - targetH / 2));
+      const drawY = isRack ? (cy - targetH / 2 - 16 * scale) : (isTower ? (cy - targetH / 2 - 18 * scale) : (cy - targetH / 2 - 14 * scale));
 
       // Coordenadas redondeadas para eliminar aliasing y desenfoque por subpíxeles
       ctx.drawImage(img, Math.round(cx - targetW / 2), Math.round(drawY), Math.round(targetW), Math.round(targetH));
@@ -3402,9 +3402,9 @@ class CanvasRenderer {
 
   _drawNode3DBadge(ctx, cx, cy, node, selected) {
     const scale = this.deviceScale || 1.0;
-    const badgeY = cy + Math.round(24 * scale);
-    const badgeW = Math.round(96 * scale);
-    const badgeH = Math.round(20 * scale);
+    const badgeY = cy + Math.round(28 * scale);
+    const badgeW = Math.round(134 * scale);
+    const badgeH = Math.round(22 * scale);
     const bx = cx - badgeW / 2;
     const by = badgeY;
 
@@ -3436,7 +3436,7 @@ class CanvasRenderer {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let displayName = node.name || 'Nodo';
-    if (displayName.length > 13) displayName = displayName.substring(0, 12) + '…';
+    if (displayName.length > 21) displayName = displayName.substring(0, 20) + '…';
     ctx.fillText(displayName, dotX + Math.round(7 * scale), by + 7.5 * scale);
 
     // Dirección IP o Estado de Encendido

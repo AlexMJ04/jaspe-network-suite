@@ -1118,6 +1118,11 @@ class PhysicalViewRenderer {
       cancelAnimationFrame(this._rack3dAnimId);
       this._rack3dAnimId = null;
     }
+    if (this._rack3dRenderer) {
+      try { this._rack3dRenderer.forceContextLoss?.(); } catch (_) { }
+      try { this._rack3dRenderer.dispose?.(); } catch (_) { }
+      this._rack3dRenderer = null;
+    }
 
     const wrapper = document.createElement('div');
     wrapper.className = 'rack-3d-wrapper';
@@ -1202,10 +1207,11 @@ class PhysicalViewRenderer {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x090d16);
 
-      const camera = new THREE.PerspectiveCamera(42, width / height, 0.05, 100);
-      camera.position.set(2.4, 1.8, 3.6);
+      const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 100);
+      camera.position.set(0, 1.0, 1.15);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      this._rack3dRenderer = renderer;
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1216,11 +1222,12 @@ class PhysicalViewRenderer {
       controls.dampingFactor = 0.08;
       controls.enableZoom = true;
       controls.zoomToCursor = true;
-      controls.zoomSpeed = 1.25;
+      controls.zoomSpeed = 1.15;
       controls.minDistance = 0.25;
-      controls.maxDistance = 12;
+      controls.maxDistance = 1.65;
       controls.maxPolarAngle = Math.PI * 0.48;
-      controls.enablePan = true;
+      controls.minPolarAngle = Math.PI * 0.15;
+      controls.enablePan = false;
       controls.target.set(0, 1.0, 0);
       controls.update();
 
@@ -1283,10 +1290,9 @@ class PhysicalViewRenderer {
 
           // Mount REAL Blender 3D Device Models snugly inside the cabinet rails
           const unitMeshes = [];
-          const unitLedMap = new Map();
-          const rackInnerW = Math.max(0.18, fitSize.x * 0.54);
-          const rackInnerD = Math.max(0.16, fitSize.z * 0.56);
-          let cursorY = fitBox.max.y - fitSize.y * 0.08;
+          const rackInnerW = Math.max(0.16, fitSize.x * 0.44);
+          const rackInnerD = Math.max(0.15, fitSize.z * 0.50);
+          let cursorY = fitBox.max.y - fitSize.y * 0.035;
 
           const mountAllRackDevices = async () => {
             for (const node of rackNodes) {
@@ -1294,7 +1300,7 @@ class PhysicalViewRenderer {
               const isSwitch = (node.category === 'switches') || nType.includes('switch');
               const unitH = isSwitch ? Math.max(0.036, fitSize.y * 0.032) : Math.max(0.054, fitSize.y * 0.048);
               const slotY = cursorY - unitH / 2;
-              cursorY -= (unitH + 0.012);
+              cursorY -= (unitH + 0.008);
 
               const unitGroup = new THREE.Group();
               unitGroup.position.set(fitCenter.x, slotY, fitCenter.z);
@@ -1307,16 +1313,12 @@ class PhysicalViewRenderer {
                 const devClone = devScene.clone(true);
                 const db = new THREE.Box3().setFromObject(devClone);
                 const ds = db.getSize(new THREE.Vector3());
-                const dc = db.getCenter(new THREE.Vector3());
-                const sx = rackInnerW / (ds.x || 1);
-                const sy = unitH / (ds.y || 1);
-                const sz = rackInnerD / (ds.z || 1);
-                const uniformScale = Math.min(sx, sy, sz);
-                devClone.scale.set(
-                  Math.min(sx, uniformScale * 1.6),
-                  Math.min(sy, uniformScale * 1.35),
-                  Math.min(sz, uniformScale * 1.6)
+                const uniformScale = Math.min(
+                  rackInnerW / (ds.x || 1),
+                  unitH / (ds.y || 1),
+                  rackInnerD / (ds.z || 1)
                 );
+                devClone.scale.setScalar(uniformScale);
                 devClone.updateMatrixWorld(true);
                 const nb = new THREE.Box3().setFromObject(devClone);
                 const nc = nb.getCenter(new THREE.Vector3());
@@ -1332,30 +1334,13 @@ class PhysicalViewRenderer {
                 unitGroup.add(fallbackMesh);
               }
 
-              // Status LED on front-right of unit
-              const isBooting = (node.bootState === 'booting') || Boolean(node.booting);
-              const isOn = Boolean(node.powerOn) && !isBooting;
-              const ledMat = new THREE.MeshBasicMaterial({ color: isBooting ? 0xf59e0b : (isOn ? 0x22c55e : 0xef4444) });
-              const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 10), ledMat);
-              ledMesh.position.set(rackInnerW * 0.44, 0, rackInnerD * 0.52);
-              ledMesh.userData.node = node;
-              unitGroup.add(ledMesh);
-              unitLedMap.set(node.id, ledMat);
-
               scene.add(unitGroup);
               unitMeshes.push(unitGroup);
             }
           };
           mountAllRackDevices();
 
-          this.update3DDeviceState = (targetNode) => {
-            const ledMat = unitLedMap.get(targetNode?.id);
-            if (ledMat) {
-              const isBooting = (targetNode.bootState === 'booting') || Boolean(targetNode.booting);
-              const isOn = Boolean(targetNode.powerOn) && !isBooting;
-              ledMat.color.setHex(isBooting ? 0xf59e0b : (isOn ? 0x22c55e : 0xef4444));
-            }
-          };
+          this.update3DDeviceState = () => {};
 
           const raycaster = new THREE.Raycaster();
           const mouseVec = new THREE.Vector2();
@@ -1373,7 +1358,7 @@ class PhysicalViewRenderer {
           });
 
           defaultTarget.copy(fitCenter);
-          defaultCamPos.set(fitCenter.x, fitCenter.y + 0.08, fitCenter.z + 1.85);
+          defaultCamPos.set(fitCenter.x, fitCenter.y + 0.04, fitCenter.z + 1.08);
           camera.position.copy(defaultCamPos);
           controls.target.copy(defaultTarget);
           controls.update();
@@ -1441,7 +1426,9 @@ class PhysicalViewRenderer {
 
       const animate = () => {
         if (!viewport.isConnected) {
-          renderer.dispose();
+          try { renderer.forceContextLoss?.(); } catch (_) { }
+          try { renderer.dispose?.(); } catch (_) { }
+          if (this._rack3dRenderer === renderer) this._rack3dRenderer = null;
           window.removeEventListener('resize', onResize);
           return;
         }

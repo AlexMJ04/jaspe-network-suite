@@ -2952,7 +2952,7 @@ class App {
 
     const powerBtn = document.getElementById('btn-hw-power-toggle');
 
-    powerBtn.addEventListener('click', () => {
+    powerBtn?.addEventListener('click', () => {
 
       this.toggleNodePower(this.selectedNode);
 

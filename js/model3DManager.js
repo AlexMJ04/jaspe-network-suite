@@ -265,20 +265,20 @@
       const THREE = window.THREE;
       try {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        renderer.setSize(384, 384);
+        renderer.setSize(512, 512);
         renderer.setPixelRatio(1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.setClearColor(0x000000, 0);
 
         const scene = new THREE.Scene();
-        scene.add(new THREE.AmbientLight(0xffffff, 1.35));
-        const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9);
+        scene.add(new THREE.AmbientLight(0xffffff, 1.75));
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x475569, 1.15);
         scene.add(hemi);
-        const dir1 = new THREE.DirectionalLight(0xffffff, 1.8);
-        dir1.position.set(4, 6, 5);
+        const dir1 = new THREE.DirectionalLight(0xffffff, 2.2);
+        dir1.position.set(3.5, 5.5, 6);
         scene.add(dir1);
-        const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.7);
-        dir2.position.set(-4, 3, -3);
+        const dir2 = new THREE.DirectionalLight(0xe0f2fe, 1.25);
+        dir2.position.set(-4, 3, 4);
         scene.add(dir2);
 
         const cam = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
@@ -303,7 +303,7 @@
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.65 / maxDim;
+        const scale = 1.18 / maxDim;
         clone.scale.setScalar(scale);
         clone.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
 
@@ -311,12 +311,12 @@
         holder.add(clone);
         this._offscreenScene.add(holder);
 
-        // 1. Isometric 3D snapshot for Logical Canvas 3D Mode
+        // 1. Isometric 3D snapshot for Logical Canvas 3D Mode (unclipped, bright front-3/4 angle)
         if (!this.isoSnapshotCache.has(filename)) {
-          renderer.setSize(384, 384);
+          renderer.setSize(512, 512);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
-          this._offscreenCam.position.set(1.65, 1.25, 2.15);
+          this._offscreenCam.position.set(1.35, 0.92, 2.35);
           this._offscreenCam.lookAt(0, 0, 0);
           renderer.render(this._offscreenScene, this._offscreenCam);
           const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -656,7 +656,9 @@
 
         const animate = () => {
           if (!canvasHost.isConnected) {
-            renderer?.dispose?.();
+            try { renderer?.forceContextLoss?.(); } catch (_) { }
+            try { renderer?.dispose?.(); } catch (_) { }
+            renderer = null;
             return;
           }
           animId = requestAnimationFrame(animate);
@@ -668,7 +670,9 @@
         faceplateEl._jaspePhys3dCleanup = () => {
           if (animId) cancelAnimationFrame(animId);
           canvasHost.removeEventListener('wheel', onWheel);
-          renderer?.dispose?.();
+          try { renderer?.forceContextLoss?.(); } catch (_) { }
+          try { renderer?.dispose?.(); } catch (_) { }
+          renderer = null;
         };
       };
 
@@ -686,7 +690,7 @@
         app?._showToast?.('⚠️ Apaga el equipo antes de instalar un módulo de expansión.', 'warning');
         return;
       }
-      const specs = window.HARDWARE_MODULES || {};
+      const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
       const modSpec = specs[modKey];
       slot.module = modKey;
       if (!Array.isArray(node.installedModules)) node.installedModules = [];
@@ -733,7 +737,7 @@
 
     _openSlotModulePicker(anchorEl, node, slot, app, faceplateEl, modulesContainer) {
       document.getElementById('phys3d-slot-picker')?.remove();
-      const specs = window.HARDWARE_MODULES || {};
+      const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
       const allowed = Array.isArray(slot.allowed) && slot.allowed.length > 0
         ? slot.allowed
         : Object.keys(specs);
@@ -766,7 +770,7 @@
     }
 
     _renderDraggableModuleCards(container, node, app, faceplateEl) {
-      const specs = window.HARDWARE_MODULES || {};
+      const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
       const slots = Array.isArray(node.slots) ? node.slots : [];
       const compatSet = new Set();
       slots.forEach(s => {
