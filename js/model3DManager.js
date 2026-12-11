@@ -1,0 +1,809 @@
+/**
+ * ============================================================================
+ * JASPE NETWORK SUITE - UNIFIED 3D MODEL MANAGER (THREE.JS + BLENDER GLB)
+ * - Instant startup preloading for all 73 Blender .glb models
+ * - Shared offscreen WebGL snapshot generator for 512x512 Logical 3D Canvas & Module Cards
+ * - Interactive Physical 3D Device Viewer (Front/Rear flip, zoom-to-cursor, on-device Power,
+ *   drag-and-drop & click-to-install expansion modules, interactive ports)
+ * ============================================================================
+ */
+(function (window) {
+  'use strict';
+
+  const MODEL_BASE_PATH = 'assets/models/';
+
+  const ALL_GLB_FILES = [
+    'rack_19in_42u_cabinet.glb',
+    'ROUTER_1941_4321_4331_1841_GENERIC_EMPTY.glb',
+    'ROUTER_2911_2901_2811.glb',
+    'ROUTER_819_829_CGR1240.glb',
+    'SWITCH_2960_3560_3650_2950.glb',
+    'SWITCH_IE3000_IE2000.glb',
+    'SWITCH_GENERIC_EMPTY.glb',
+    'SERVER_WEB_DHCP_PT_MERAKI.glb',
+    'PC.glb',
+    'LAPTOP.glb',
+    'PRINTER.glb',
+    'SMART_TV.glb',
+    'CCTV_CAMERA.glb',
+    'SMARTPHONE.glb',
+    'TABLET.glb',
+    'IP_PHONE.glb',
+    'ANALOG_PHONE.glb',
+    'VOIP_ATA.glb',
+    'FIREWALL_ASA.glb',
+    'FIREWALL_ASA_5505.glb',
+    'FORTIGATE_NGFW.glb',
+    'MERAKI_MX64.glb',
+    'HOME_ROUTER.glb',
+    'WIFI_ROUTER_GENERIC_TENDA_MERCUSYS.glb',
+    'AP_9115_AIRONET_LAP.glb',
+    'AP_PT_A_N.glb',
+    'WLC_3504_2504.glb',
+    'HUB_GENERIC.glb',
+    'BRIDGE_REPEATER_PT.glb',
+    'CLOUD_PT.glb',
+    'CLOUD_EMPTY.glb',
+    'CELL_TOWER.glb',
+    'CO_SERVER.glb',
+    'MODEM_CABLE.glb',
+    'MODEM_DSL.glb',
+    'COAXIAL_SPLITTER.glb',
+    'SNIFFER_PT.glb',
+    'EMI_SOURCE.glb',
+    'HWIC-2T.glb',
+    'HWIC-4ESW.glb',
+    'WIC-1T.glb',
+    'GLC-LH-SMD.glb',
+    'GLC-SX-MM.glb',
+    'GLC-T.glb',
+    'COVER-PLATE.glb',
+    'PT-HOST-NM-1CGE.glb',
+    'PT-HOST-NM-1FFE.glb',
+    'PT-HOST-NM-1FGE.glb',
+    'PT-HOST-NM-1W.glb',
+    'PT-LAPTOP-NM-1CGE.glb',
+    'WPC300N.glb',
+    'IOT_ACTUATOR.glb',
+    'IOT_BATTERY.glb',
+    'IOT_DOOR.glb',
+    'IOT_FAN.glb',
+    'IOT_GARAGE.glb',
+    'IOT_LAMP.glb',
+    'IOT_MCU.glb',
+    'IOT_MOTION.glb',
+    'IOT_POWER_METER.glb',
+    'IOT_RFID.glb',
+    'IOT_SBC.glb',
+    'IOT_SENSOR.glb',
+    'IOT_SIREN.glb',
+    'IOT_SMOKE.glb',
+    'IOT_SOLAR.glb',
+    'IOT_SPRINKLER.glb',
+    'IOT_STREET_LAMP.glb',
+    'IOT_THERMOSTAT.glb',
+    'IOT_TRAFFIC_LIGHT.glb',
+    'IOT_VALVE.glb',
+    'IOT_WIND.glb',
+    'IOT_WINDOW.glb'
+  ];
+
+  const MODULE_GLB_MAP = {
+    'HWIC-2T': 'HWIC-2T.glb',
+    'HWIC-4ESW': 'HWIC-4ESW.glb',
+    'WIC-1T': 'WIC-1T.glb',
+    'WIC-2T': 'HWIC-2T.glb',
+    'GLC-LH-SMD': 'GLC-LH-SMD.glb',
+    'GLC-SX-MM': 'GLC-SX-MM.glb',
+    'GLC-T': 'GLC-T.glb',
+    'COVER-PLATE': 'COVER-PLATE.glb',
+    'PT-HOST-NM-1CGE': 'PT-HOST-NM-1CGE.glb',
+    'PT-HOST-NM-1FFE': 'PT-HOST-NM-1FFE.glb',
+    'PT-HOST-NM-1FGE': 'PT-HOST-NM-1FGE.glb',
+    'PT-HOST-NM-1W': 'PT-HOST-NM-1W.glb',
+    'PT-LAPTOP-NM-1CGE': 'PT-LAPTOP-NM-1CGE.glb',
+    'WPC300N': 'WPC300N.glb'
+  };
+
+  class Model3DManager {
+    constructor() {
+      this.glbCache = new Map();        // filename -> THREE.Group
+      this.loadingPromises = new Map(); // filename -> Promise<THREE.Group>
+      this.isoSnapshotCache = new Map();// filename -> HTMLImageElement (512x512)
+      this.frontSnapshotCache = new Map(); // filename -> dataURL (256x128)
+      this._offscreenRenderer = null;
+      this._offscreenScene = null;
+      this._offscreenCam = null;
+      this._preloadStarted = false;
+    }
+
+    resolveGlbForModule(moduleKey) {
+      if (!moduleKey) return 'COVER-PLATE.glb';
+      const k = String(moduleKey).trim().toUpperCase();
+      if (MODULE_GLB_MAP[k]) return MODULE_GLB_MAP[k];
+      if (k.includes('HWIC-2T') || k.includes('2T')) return 'HWIC-2T.glb';
+      if (k.includes('HWIC-4ESW') || k.includes('4ESW') || k.includes('ESW')) return 'HWIC-4ESW.glb';
+      if (k.includes('WIC-1T') || k.includes('1T')) return 'WIC-1T.glb';
+      if (k.includes('GLC-LH')) return 'GLC-LH-SMD.glb';
+      if (k.includes('GLC-SX')) return 'GLC-SX-MM.glb';
+      if (k.includes('GLC-T')) return 'GLC-T.glb';
+      if (k.includes('WPC300')) return 'WPC300N.glb';
+      if (k.includes('LAPTOP')) return 'PT-LAPTOP-NM-1CGE.glb';
+      if (k.includes('1W')) return 'PT-HOST-NM-1W.glb';
+      if (k.includes('1FGE')) return 'PT-HOST-NM-1FGE.glb';
+      if (k.includes('1FFE')) return 'PT-HOST-NM-1FFE.glb';
+      if (k.includes('1CGE')) return 'PT-HOST-NM-1CGE.glb';
+      return 'COVER-PLATE.glb';
+    }
+
+    resolveGlbForNode(node) {
+      if (!node) return 'PC.glb';
+      const t = (node.type || node.deviceType || '').toLowerCase();
+      const m = (node.modelName || node.modelId || '').toLowerCase();
+      const n = (node.name || '').toLowerCase();
+      const cat = (node.category || '').toLowerCase();
+      const all = `${t} ${m} ${n}`;
+
+      // IoT devices
+      if (t.includes('iot_door') || n.includes('puerta')) return 'IOT_DOOR.glb';
+      if (t.includes('iot_garage') || n.includes('garaje')) return 'IOT_GARAGE.glb';
+      if (t.includes('iot_fan') || n.includes('ventilador')) return 'IOT_FAN.glb';
+      if (t.includes('iot_street_lamp')) return 'IOT_STREET_LAMP.glb';
+      if (t.includes('iot_lamp') || n.includes('lámpara') || n.includes('lampara')) return 'IOT_LAMP.glb';
+      if (t.includes('iot_motion') || n.includes('movimiento')) return 'IOT_MOTION.glb';
+      if (t.includes('iot_smoke') || n.includes('humo')) return 'IOT_SMOKE.glb';
+      if (t.includes('iot_thermostat') || n.includes('termostato')) return 'IOT_THERMOSTAT.glb';
+      if (t.includes('iot_window') || n.includes('ventana')) return 'IOT_WINDOW.glb';
+      if (t.includes('iot_sprinkler') || n.includes('aspersor')) return 'IOT_SPRINKLER.glb';
+      if (t.includes('iot_valve') || n.includes('válvula') || n.includes('valvula')) return 'IOT_VALVE.glb';
+      if (t.includes('iot_mcu') || all.includes('mcu')) return 'IOT_MCU.glb';
+      if (t.includes('iot_sbc') || all.includes('sbc')) return 'IOT_SBC.glb';
+      if (t.includes('iot_battery') || n.includes('batería') || n.includes('bateria')) return 'IOT_BATTERY.glb';
+      if (t.includes('iot_siren') || n.includes('sirena')) return 'IOT_SIREN.glb';
+      if (t.includes('iot_solar')) return 'IOT_SOLAR.glb';
+      if (t.includes('iot_power_meter') || n.includes('medidor')) return 'IOT_POWER_METER.glb';
+      if (t.includes('iot_rfid')) return 'IOT_RFID.glb';
+      if (t.includes('iot_traffic_light') || n.includes('semáforo') || n.includes('semaforo')) return 'IOT_TRAFFIC_LIGHT.glb';
+      if (t.includes('iot_wind') || n.includes('eólica') || n.includes('eolica')) return 'IOT_WIND.glb';
+      if (t.includes('iot_actuator') || t === 'iotactuator') return 'IOT_ACTUATOR.glb';
+      if (t.includes('iot_sensor') || t === 'iotsensor') return 'IOT_SENSOR.glb';
+
+      // Security & Firewalls
+      if (all.includes('fortigate') || all.includes('ngfw')) return 'FORTIGATE_NGFW.glb';
+      if (all.includes('5505')) return 'FIREWALL_ASA_5505.glb';
+      if (all.includes('asa') || all.includes('firewall')) return 'FIREWALL_ASA.glb';
+      if (all.includes('meraki') && all.includes('mx')) return 'MERAKI_MX64.glb';
+
+      // Wireless & WLC
+      if (all.includes('wlc') || all.includes('3504') || all.includes('2504')) return 'WLC_3504_2504.glb';
+      if (all.includes('9115') || all.includes('aironet') || all.includes('lap')) return 'AP_9115_AIRONET_LAP.glb';
+      if (t === 'ap_pt' || t.includes('access_point') || t === 'ap' || all.includes('ap-pt')) return 'AP_PT_A_N.glb';
+      if (all.includes('tenda') || all.includes('mercusys') || all.includes('wrt') || all.includes('wireless_router')) return 'WIFI_ROUTER_GENERIC_TENDA_MERCUSYS.glb';
+      if (all.includes('home_router') || all.includes('home gateway')) return 'HOME_ROUTER.glb';
+
+      // Routers
+      if (cat === 'routers' || t.includes('router') || m.includes('router')) {
+        if (all.includes('2911') || all.includes('2901') || all.includes('2811')) return 'ROUTER_2911_2901_2811.glb';
+        if (all.includes('819') || all.includes('829') || all.includes('cgr')) return 'ROUTER_819_829_CGR1240.glb';
+        return 'ROUTER_1941_4321_4331_1841_GENERIC_EMPTY.glb';
+      }
+
+      // Switches / Hubs / Bridges
+      if (cat === 'switches' || t.includes('switch') || m.includes('switch')) {
+        if (all.includes('ie3000') || all.includes('ie2000') || all.includes('ie-')) return 'SWITCH_IE3000_IE2000.glb';
+        if (all.includes('empty') || all.includes('generic')) return 'SWITCH_GENERIC_EMPTY.glb';
+        return 'SWITCH_2960_3560_3650_2950.glb';
+      }
+      if (all.includes('hub')) return 'HUB_GENERIC.glb';
+      if (all.includes('bridge') || all.includes('repeater')) return 'BRIDGE_REPEATER_PT.glb';
+
+      // WAN / Cloud / Modems / Servers
+      if (all.includes('co_server') || all.includes('central office')) return 'CO_SERVER.glb';
+      if (all.includes('cell_tower') || all.includes('torre')) return 'CELL_TOWER.glb';
+      if (all.includes('cloud_empty')) return 'CLOUD_EMPTY.glb';
+      if (all.includes('cloud') || t === 'wan') return 'CLOUD_PT.glb';
+      if (all.includes('coaxial') || all.includes('splitter')) return 'COAXIAL_SPLITTER.glb';
+      if (all.includes('cable') && all.includes('modem')) return 'MODEM_CABLE.glb';
+      if (all.includes('dsl') || all.includes('modem')) return 'MODEM_DSL.glb';
+      if (all.includes('sniffer')) return 'SNIFFER_PT.glb';
+      if (all.includes('emi')) return 'EMI_SOURCE.glb';
+      if (cat === 'servers' || all.includes('server') || all.includes('servidor')) return 'SERVER_WEB_DHCP_PT_MERAKI.glb';
+
+      // End hosts
+      if (all.includes('cctv') || all.includes('camera') || all.includes('cámara') || all.includes('camara')) return 'CCTV_CAMERA.glb';
+      if (all.includes('smart_tv') || all.includes('smarttv') || all.includes('televisor') || t === 'tv') return 'SMART_TV.glb';
+      if (all.includes('laptop') || all.includes('portátil') || all.includes('portatil')) return 'LAPTOP.glb';
+      if (all.includes('printer') || all.includes('impresora')) return 'PRINTER.glb';
+      if (all.includes('smartphone') || all.includes('móvil') || all.includes('movil')) return 'SMARTPHONE.glb';
+      if (all.includes('tablet')) return 'TABLET.glb';
+      if (all.includes('ata') || all.includes('voip')) return 'VOIP_ATA.glb';
+      if (all.includes('analog')) return 'ANALOG_PHONE.glb';
+      if (all.includes('phone') || all.includes('teléfono') || all.includes('telefono')) return 'IP_PHONE.glb';
+
+      return 'PC.glb';
+    }
+
+    getGlb(filename) {
+      return this.glbCache.get(filename) || null;
+    }
+
+    getGlbAsync(filename) {
+      if (this.glbCache.has(filename)) {
+        return Promise.resolve(this.glbCache.get(filename));
+      }
+      if (this.loadingPromises.has(filename)) {
+        return this.loadingPromises.get(filename);
+      }
+      const p = new Promise((resolve) => {
+        const startLoad = () => {
+          const GLTFLoader = window.THREE_GLTFLoader;
+          if (!GLTFLoader) { resolve(null); return; }
+          const loader = new GLTFLoader();
+          loader.load(
+            MODEL_BASE_PATH + filename,
+            (gltf) => {
+              this.glbCache.set(filename, gltf.scene);
+              if (filename === 'rack_19in_42u_cabinet.glb') {
+                window.__cachedRackGlbScene = gltf.scene;
+              }
+              this._generateSnapshotsFor(filename, gltf.scene);
+              resolve(gltf.scene);
+            },
+            undefined,
+            () => resolve(null)
+          );
+        };
+        if (window.THREE && window.THREE_GLTFLoader) startLoad();
+        else window.addEventListener('three-ready', startLoad, { once: true });
+      });
+      this.loadingPromises.set(filename, p);
+      return p;
+    }
+
+    _ensureOffscreenRenderer() {
+      if (this._offscreenRenderer || !window.THREE) return this._offscreenRenderer;
+      const THREE = window.THREE;
+      try {
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        renderer.setSize(384, 384);
+        renderer.setPixelRatio(1);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.setClearColor(0x000000, 0);
+
+        const scene = new THREE.Scene();
+        scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+        const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9);
+        scene.add(hemi);
+        const dir1 = new THREE.DirectionalLight(0xffffff, 1.8);
+        dir1.position.set(4, 6, 5);
+        scene.add(dir1);
+        const dir2 = new THREE.DirectionalLight(0x93c5fd, 0.7);
+        dir2.position.set(-4, 3, -3);
+        scene.add(dir2);
+
+        const cam = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
+        this._offscreenRenderer = renderer;
+        this._offscreenScene = scene;
+        this._offscreenCam = cam;
+      } catch (e) {
+        console.warn('[Model3DManager] Offscreen WebGL unavailable:', e.message);
+      }
+      return this._offscreenRenderer;
+    }
+
+    _generateSnapshotsFor(filename, gltfScene) {
+      if (filename === 'rack_19in_42u_cabinet.glb') return;
+      const renderer = this._ensureOffscreenRenderer();
+      if (!renderer || !window.THREE) return;
+      const THREE = window.THREE;
+
+      try {
+        const clone = gltfScene.clone(true);
+        const box = new THREE.Box3().setFromObject(clone);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 1.65 / maxDim;
+        clone.scale.setScalar(scale);
+        clone.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+        const holder = new THREE.Group();
+        holder.add(clone);
+        this._offscreenScene.add(holder);
+
+        // 1. Isometric 3D snapshot for Logical Canvas 3D Mode
+        if (!this.isoSnapshotCache.has(filename)) {
+          renderer.setSize(384, 384);
+          this._offscreenCam.aspect = 1;
+          this._offscreenCam.updateProjectionMatrix();
+          this._offscreenCam.position.set(1.65, 1.25, 2.15);
+          this._offscreenCam.lookAt(0, 0, 0);
+          renderer.render(this._offscreenScene, this._offscreenCam);
+          const dataUrl = renderer.domElement.toDataURL('image/png');
+          const img = new Image();
+          img.src = dataUrl;
+          this.isoSnapshotCache.set(filename, img);
+        }
+
+        // 2. Front-facing snapshot for Expansion Modules
+        if (Object.values(MODULE_GLB_MAP).includes(filename) && !this.frontSnapshotCache.has(filename)) {
+          renderer.setSize(240, 110);
+          this._offscreenCam.aspect = 240 / 110;
+          this._offscreenCam.updateProjectionMatrix();
+          this._offscreenCam.position.set(0, 0.12, 1.9);
+          this._offscreenCam.lookAt(0, 0, 0);
+          renderer.render(this._offscreenScene, this._offscreenCam);
+          this.frontSnapshotCache.set(filename, renderer.domElement.toDataURL('image/png'));
+        }
+
+        this._offscreenScene.remove(holder);
+        if (window.app?.canvasRenderer?.viewMode === '3d') {
+          window.app.canvasRenderer.render();
+        }
+      } catch (e) {
+        // Non-fatal
+      }
+    }
+
+    getNode3DSnapshot(node) {
+      const file = this.resolveGlbForNode(node);
+      if (this.isoSnapshotCache.has(file)) {
+        return this.isoSnapshotCache.get(file);
+      }
+      this.getGlbAsync(file);
+      return null;
+    }
+
+    getModuleFrontSnapshot(moduleKey) {
+      const file = this.resolveGlbForModule(moduleKey);
+      if (this.frontSnapshotCache.has(file)) {
+        return this.frontSnapshotCache.get(file);
+      }
+      this.getGlbAsync(file);
+      return null;
+    }
+
+    preloadAllInBackground() {
+      if (this._preloadStarted) return;
+      this._preloadStarted = true;
+
+      const runQueue = async () => {
+        const concurrency = 4;
+        let idx = 0;
+        const worker = async () => {
+          while (idx < ALL_GLB_FILES.length) {
+            const file = ALL_GLB_FILES[idx++];
+            await this.getGlbAsync(file);
+          }
+        };
+        await Promise.all(Array.from({ length: concurrency }, worker));
+        window.dispatchEvent(new Event('jaspe-3d-models-ready'));
+      };
+
+      if (window.THREE && window.THREE_GLTFLoader) {
+        runQueue();
+      } else {
+        window.addEventListener('three-ready', runQueue, { once: true });
+      }
+    }
+
+    /**
+     * Renders the interactive Physical 3D Device Viewer inside `faceplateEl`
+     * - NO free rotation: strictly Front / Rear flip button (180 deg)
+     * - Mouse-wheel zoom-to-cursor ONLY while mouse is over the 3D viewport
+     * - Interactive Power Switch directly on the device (no topbar power button)
+     * - Dynamic 3D expansion modules mounted into slots + click & drag-and-drop
+     * - Interactive ports bar synced to all real node.interfaces
+     */
+    mountPhysical3DViewport(faceplateEl, node, app, modulesContainer) {
+      if (!faceplateEl || !node) return;
+      if (faceplateEl._jaspePhys3dCleanup) {
+        faceplateEl._jaspePhys3dCleanup();
+        faceplateEl._jaspePhys3dCleanup = null;
+      }
+
+      const file = this.resolveGlbForNode(node);
+      let isRearView = Boolean(faceplateEl._isRearView);
+      let zoomLevel = 1.0;
+      let panX = 0;
+      let panY = 0;
+
+      const isBooting = node.bootState === 'booting';
+      const isPowerOn = Boolean(node.powerOn) && !isBooting;
+      const pwrColor = isBooting ? '#f59e0b' : (isPowerOn ? '#22c55e' : '#ef4444');
+      const pwrLabel = isBooting ? (node.bootDots || 'Encendiendo...') : (isPowerOn ? 'ENCENDIDO' : 'APAGADO');
+
+      faceplateEl.innerHTML = `
+        <div class="phys3d-stage" style="position:relative;width:100%;height:290px;border-radius:8px;overflow:hidden;border:1px solid var(--blender-border,#334155);background:radial-gradient(circle at 50% 35%, var(--blender-dark-700,#1e293b) 0%, var(--blender-dark-900,#0b101b) 100%);display:flex;flex-direction:column;">
+          <div class="phys3d-canvas-host" style="flex:1;position:relative;width:100%;height:100%;cursor:zoom-in;"></div>
+
+          <!-- Top-right Flip Front/Rear Button (adapts to Light & Dark themes, matches app SVG palette) -->
+          <button type="button" class="phys3d-flip-btn" title="Voltear vista Frontal / Trasera" style="position:absolute;top:10px;right:10px;z-index:15;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,0.25);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+            </svg>
+            <span class="phys3d-flip-label">${isRearView ? 'Vista Trasera (Ver Frontal)' : 'Vista Frontal (Ver Trasera)'}</span>
+          </button>
+
+          <!-- Top-left Zoom Indicator -->
+          <div class="phys3d-zoom-pill" style="position:absolute;top:10px;left:10px;z-index:15;padding:4px 9px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,rgba(15,23,42,0.85));color:var(--text-secondary,#cbd5e1);font-size:10.5px;font-family:monospace;">
+            Zoom: 100%
+          </div>
+
+          <!-- Interactive On-Device Power Switch Overlay -->
+          <button type="button" class="phys3d-power-hotspot" title="Interruptor de Encendido / Apagado del dispositivo" style="position:absolute;bottom:10px;right:10px;z-index:15;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:1.5px solid ${pwrColor};background:var(--blender-dark-850,rgba(15,23,42,0.92));color:${pwrColor};font-size:10.5px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.35);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>
+            </svg>
+            <span class="phys3d-pwr-text">${pwrLabel}</span>
+          </button>
+
+          <!-- Interactive Slots Overlay (Dropzone + Click to expand compatible modules) -->
+          <div class="phys3d-slots-bar" style="position:absolute;bottom:10px;left:10px;z-index:15;display:flex;flex-wrap:wrap;gap:6px;max-width:72%;"></div>
+        </div>
+
+        <!-- Interactive Ports Strip (All real device interfaces + rear Console/Aux when flipped) -->
+        <div class="phys3d-ports-strip" style="margin-top:8px;padding:8px 10px;border-radius:6px;border:1px solid var(--blender-border,#334155);background:var(--blender-dark-850,#0f172a);display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
+      `;
+
+      const stage = faceplateEl.querySelector('.phys3d-stage');
+      const canvasHost = faceplateEl.querySelector('.phys3d-canvas-host');
+      const flipBtn = faceplateEl.querySelector('.phys3d-flip-btn');
+      const flipLbl = faceplateEl.querySelector('.phys3d-flip-label');
+      const zoomPill = faceplateEl.querySelector('.phys3d-zoom-pill');
+      const pwrBtn = faceplateEl.querySelector('.phys3d-power-hotspot');
+      const slotsBar = faceplateEl.querySelector('.phys3d-slots-bar');
+      const portsStrip = faceplateEl.querySelector('.phys3d-ports-strip');
+
+      // Power click directly on device
+      pwrBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        app?.toggleNodePower?.(node);
+        setTimeout(() => app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer), 60);
+      });
+
+      // Render Interactive Slots (Drag-and-drop target + Click to pick module)
+      const renderSlots = () => {
+        if (!slotsBar) return;
+        const slots = Array.isArray(node.slots) ? node.slots : [];
+        if (slots.length === 0) {
+          slotsBar.innerHTML = '';
+          return;
+        }
+        slotsBar.innerHTML = '';
+        slots.forEach((slot, sIdx) => {
+          const hasMod = Boolean(slot.module);
+          const chip = document.createElement('div');
+          chip.className = `phys3d-slot-chip ${hasMod ? 'filled' : 'empty'}`;
+          chip.dataset.slotIndex = String(sIdx);
+          chip.style.cssText = `padding:4px 8px;border-radius:5px;font-size:10px;font-family:monospace;font-weight:700;cursor:pointer;border:1.5px ${hasMod ? 'solid #ea7600' : 'dashed #64748b'};background:var(--blender-dark-800,rgba(15,23,42,0.9));color:${hasMod ? '#ea7600' : 'var(--text-secondary,#cbd5e1)'};transition:border-color 0.15s;`;
+          chip.title = hasMod
+            ? `Ranura ${slot.name}: ${slot.module} (Clic para retirar; el equipo debe estar apagado)`
+            : `Ranura libre ${slot.name}: Arrastra un módulo aquí o haz clic para elegir`;
+          chip.textContent = hasMod ? `🧩 ${slot.name}: ${slot.module} ✕` : `＋ ${slot.name} (Vacía)`;
+
+          chip.addEventListener('dragover', (ev) => {
+            ev.preventDefault();
+            chip.style.borderColor = '#22c55e';
+          });
+          chip.addEventListener('dragleave', () => {
+            chip.style.borderColor = hasMod ? '#ea7600' : '#64748b';
+          });
+          chip.addEventListener('drop', (ev) => {
+            ev.preventDefault();
+            chip.style.borderColor = hasMod ? '#ea7600' : '#64748b';
+            const modKey = ev.dataTransfer?.getData('text/plain');
+            if (modKey && !hasMod) {
+              this._installModuleIntoSlot(node, slot, modKey, app, faceplateEl, modulesContainer);
+            }
+          });
+
+          chip.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (hasMod) {
+              this._removeModuleFromSlot(node, slot, app, faceplateEl, modulesContainer);
+            } else {
+              this._openSlotModulePicker(chip, node, slot, app, faceplateEl, modulesContainer);
+            }
+          });
+          slotsBar.appendChild(chip);
+        });
+      };
+      renderSlots();
+
+      // Render Interactive Ports Strip
+      const renderPorts = () => {
+        if (!portsStrip) return;
+        const ifaces = Object.entries(node.interfaces || {});
+        const rearOnly = isRearView;
+        const filtered = ifaces.filter(([pName]) => {
+          const lp = pName.toLowerCase();
+          const isRearPort = lp.includes('console') || lp.includes('aux') || lp.includes('mgmt') || lp.includes('serial');
+          return rearOnly ? true : !lp.includes('console') && !lp.includes('aux');
+        });
+        const list = filtered.length > 0 ? filtered : ifaces;
+        portsStrip.innerHTML = `<span style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-right:4px">${rearOnly ? '🔌 Puertos (Trasera / Consola / Todos):' : '🔌 Puertos Activos:'}</span>`;
+        list.forEach(([pName, ifc]) => {
+          const isConn = Boolean(ifc?.connectedTo);
+          const isUp = isPowerOn && isConn && ifc?.status !== 'DOWN';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.style.cssText = `display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:4px;font-size:10px;font-family:monospace;cursor:pointer;border:1px solid ${isUp ? '#22c55e' : (isConn ? '#f59e0b' : 'var(--blender-border,#475569)')};background:var(--blender-dark-900,#020617);color:var(--text-primary,#e2e8f0);`;
+          btn.title = isConn ? `${pName} (Conectado) - Clic para administrar o cambiar puerto` : `${pName} (Libre) - Clic para conectar`;
+          btn.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${isUp ? '#22c55e' : (isConn ? '#f59e0b' : '#64748b')}"></span><span>${pName}</span>`;
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (app?.physicalRenderer?.showPortPopover) {
+              app.physicalRenderer.showPortPopover(node, pName, ev.clientX, ev.clientY);
+            }
+          });
+          portsStrip.appendChild(btn);
+        });
+      };
+      renderPorts();
+
+      // Render Three.js 3D Model (Fixed Front/Rear view, NO free rotation, zoom-to-cursor on hover)
+      let animId = null;
+      let renderer = null;
+      const init3D = () => {
+        const THREE = window.THREE;
+        if (!THREE || !canvasHost.isConnected) return;
+
+        const w = canvasHost.clientWidth || 620;
+        const h = canvasHost.clientHeight || 280;
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(32, w / h, 0.05, 50);
+        const baseZ = 2.45;
+        camera.position.set(0, 0.14, baseZ);
+        camera.lookAt(0, 0, 0);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.setClearColor(0x000000, 0);
+        canvasHost.innerHTML = '';
+        canvasHost.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+        scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9));
+        const d1 = new THREE.DirectionalLight(0xffffff, 1.8);
+        d1.position.set(3, 5, 5);
+        scene.add(d1);
+        const d2 = new THREE.DirectionalLight(0x93c5fd, 0.9);
+        d2.position.set(-3, 2, -4);
+        scene.add(d2);
+
+        const pivot = new THREE.Group();
+        pivot.rotation.y = isRearView ? Math.PI : 0;
+        scene.add(pivot);
+
+        let targetRotY = pivot.rotation.y;
+
+        this.getGlbAsync(file).then(async (gltfScene) => {
+          if (!gltfScene || !canvasHost.isConnected) return;
+          const model = gltfScene.clone(true);
+          const box = new THREE.Box3().setFromObject(model);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = 1.85 / maxDim;
+          model.scale.setScalar(scale);
+          model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+          pivot.add(model);
+
+          // Dynamically mount installed expansion module 3D models onto device slots
+          const slots = Array.isArray(node.slots) ? node.slots : [];
+          const filled = slots.filter(s => s.module);
+          if (filled.length > 0) {
+            model.updateMatrixWorld(true);
+            const mBox = new THREE.Box3().setFromObject(model);
+            const mSize = mBox.getSize(new THREE.Vector3());
+            for (let i = 0; i < filled.length; i++) {
+              const modFile = this.resolveGlbForModule(filled[i].module);
+              const modScene = await this.getGlbAsync(modFile);
+              if (modScene && canvasHost.isConnected) {
+                const modClone = modScene.clone(true);
+                const mb = new THREE.Box3().setFromObject(modClone);
+                const ms = mb.getSize(new THREE.Vector3());
+                const mc = mb.getCenter(new THREE.Vector3());
+                const mScale = (mSize.x * 0.22) / (Math.max(ms.x, ms.y, ms.z) || 1);
+                modClone.scale.setScalar(mScale);
+                const offsetX = -mSize.x * 0.25 + i * (mSize.x * 0.24);
+                modClone.position.set(
+                  offsetX - mc.x * mScale,
+                  -mc.y * mScale,
+                  mBox.max.z + 0.01 - mc.z * mScale
+                );
+                pivot.add(modClone);
+              }
+            }
+          }
+        });
+
+        // Flip Front / Rear (180 deg) - NO free rotation
+        flipBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          isRearView = !isRearView;
+          faceplateEl._isRearView = isRearView;
+          targetRotY = isRearView ? Math.PI : 0;
+          if (flipLbl) flipLbl.textContent = isRearView ? 'Vista Trasera (Ver Frontal)' : 'Vista Frontal (Ver Trasera)';
+          renderPorts();
+        });
+
+        // Zoom-to-cursor ONLY when mouse is over the device viewport
+        const onWheel = (e) => {
+          e.preventDefault();
+          const rect = canvasHost.getBoundingClientRect();
+          const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+          const prevZoom = zoomLevel;
+          zoomLevel = Math.max(0.85, Math.min(3.5, zoomLevel - e.deltaY * 0.0016));
+          if (zoomLevel <= 1.02) {
+            panX = 0;
+            panY = 0;
+          } else {
+            const deltaFactor = (zoomLevel - prevZoom) * 0.35;
+            panX = Math.max(-0.85, Math.min(0.85, panX + nx * deltaFactor));
+            panY = Math.max(-0.45, Math.min(0.45, panY + ny * deltaFactor));
+          }
+          camera.position.set(panX, 0.14 + panY, baseZ / zoomLevel);
+          camera.lookAt(panX, panY, 0);
+          if (zoomPill) zoomPill.textContent = `Zoom: ${Math.round(zoomLevel * 100)}%`;
+        };
+        canvasHost.addEventListener('wheel', onWheel, { passive: false });
+
+        const animate = () => {
+          if (!canvasHost.isConnected) {
+            renderer?.dispose?.();
+            return;
+          }
+          animId = requestAnimationFrame(animate);
+          pivot.rotation.y += (targetRotY - pivot.rotation.y) * 0.18;
+          renderer.render(scene, camera);
+        };
+        animate();
+
+        faceplateEl._jaspePhys3dCleanup = () => {
+          if (animId) cancelAnimationFrame(animId);
+          canvasHost.removeEventListener('wheel', onWheel);
+          renderer?.dispose?.();
+        };
+      };
+
+      if (window.THREE) init3D();
+      else window.addEventListener('three-ready', init3D, { once: true });
+
+      // Render bottom draggable module cards with real 3D front face preview
+      if (modulesContainer) {
+        this._renderDraggableModuleCards(modulesContainer, node, app, faceplateEl);
+      }
+    }
+
+    _installModuleIntoSlot(node, slot, modKey, app, faceplateEl, modulesContainer) {
+      if (node.powerOn || node.bootState === 'booting') {
+        app?._showToast?.('⚠️ Apaga el equipo antes de instalar un módulo de expansión.', 'warning');
+        return;
+      }
+      const specs = window.HARDWARE_MODULES || {};
+      const modSpec = specs[modKey];
+      slot.module = modKey;
+      if (!Array.isArray(node.installedModules)) node.installedModules = [];
+      if (!node.installedModules.includes(modKey)) node.installedModules.push(modKey);
+
+      if (modSpec && Array.isArray(modSpec.ports)) {
+        const slotIdx = (node.slots || []).indexOf(slot);
+        modSpec.ports.forEach((pDef, pIdx) => {
+          const pName = pDef.name
+            ? pDef.name.replace('{slot}', String(Math.max(0, slotIdx)))
+            : (pDef.type === 'serial' ? `Serial0/${Math.max(0, slotIdx)}/${pIdx}` : `FastEthernet0/${Math.max(0, slotIdx)}/${pIdx}`);
+          if (!node.interfaces[pName]) {
+            node.interfaces[pName] = {
+              name: pName,
+              type: pDef.type || 'ethernet',
+              ip: '',
+              mask: '',
+              subnet: '',
+              gateway: '',
+              status: 'UP',
+              connectedTo: null,
+              vlan: 1,
+              vlanId: 1
+            };
+          }
+        });
+      }
+      app?._showToast?.(`🧩 Módulo ${modKey} instalado en ${slot.name} de ${node.name}.`, 'success');
+      app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
+      app?.physicalRenderer?.render?.();
+    }
+
+    _removeModuleFromSlot(node, slot, app, faceplateEl, modulesContainer) {
+      if (node.powerOn || node.bootState === 'booting') {
+        app?._showToast?.('⚠️ Apaga el equipo antes de retirar un módulo.', 'warning');
+        return;
+      }
+      const oldMod = slot.module;
+      slot.module = null;
+      app?._showToast?.(`Módulo ${oldMod} retirado de ${slot.name}.`, 'info');
+      app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
+      app?.physicalRenderer?.render?.();
+    }
+
+    _openSlotModulePicker(anchorEl, node, slot, app, faceplateEl, modulesContainer) {
+      document.getElementById('phys3d-slot-picker')?.remove();
+      const specs = window.HARDWARE_MODULES || {};
+      const allowed = Array.isArray(slot.allowed) && slot.allowed.length > 0
+        ? slot.allowed
+        : Object.keys(specs);
+      const pop = document.createElement('div');
+      pop.id = 'phys3d-slot-picker';
+      const rect = anchorEl.getBoundingClientRect();
+      pop.style.cssText = `position:fixed;left:${Math.min(window.innerWidth - 260, rect.left)}px;top:${Math.max(12, rect.top - 160)}px;width:240px;max-height:200px;overflow-y:auto;z-index:999999;background:var(--blender-dark-850,#0f172a);border:1px solid var(--blender-orange,#ea7600);border-radius:6px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:5px;`;
+      pop.innerHTML = `<div style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600);margin-bottom:2px">Instalar en ${slot.name}</div>`;
+      allowed.forEach(mKey => {
+        const m = specs[mKey];
+        if (!m) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = 'text-align:left;padding:5px 8px;border-radius:4px;border:1px solid var(--blender-border,#334155);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:10.5px;cursor:pointer;';
+        btn.innerHTML = `<strong>${m.key || mKey}</strong><div style="font-size:9.5px;color:var(--text-secondary,#94a3b8)">${m.name || ''}</div>`;
+        btn.addEventListener('click', () => {
+          pop.remove();
+          this._installModuleIntoSlot(node, slot, mKey, app, faceplateEl, modulesContainer);
+        });
+        pop.appendChild(btn);
+      });
+      const closeHandler = (ev) => {
+        if (!pop.contains(ev.target)) {
+          pop.remove();
+          document.removeEventListener('mousedown', closeHandler);
+        }
+      };
+      setTimeout(() => document.addEventListener('mousedown', closeHandler), 10);
+      document.body.appendChild(pop);
+    }
+
+    _renderDraggableModuleCards(container, node, app, faceplateEl) {
+      const specs = window.HARDWARE_MODULES || {};
+      const slots = Array.isArray(node.slots) ? node.slots : [];
+      const compatSet = new Set();
+      slots.forEach(s => {
+        if (Array.isArray(s.allowed)) s.allowed.forEach(k => compatSet.add(k));
+      });
+      const modKeys = compatSet.size > 0 ? Array.from(compatSet) : Object.keys(specs).slice(0, 6);
+
+      container.innerHTML = `
+        <div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-bottom:6px;width:100%">
+          🧩 Módulos de Expansión (Arrastra hacia una ranura libre o haz clic en la ranura):
+        </div>
+        <div class="phys3d-mod-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;width:100%"></div>
+      `;
+      const grid = container.querySelector('.phys3d-mod-cards');
+      modKeys.forEach(mKey => {
+        const m = specs[mKey];
+        if (!m) return;
+        const snap = this.getModuleFrontSnapshot(mKey);
+        const card = document.createElement('div');
+        card.draggable = true;
+        card.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:7px;border-radius:6px;border:1px solid var(--blender-border,#334155);background:var(--blender-dark-800,#1e293b);cursor:grab;user-select:none;';
+        card.innerHTML = `
+          <div style="height:48px;border-radius:4px;background:var(--blender-dark-900,#0b101b);display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--blender-border,#334155)">
+            ${snap ? `<img src="${snap}" alt="${mKey}" style="max-width:100%;max-height:100%;object-fit:contain">` : `<span style="font-size:10px;font-family:monospace;color:#ea7600">${mKey}</span>`}
+          </div>
+          <div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc)">${mKey}</div>
+          <div style="font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25">${m.name || ''}</div>
+        `;
+        card.addEventListener('dragstart', (ev) => {
+          ev.dataTransfer?.setData('text/plain', mKey);
+        });
+        grid.appendChild(card);
+      });
+    }
+  }
+
+  window.Model3DManager = new Model3DManager();
+  // Begin instant background preload as soon as the app loads
+  window.Model3DManager.preloadAllInBackground();
+})(window);

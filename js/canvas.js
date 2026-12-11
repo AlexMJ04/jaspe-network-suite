@@ -3296,8 +3296,11 @@ class CanvasRenderer {
       ctx.restore();
     }
 
-    // 3. Renderizado de Hardware 3D con máxima nitidez y suavizado de alta calidad
-    const img = this.sprites3D ? (this.sprites3D[key] || this.sprites3D['router_default'] || this.sprites3D['switch_default']) : null;
+    // 3. Renderizado de Hardware 3D con modelos Blender GLB precargados (fallback a sprites3D)
+    const glbSnap = window.Model3DManager?.getNode3DSnapshot?.(node);
+    const img = (glbSnap && glbSnap.complete && glbSnap.naturalWidth > 0)
+      ? glbSnap
+      : (this.sprites3D ? (this.sprites3D[key] || this.sprites3D['router_default'] || this.sprites3D['switch_default']) : null);
     if (img && img.complete && img.naturalWidth > 0) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';

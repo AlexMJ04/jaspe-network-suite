@@ -3264,6 +3264,11 @@ class App {
         faceplate = el;
       }
     }
+    const physModContainer = targetModulesContainer || (win ? win.get('hw-modules-list-container') : null) || document.getElementById('hw-modules-list-container-' + node.id) || document.getElementById('hw-modules-list-container');
+    if (faceplate && window.Model3DManager?.mountPhysical3DViewport) {
+      window.Model3DManager.mountPhysical3DViewport(faceplate, node, this, physModContainer);
+      return;
+    }
 
     let modulesContainer = targetModulesContainer;
     if (!modulesContainer && win) {

@@ -1281,86 +1281,79 @@ class PhysicalViewRenderer {
           const fitSize = fitBox.getSize(new THREE.Vector3());
           const fitCenter = fitBox.getCenter(new THREE.Vector3());
 
-          // Mount 3D Rack Unit meshes snugly inside the Blender cabinet rails
+          // Mount REAL Blender 3D Device Models snugly inside the cabinet rails
           const unitMeshes = [];
-          const rackInnerW = Math.max(0.18, fitSize.x * 0.56);
-          const rackInnerD = Math.max(0.16, fitSize.z * 0.58);
+          const unitLedMap = new Map();
+          const rackInnerW = Math.max(0.18, fitSize.x * 0.54);
+          const rackInnerD = Math.max(0.16, fitSize.z * 0.56);
           let cursorY = fitBox.max.y - fitSize.y * 0.08;
 
-          const drawUnitFaceplate = (node) => {
-            const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
-            const isSwitch = (node.category === 'switches') || nType.includes('switch');
-            const isRouter = !isSwitch && ((node.category === 'routers') || nType.includes('router') || node.layer === 3);
-            const accentHex = isRouter ? '#ea7600' : (isSwitch ? '#22c55e' : '#a855f7');
+          const mountAllRackDevices = async () => {
+            for (const node of rackNodes) {
+              const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
+              const isSwitch = (node.category === 'switches') || nType.includes('switch');
+              const unitH = isSwitch ? Math.max(0.036, fitSize.y * 0.032) : Math.max(0.054, fitSize.y * 0.048);
+              const slotY = cursorY - unitH / 2;
+              cursorY -= (unitH + 0.012);
 
-            const cvs = document.createElement('canvas');
-            cvs.width = 512;
-            cvs.height = 96;
-            const ctx = cvs.getContext('2d');
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(0, 0, 512, 96);
-            ctx.fillStyle = accentHex;
-            ctx.fillRect(0, 0, 10, 96);
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(1, 1, 510, 94);
+              const unitGroup = new THREE.Group();
+              unitGroup.position.set(fitCenter.x, slotY, fitCenter.z);
+              unitGroup.userData.node = node;
 
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = 'bold 24px sans-serif';
-            ctx.fillText(node.name || 'Dispositivo', 22, 34);
-            ctx.fillStyle = '#94a3b8';
-            ctx.font = '16px monospace';
-            ctx.fillText(node.modelName || node.type || 'Cisco', 22, 62);
+              const glbFile = window.Model3DManager?.resolveGlbForNode?.(node);
+              const devScene = glbFile ? await window.Model3DManager.getGlbAsync(glbFile) : null;
 
-            const isBooting = (node.bootState === 'booting') || Boolean(node.booting);
-            const isOn = Boolean(node.powerOn) && !isBooting;
-            ctx.fillStyle = isBooting ? '#f59e0b' : (isOn ? '#22c55e' : '#ef4444');
-            ctx.beginPath();
-            ctx.arc(478, 30, 8, 0, Math.PI * 2);
-            ctx.fill();
+              if (devScene) {
+                const devClone = devScene.clone(true);
+                const db = new THREE.Box3().setFromObject(devClone);
+                const ds = db.getSize(new THREE.Vector3());
+                const dc = db.getCenter(new THREE.Vector3());
+                const sx = rackInnerW / (ds.x || 1);
+                const sy = unitH / (ds.y || 1);
+                const sz = rackInnerD / (ds.z || 1);
+                const uniformScale = Math.min(sx, sy, sz);
+                devClone.scale.set(
+                  Math.min(sx, uniformScale * 1.6),
+                  Math.min(sy, uniformScale * 1.35),
+                  Math.min(sz, uniformScale * 1.6)
+                );
+                devClone.updateMatrixWorld(true);
+                const nb = new THREE.Box3().setFromObject(devClone);
+                const nc = nb.getCenter(new THREE.Vector3());
+                devClone.position.sub(nc);
+                devClone.traverse(o => { if (o.isMesh) o.userData.node = node; });
+                unitGroup.add(devClone);
+              } else {
+                const fallbackMesh = new THREE.Mesh(
+                  new THREE.BoxGeometry(rackInnerW, unitH, rackInnerD),
+                  new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 })
+                );
+                fallbackMesh.userData.node = node;
+                unitGroup.add(fallbackMesh);
+              }
 
-            const ifaces = Object.values(node.interfaces || {}).slice(0, 10);
-            ifaces.forEach((ifc, idx) => {
-              const px = 220 + idx * 24;
-              ctx.fillStyle = (isOn && ifc.connectedTo) ? '#22c55e' : '#1e293b';
-              ctx.fillRect(px, 50, 16, 16);
-              ctx.strokeStyle = '#475569';
-              ctx.lineWidth = 1;
-              ctx.strokeRect(px, 50, 16, 16);
-            });
-            return cvs;
+              // Status LED on front-right of unit
+              const isBooting = (node.bootState === 'booting') || Boolean(node.booting);
+              const isOn = Boolean(node.powerOn) && !isBooting;
+              const ledMat = new THREE.MeshBasicMaterial({ color: isBooting ? 0xf59e0b : (isOn ? 0x22c55e : 0xef4444) });
+              const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 10), ledMat);
+              ledMesh.position.set(rackInnerW * 0.44, 0, rackInnerD * 0.52);
+              ledMesh.userData.node = node;
+              unitGroup.add(ledMesh);
+              unitLedMap.set(node.id, ledMat);
+
+              scene.add(unitGroup);
+              unitMeshes.push(unitGroup);
+            }
           };
-
-          rackNodes.forEach((node) => {
-            const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
-            const isSwitch = (node.category === 'switches') || nType.includes('switch');
-            const unitH = isSwitch ? Math.max(0.035, fitSize.y * 0.032) : Math.max(0.05, fitSize.y * 0.048);
-
-            const cvs = drawUnitFaceplate(node);
-            const tex = new THREE.CanvasTexture(cvs);
-            tex.colorSpace = THREE.SRGBColorSpace;
-            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
-            const frontMat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.2, roughness: 0.5 });
-            const unitMesh = new THREE.Mesh(
-              new THREE.BoxGeometry(rackInnerW, unitH, rackInnerD),
-              [bodyMat, bodyMat, bodyMat, bodyMat, frontMat, bodyMat]
-            );
-            unitMesh.position.set(fitCenter.x, cursorY - unitH / 2, fitCenter.z);
-            unitMesh.userData.node = node;
-            unitMesh.userData.frontMat = frontMat;
-            scene.add(unitMesh);
-            unitMeshes.push(unitMesh);
-            cursorY -= (unitH + 0.01);
-          });
+          mountAllRackDevices();
 
           this.update3DDeviceState = (targetNode) => {
-            const m = unitMeshes.find(u => u.userData?.node?.id === targetNode?.id);
-            if (m && m.userData?.frontMat) {
-              const tex = new THREE.CanvasTexture(drawUnitFaceplate(targetNode));
-              tex.colorSpace = THREE.SRGBColorSpace;
-              m.userData.frontMat.map?.dispose?.();
-              m.userData.frontMat.map = tex;
-              m.userData.frontMat.needsUpdate = true;
+            const ledMat = unitLedMap.get(targetNode?.id);
+            if (ledMat) {
+              const isBooting = (targetNode.bootState === 'booting') || Boolean(targetNode.booting);
+              const isOn = Boolean(targetNode.powerOn) && !isBooting;
+              ledMat.color.setHex(isBooting ? 0xf59e0b : (isOn ? 0x22c55e : 0xef4444));
             }
           };
 
@@ -1371,11 +1364,11 @@ class PhysicalViewRenderer {
             mouseVec.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
             mouseVec.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
             raycaster.setFromCamera(mouseVec, camera);
-            const hits = raycaster.intersectObjects(unitMeshes, false);
-            if (hits.length > 0 && hits[0].object?.userData?.node) {
-              const targetNode = hits[0].object.userData.node;
-              if (window.app?.openDeviceDialog) window.app.openDeviceDialog(targetNode);
-              else window.app?.deviceDialog?.openWindow?.(targetNode);
+            const hits = raycaster.intersectObjects(unitMeshes, true);
+            const hitNode = hits.find(h => h.object?.userData?.node)?.object?.userData?.node;
+            if (hitNode) {
+              if (window.app?.openDeviceDialog) window.app.openDeviceDialog(hitNode);
+              else window.app?.deviceDialog?.openWindow?.(hitNode);
             }
           });
 

@@ -710,22 +710,14 @@
 
         <div class="device-dialog-body">
           
-          <!-- TAB 1: PHYSICAL HARDWARE FACEPLATE & POWER SWITCH -->
+          <!-- TAB 1: PHYSICAL HARDWARE 3D VIEW (ON-DEVICE POWER, FLIP FRONT/REAR, ZOOM, MODULES) -->
           <div class="dev-dialog-pane active" id="devpane-physical">
             <div class="hardware-view-container">
-              <div class="hardware-topbar">
-                <div class="power-switch-group">
-                  <span>Alimentación (Power Switch):</span>
-                  <button class="btn-power-toggle active" id="btn-hw-power-toggle">ON / ENCENDIDO</button>
-                </div>
-                <span class="hw-zoom-label">Zoom Faceplate: 100%</span>
-              </div>
               <div class="hardware-faceplate" id="hw-faceplate-graphic">
-                <!-- Dynamically generated via JS -->
+                <!-- Dynamically generated via Model3DManager -->
               </div>
               <div class="hardware-modules-list" id="hw-modules-list-container">
-                <!-- Dynamically generated via JS -->
-              </div>
+                <!-- Dynamically generated via Model3DManager -->
               </div>
             </div>
           </div>
@@ -2413,6 +2405,7 @@ Nmap scan report ready. Configure target IP and press 'Iniciar Escaneo Nmap'.
   <script src="js/budgetAndZones.js?v=1794467000000"></script>
   <script src="js/deviceModel.js?v=1794467000000"></script>
   <script src="js/networkEngine.js?v=1794467000000"></script>
+  <script src="js/model3DManager.js?v=1796910000000"></script>
   <script src="js/canvas.js?v=1794467000000"></script>
   <script src="js/cliEngine.js?v=1794467000000"></script>
   <script src="js/physicalView.js?v=1794500000000"></script>
