@@ -493,7 +493,7 @@ class BlueprintManager {
     }
 
     const marginX = 24;
-    const marginY = screenH - 58;
+    const marginY = screenH - 22;
 
     // Background pill
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';

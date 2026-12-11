@@ -265,19 +265,19 @@
       const THREE = window.THREE;
       try {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        renderer.setSize(512, 512);
+        renderer.setSize(1024, 1024);
         renderer.setPixelRatio(1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.setClearColor(0x000000, 0);
 
         const scene = new THREE.Scene();
-        scene.add(new THREE.AmbientLight(0xffffff, 1.75));
-        const hemi = new THREE.HemisphereLight(0xffffff, 0x475569, 1.15);
+        scene.add(new THREE.AmbientLight(0xffffff, 1.9));
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x475569, 1.25);
         scene.add(hemi);
-        const dir1 = new THREE.DirectionalLight(0xffffff, 2.2);
+        const dir1 = new THREE.DirectionalLight(0xffffff, 2.3);
         dir1.position.set(3.5, 5.5, 6);
         scene.add(dir1);
-        const dir2 = new THREE.DirectionalLight(0xe0f2fe, 1.25);
+        const dir2 = new THREE.DirectionalLight(0xe0f2fe, 1.35);
         dir2.position.set(-4, 3, 4);
         scene.add(dir2);
 
@@ -303,7 +303,7 @@
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.18 / maxDim;
+        const scale = 1.25 / maxDim;
         clone.scale.setScalar(scale);
         clone.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
 
@@ -311,12 +311,12 @@
         holder.add(clone);
         this._offscreenScene.add(holder);
 
-        // 1. Isometric 3D snapshot for Logical Canvas 3D Mode (unclipped, bright front-3/4 angle)
+        // 1. High-Res 1024x1024 Isometric 3D snapshot for Logical Canvas 3D Mode
         if (!this.isoSnapshotCache.has(filename)) {
-          renderer.setSize(512, 512);
+          renderer.setSize(1024, 1024);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
-          this._offscreenCam.position.set(1.35, 0.92, 2.35);
+          this._offscreenCam.position.set(1.25, 0.85, 2.20);
           this._offscreenCam.lookAt(0, 0, 0);
           renderer.render(this._offscreenScene, this._offscreenCam);
           const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -403,26 +403,27 @@
       }
 
       const file = this.resolveGlbForNode(node);
+      const isRouter = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
+      // Routers have their ports/EHWIC bays/power switch on the rear side of the GLB
+      if (faceplateEl._isRearView === undefined) {
+        faceplateEl._isRearView = isRouter;
+      }
       let isRearView = Boolean(faceplateEl._isRearView);
       let zoomLevel = 1.0;
       let panX = 0;
       let panY = 0;
 
-      const isBooting = node.bootState === 'booting';
-      const isPowerOn = Boolean(node.powerOn) && !isBooting;
-      const pwrColor = isBooting ? '#f59e0b' : (isPowerOn ? '#22c55e' : '#ef4444');
-      const pwrLabel = isBooting ? (node.bootDots || 'Encendiendo...') : (isPowerOn ? 'ENCENDIDO' : 'APAGADO');
-
+      faceplateEl.style.width = '100%';
       faceplateEl.innerHTML = `
-        <div class="phys3d-stage" style="position:relative;width:100%;height:290px;border-radius:8px;overflow:hidden;border:1px solid var(--blender-border,#334155);background:radial-gradient(circle at 50% 35%, var(--blender-dark-700,#1e293b) 0%, var(--blender-dark-900,#0b101b) 100%);display:flex;flex-direction:column;">
-          <div class="phys3d-canvas-host" style="flex:1;position:relative;width:100%;height:100%;cursor:zoom-in;"></div>
+        <div class="phys3d-stage" style="position:relative;width:100%;height:340px;border-radius:8px;overflow:hidden;border:1px solid var(--blender-border,#334155);background:radial-gradient(circle at 50% 35%, var(--blender-dark-700,#1e293b) 0%, var(--blender-dark-900,#0b101b) 100%);display:flex;flex-direction:column;">
+          <div class="phys3d-canvas-host" style="flex:1;position:relative;width:100%;height:100%;cursor:default;"></div>
 
-          <!-- Top-right Flip Front/Rear Button (adapts to Light & Dark themes, matches app SVG palette) -->
+          <!-- Flip Front/Rear Button (adapts to Light & Dark themes, matches app SVG palette) -->
           <button type="button" class="phys3d-flip-btn" title="Voltear vista Frontal / Trasera" style="position:absolute;top:10px;right:10px;z-index:15;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,0.25);">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
             </svg>
-            <span class="phys3d-flip-label">${isRearView ? 'Vista Trasera (Ver Frontal)' : 'Vista Frontal (Ver Trasera)'}</span>
+            <span class="phys3d-flip-label">${isRearView ? 'Ver Parte Frontal' : 'Ver Parte Trasera'}</span>
           </button>
 
           <!-- Top-left Zoom Indicator -->
@@ -430,132 +431,32 @@
             Zoom: 100%
           </div>
 
-          <!-- Interactive On-Device Power Switch Overlay -->
-          <button type="button" class="phys3d-power-hotspot" title="Interruptor de Encendido / Apagado del dispositivo" style="position:absolute;bottom:10px;right:10px;z-index:15;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:1.5px solid ${pwrColor};background:var(--blender-dark-850,rgba(15,23,42,0.92));color:${pwrColor};font-size:10.5px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.35);">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>
-            </svg>
-            <span class="phys3d-pwr-text">${pwrLabel}</span>
-          </button>
-
-          <!-- Interactive Slots Overlay (Dropzone + Click to expand compatible modules) -->
-          <div class="phys3d-slots-bar" style="position:absolute;bottom:10px;left:10px;z-index:15;display:flex;flex-wrap:wrap;gap:6px;max-width:72%;"></div>
+          <!-- Hover Raycast Hint -->
+          <div class="phys3d-hover-hint" style="position:absolute;bottom:10px;left:10px;z-index:15;padding:4px 9px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-850,rgba(15,23,42,0.88));color:var(--text-primary,#f8fafc);font-size:10.5px;pointer-events:none;opacity:0;transition:opacity 0.12s;"></div>
         </div>
-
-        <!-- Interactive Ports Strip (All real device interfaces + rear Console/Aux when flipped) -->
-        <div class="phys3d-ports-strip" style="margin-top:8px;padding:8px 10px;border-radius:6px;border:1px solid var(--blender-border,#334155);background:var(--blender-dark-850,#0f172a);display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
       `;
 
-      const stage = faceplateEl.querySelector('.phys3d-stage');
       const canvasHost = faceplateEl.querySelector('.phys3d-canvas-host');
       const flipBtn = faceplateEl.querySelector('.phys3d-flip-btn');
       const flipLbl = faceplateEl.querySelector('.phys3d-flip-label');
       const zoomPill = faceplateEl.querySelector('.phys3d-zoom-pill');
-      const pwrBtn = faceplateEl.querySelector('.phys3d-power-hotspot');
-      const slotsBar = faceplateEl.querySelector('.phys3d-slots-bar');
-      const portsStrip = faceplateEl.querySelector('.phys3d-ports-strip');
+      const hoverHint = faceplateEl.querySelector('.phys3d-hover-hint');
 
-      // Power click directly on device
-      pwrBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        app?.toggleNodePower?.(node);
-        setTimeout(() => app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer), 60);
-      });
-
-      // Render Interactive Slots (Drag-and-drop target + Click to pick module)
-      const renderSlots = () => {
-        if (!slotsBar) return;
-        const slots = Array.isArray(node.slots) ? node.slots : [];
-        if (slots.length === 0) {
-          slotsBar.innerHTML = '';
-          return;
-        }
-        slotsBar.innerHTML = '';
-        slots.forEach((slot, sIdx) => {
-          const hasMod = Boolean(slot.module);
-          const chip = document.createElement('div');
-          chip.className = `phys3d-slot-chip ${hasMod ? 'filled' : 'empty'}`;
-          chip.dataset.slotIndex = String(sIdx);
-          chip.style.cssText = `padding:4px 8px;border-radius:5px;font-size:10px;font-family:monospace;font-weight:700;cursor:pointer;border:1.5px ${hasMod ? 'solid #ea7600' : 'dashed #64748b'};background:var(--blender-dark-800,rgba(15,23,42,0.9));color:${hasMod ? '#ea7600' : 'var(--text-secondary,#cbd5e1)'};transition:border-color 0.15s;`;
-          chip.title = hasMod
-            ? `Ranura ${slot.name}: ${slot.module} (Clic para retirar; el equipo debe estar apagado)`
-            : `Ranura libre ${slot.name}: Arrastra un módulo aquí o haz clic para elegir`;
-          chip.textContent = hasMod ? `🧩 ${slot.name}: ${slot.module} ✕` : `＋ ${slot.name} (Vacía)`;
-
-          chip.addEventListener('dragover', (ev) => {
-            ev.preventDefault();
-            chip.style.borderColor = '#22c55e';
-          });
-          chip.addEventListener('dragleave', () => {
-            chip.style.borderColor = hasMod ? '#ea7600' : '#64748b';
-          });
-          chip.addEventListener('drop', (ev) => {
-            ev.preventDefault();
-            chip.style.borderColor = hasMod ? '#ea7600' : '#64748b';
-            const modKey = ev.dataTransfer?.getData('text/plain');
-            if (modKey && !hasMod) {
-              this._installModuleIntoSlot(node, slot, modKey, app, faceplateEl, modulesContainer);
-            }
-          });
-
-          chip.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            if (hasMod) {
-              this._removeModuleFromSlot(node, slot, app, faceplateEl, modulesContainer);
-            } else {
-              this._openSlotModulePicker(chip, node, slot, app, faceplateEl, modulesContainer);
-            }
-          });
-          slotsBar.appendChild(chip);
-        });
-      };
-      renderSlots();
-
-      // Render Interactive Ports Strip
-      const renderPorts = () => {
-        if (!portsStrip) return;
-        const ifaces = Object.entries(node.interfaces || {});
-        const rearOnly = isRearView;
-        const filtered = ifaces.filter(([pName]) => {
-          const lp = pName.toLowerCase();
-          const isRearPort = lp.includes('console') || lp.includes('aux') || lp.includes('mgmt') || lp.includes('serial');
-          return rearOnly ? true : !lp.includes('console') && !lp.includes('aux');
-        });
-        const list = filtered.length > 0 ? filtered : ifaces;
-        portsStrip.innerHTML = `<span style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-right:4px">${rearOnly ? '🔌 Puertos (Trasera / Consola / Todos):' : '🔌 Puertos Activos:'}</span>`;
-        list.forEach(([pName, ifc]) => {
-          const isConn = Boolean(ifc?.connectedTo);
-          const isUp = isPowerOn && isConn && ifc?.status !== 'DOWN';
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.style.cssText = `display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:4px;font-size:10px;font-family:monospace;cursor:pointer;border:1px solid ${isUp ? '#22c55e' : (isConn ? '#f59e0b' : 'var(--blender-border,#475569)')};background:var(--blender-dark-900,#020617);color:var(--text-primary,#e2e8f0);`;
-          btn.title = isConn ? `${pName} (Conectado) - Clic para administrar o cambiar puerto` : `${pName} (Libre) - Clic para conectar`;
-          btn.innerHTML = `<span style="width:6px;height:6px;border-radius:50%;background:${isUp ? '#22c55e' : (isConn ? '#f59e0b' : '#64748b')}"></span><span>${pName}</span>`;
-          btn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            if (app?.physicalRenderer?.showPortPopover) {
-              app.physicalRenderer.showPortPopover(node, pName, ev.clientX, ev.clientY);
-            }
-          });
-          portsStrip.appendChild(btn);
-        });
-      };
-      renderPorts();
-
-      // Render Three.js 3D Model (Fixed Front/Rear view, NO free rotation, zoom-to-cursor on hover)
       let animId = null;
       let renderer = null;
+      let resizeObs = null;
+
       const init3D = () => {
         const THREE = window.THREE;
         if (!THREE || !canvasHost.isConnected) return;
 
         const w = canvasHost.clientWidth || 620;
-        const h = canvasHost.clientHeight || 280;
+        const h = canvasHost.clientHeight || 340;
         const scene = new THREE.Scene();
 
-        const camera = new THREE.PerspectiveCamera(32, w / h, 0.05, 50);
-        const baseZ = 2.45;
-        camera.position.set(0, 0.14, baseZ);
+        const camera = new THREE.PerspectiveCamera(30, w / h, 0.05, 50);
+        const baseZ = 2.35;
+        camera.position.set(0, 0.08, baseZ);
         camera.lookAt(0, 0, 0);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -566,12 +467,12 @@
         canvasHost.innerHTML = '';
         canvasHost.appendChild(renderer.domElement);
 
-        scene.add(new THREE.AmbientLight(0xffffff, 1.35));
-        scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.9));
-        const d1 = new THREE.DirectionalLight(0xffffff, 1.8);
+        scene.add(new THREE.AmbientLight(0xffffff, 1.55));
+        scene.add(new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.0));
+        const d1 = new THREE.DirectionalLight(0xffffff, 2.0);
         d1.position.set(3, 5, 5);
         scene.add(d1);
-        const d2 = new THREE.DirectionalLight(0x93c5fd, 0.9);
+        const d2 = new THREE.DirectionalLight(0x93c5fd, 1.0);
         d2.position.set(-3, 2, -4);
         scene.add(d2);
 
@@ -580,6 +481,9 @@
         scene.add(pivot);
 
         let targetRotY = pivot.rotation.y;
+        const interactiveObjects = [];
+        let modelRef = null;
+        let modelBounds = null;
 
         this.getGlbAsync(file).then(async (gltfScene) => {
           if (!gltfScene || !canvasHost.isConnected) return;
@@ -588,18 +492,23 @@
           const size = box.getSize(new THREE.Vector3());
           const center = box.getCenter(new THREE.Vector3());
           const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          const scale = 1.85 / maxDim;
+          const scale = 1.95 / maxDim;
           model.scale.setScalar(scale);
           model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+          model.updateMatrixWorld(true);
           pivot.add(model);
+          modelRef = model;
+          modelBounds = new THREE.Box3().setFromObject(model);
 
-          // Dynamically mount installed expansion module 3D models onto device slots
+          model.traverse(o => {
+            if (o.isMesh) interactiveObjects.push(o);
+          });
+
+          // Dynamically mount installed expansion module 3D models into rear/slot bays
           const slots = Array.isArray(node.slots) ? node.slots : [];
           const filled = slots.filter(s => s.module);
-          if (filled.length > 0) {
-            model.updateMatrixWorld(true);
-            const mBox = new THREE.Box3().setFromObject(model);
-            const mSize = mBox.getSize(new THREE.Vector3());
+          if (filled.length > 0 && modelBounds) {
+            const mSize = modelBounds.getSize(new THREE.Vector3());
             for (let i = 0; i < filled.length; i++) {
               const modFile = this.resolveGlbForModule(filled[i].module);
               const modScene = await this.getGlbAsync(modFile);
@@ -608,51 +517,224 @@
                 const mb = new THREE.Box3().setFromObject(modClone);
                 const ms = mb.getSize(new THREE.Vector3());
                 const mc = mb.getCenter(new THREE.Vector3());
-                const mScale = (mSize.x * 0.22) / (Math.max(ms.x, ms.y, ms.z) || 1);
+                const mScale = (mSize.x * 0.16) / (Math.max(ms.x, ms.y, ms.z) || 1);
                 modClone.scale.setScalar(mScale);
-                const offsetX = -mSize.x * 0.25 + i * (mSize.x * 0.24);
-                modClone.position.set(
-                  offsetX - mc.x * mScale,
-                  -mc.y * mScale,
-                  mBox.max.z + 0.01 - mc.z * mScale
-                );
+                const slotIdx = slots.indexOf(filled[i]);
+                const col = slotIdx % 2;
+                const row = Math.floor(slotIdx / 2);
+                const offsetX = isRouter ? (col === 0 ? -0.14 : 0.08) : (-mSize.x * 0.25 + i * (mSize.x * 0.22));
+                const offsetY = isRouter ? (row === 0 ? 0.03 : -0.04) : 0;
+                const posZ = isRouter ? (modelBounds.min.z - 0.008) : (modelBounds.max.z + 0.008);
+                if (isRouter) modClone.rotation.y = Math.PI;
+                modClone.position.set(offsetX - mc.x * mScale, offsetY - mc.y * mScale, posZ);
+                modClone.userData.slotIndex = slotIdx;
                 pivot.add(modClone);
               }
             }
           }
         });
 
-        // Flip Front / Rear (180 deg) - NO free rotation
+        const raycaster = new THREE.Raycaster();
+        const mouseVec = new THREE.Vector2();
+
+        const classifyHit = (ev) => {
+          if (!modelRef || !modelBounds) return null;
+          const rect = renderer.domElement.getBoundingClientRect();
+          mouseVec.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+          mouseVec.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouseVec, camera);
+          const hits = raycaster.intersectObjects(interactiveObjects, false);
+          if (hits.length === 0) return null;
+
+          const hit = hits[0];
+          const meshName = (hit.object?.name || '').toLowerCase();
+          const localPt = pivot.worldToLocal(hit.point.clone());
+          const bSize = modelBounds.getSize(new THREE.Vector3());
+          const nx = (localPt.x - modelBounds.min.x) / (bSize.x || 1); // 0..1 left-to-right in model space
+          const ny = (localPt.y - modelBounds.min.y) / (bSize.y || 1); // 0..1 bottom-to-top
+
+          // 1. Power Switch detection (mesh name OR power switch region on rear-left/front-right)
+          if (
+            meshName.includes('power') || meshName.includes('pwr') || meshName.includes('switch_btn') || meshName.includes('interruptor') ||
+            (isRouter && isRearView && nx > 0.72 && ny < 0.55) ||
+            (!isRouter && nx > 0.85 && ny < 0.45)
+          ) {
+            return { kind: 'power' };
+          }
+
+          // 2. Expansion Slot detection (mesh name OR EHWIC bay region on router rear)
+          const slots = Array.isArray(node.slots) ? node.slots : [];
+          if (slots.length > 0 && (
+            meshName.includes('ehwic') || meshName.includes('wic') || meshName.includes('slot') || meshName.includes('cover') ||
+            (isRouter && isRearView && nx >= 0.28 && nx <= 0.70 && ny >= 0.38)
+          )) {
+            const slotIdx = Math.min(slots.length - 1, Math.max(0, Math.floor(((nx - 0.28) / 0.42) * slots.length)));
+            return { kind: 'slot', slot: slots[slotIdx], slotIdx };
+          }
+
+          // 3. Port detection (mesh name OR lower-front/rear port strip)
+          const ifaceNames = Object.keys(node.interfaces || {});
+          if (ifaceNames.length > 0 && (
+            meshName.includes('port') || meshName.includes('rj45') || meshName.includes('sfp') ||
+            meshName.includes('eth') || meshName.includes('gi') || meshName.includes('fa') ||
+            meshName.includes('serial') || meshName.includes('con') || meshName.includes('aux') ||
+            ny < 0.55
+          )) {
+            const pIdx = Math.min(ifaceNames.length - 1, Math.max(0, Math.floor(nx * ifaceNames.length)));
+            return { kind: 'port', portName: ifaceNames[pIdx] };
+          }
+
+          return null;
+        };
+
+        // Flip Front / Rear (180 deg)
         flipBtn?.addEventListener('click', (e) => {
           e.stopPropagation();
           isRearView = !isRearView;
           faceplateEl._isRearView = isRearView;
           targetRotY = isRearView ? Math.PI : 0;
-          if (flipLbl) flipLbl.textContent = isRearView ? 'Vista Trasera (Ver Frontal)' : 'Vista Frontal (Ver Trasera)';
-          renderPorts();
+          if (flipLbl) flipLbl.textContent = isRearView ? 'Ver Parte Frontal' : 'Ver Parte Trasera';
         });
 
-        // Zoom-to-cursor ONLY when mouse is over the device viewport
+        // Mouse Pan when zoomed + Direct click interaction on Power / Slots / Ports
+        let isPanning = false;
+        let movedDist = 0;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+
+        canvasHost.addEventListener('mousedown', (ev) => {
+          if (ev.button !== 0) return;
+          isPanning = true;
+          movedDist = 0;
+          lastMouseX = ev.clientX;
+          lastMouseY = ev.clientY;
+          if (zoomLevel > 1.05) canvasHost.style.cursor = 'grabbing';
+        });
+
+        const onWinMouseMove = (ev) => {
+          if (isPanning) {
+            const dx = ev.clientX - lastMouseX;
+            const dy = ev.clientY - lastMouseY;
+            movedDist += Math.hypot(dx, dy);
+            lastMouseX = ev.clientX;
+            lastMouseY = ev.clientY;
+            if (zoomLevel > 1.02) {
+              const panSpeed = 0.0022 / zoomLevel;
+              panX = Math.max(-0.95, Math.min(0.95, panX - dx * panSpeed));
+              panY = Math.max(-0.55, Math.min(0.55, panY + dy * panSpeed));
+              camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
+              camera.lookAt(panX, panY, 0);
+            }
+          }
+        };
+
+        const onWinMouseUp = () => {
+          isPanning = false;
+          if (canvasHost.isConnected) canvasHost.style.cursor = 'default';
+        };
+
+        window.addEventListener('mousemove', onWinMouseMove);
+        window.addEventListener('mouseup', onWinMouseUp);
+
+        canvasHost.addEventListener('mousemove', (ev) => {
+          if (isPanning || !hoverHint) return;
+          const hitInfo = classifyHit(ev);
+          if (!hitInfo) {
+            hoverHint.style.opacity = '0';
+            canvasHost.style.cursor = 'default';
+            return;
+          }
+          canvasHost.style.cursor = 'pointer';
+          if (hitInfo.kind === 'power') {
+            const st = node.bootState === 'booting' ? 'Encendiendo...' : (node.powerOn ? 'Encendido' : 'Apagado');
+            hoverHint.textContent = `⚡ Interruptor (${st}) — Clic para encender/apagar`;
+          } else if (hitInfo.kind === 'slot') {
+            hoverHint.textContent = hitInfo.slot.module
+              ? `🧩 ${hitInfo.slot.name}: ${hitInfo.slot.module} — Clic para retirar`
+              : `🧩 ${hitInfo.slot.name} (Vacía) — Clic o suelta un módulo aquí`;
+          } else if (hitInfo.kind === 'port') {
+            const ifc = node.interfaces?.[hitInfo.portName];
+            hoverHint.textContent = `🔌 ${hitInfo.portName}${ifc?.connectedTo ? ' (Conectado)' : ' (Libre)'} — Clic para opciones`;
+          }
+          hoverHint.style.opacity = '1';
+        });
+
+        canvasHost.addEventListener('mouseleave', () => {
+          if (hoverHint) hoverHint.style.opacity = '0';
+        });
+
+        canvasHost.addEventListener('click', (ev) => {
+          if (movedDist > 5) return; // Was a drag-pan, not a click
+          const hitInfo = classifyHit(ev);
+          if (!hitInfo) return;
+          if (hitInfo.kind === 'power') {
+            app?.toggleNodePower?.(node);
+            setTimeout(() => app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer), 60);
+          } else if (hitInfo.kind === 'slot') {
+            if (hitInfo.slot.module) {
+              this._removeModuleFromSlot(node, hitInfo.slot, app, faceplateEl, modulesContainer);
+            } else {
+              this._openSlotModulePicker({ getBoundingClientRect: () => ({ left: ev.clientX, top: ev.clientY }) }, node, hitInfo.slot, app, faceplateEl, modulesContainer);
+            }
+          } else if (hitInfo.kind === 'port') {
+            app?.physicalRenderer?.showPortPopover?.(node, hitInfo.portName, ev.clientX, ev.clientY);
+          }
+        });
+
+        // Drag & Drop module directly onto 3D device
+        canvasHost.addEventListener('dragover', (ev) => {
+          ev.preventDefault();
+        });
+        canvasHost.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          const modKey = ev.dataTransfer?.getData('text/plain');
+          if (!modKey) return;
+          const hitInfo = classifyHit(ev);
+          const slots = Array.isArray(node.slots) ? node.slots : [];
+          const targetSlot = (hitInfo?.kind === 'slot' && !hitInfo.slot.module)
+            ? hitInfo.slot
+            : slots.find(s => !s.module);
+          if (targetSlot) {
+            this._installModuleIntoSlot(node, targetSlot, modKey, app, faceplateEl, modulesContainer);
+          } else {
+            app?._showToast?.('No hay ranuras libres disponibles en este dispositivo.', 'warning');
+          }
+        });
+
+        // Wheel Zoom-to-cursor (only while mouse is over device viewport)
         const onWheel = (e) => {
           e.preventDefault();
           const rect = canvasHost.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
           const prevZoom = zoomLevel;
-          zoomLevel = Math.max(0.85, Math.min(3.5, zoomLevel - e.deltaY * 0.0016));
+          zoomLevel = Math.max(0.85, Math.min(3.8, zoomLevel - e.deltaY * 0.0018));
           if (zoomLevel <= 1.02) {
             panX = 0;
             panY = 0;
           } else {
-            const deltaFactor = (zoomLevel - prevZoom) * 0.35;
-            panX = Math.max(-0.85, Math.min(0.85, panX + nx * deltaFactor));
-            panY = Math.max(-0.45, Math.min(0.45, panY + ny * deltaFactor));
+            const deltaFactor = (zoomLevel - prevZoom) * 0.32;
+            panX = Math.max(-0.95, Math.min(0.95, panX + nx * deltaFactor));
+            panY = Math.max(-0.55, Math.min(0.55, panY + ny * deltaFactor));
           }
-          camera.position.set(panX, 0.14 + panY, baseZ / zoomLevel);
+          camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
           camera.lookAt(panX, panY, 0);
           if (zoomPill) zoomPill.textContent = `Zoom: ${Math.round(zoomLevel * 100)}%`;
         };
         canvasHost.addEventListener('wheel', onWheel, { passive: false });
+
+        // ResizeObserver so maximizing the window keeps 3D centered and full-width
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObs = new ResizeObserver(() => {
+            if (!canvasHost.isConnected || !renderer) return;
+            const nw = canvasHost.clientWidth || 620;
+            const nh = canvasHost.clientHeight || 340;
+            camera.aspect = nw / nh;
+            camera.updateProjectionMatrix();
+            renderer.setSize(nw, nh);
+          });
+          resizeObs.observe(canvasHost);
+        }
 
         const animate = () => {
           if (!canvasHost.isConnected) {
@@ -670,6 +752,9 @@
         faceplateEl._jaspePhys3dCleanup = () => {
           if (animId) cancelAnimationFrame(animId);
           canvasHost.removeEventListener('wheel', onWheel);
+          window.removeEventListener('mousemove', onWinMouseMove);
+          window.removeEventListener('mouseup', onWinMouseUp);
+          resizeObs?.disconnect?.();
           try { renderer?.forceContextLoss?.(); } catch (_) { }
           try { renderer?.dispose?.(); } catch (_) { }
           renderer = null;
@@ -679,7 +764,6 @@
       if (window.THREE) init3D();
       else window.addEventListener('three-ready', init3D, { once: true });
 
-      // Render bottom draggable module cards with real 3D front face preview
       if (modulesContainer) {
         this._renderDraggableModuleCards(modulesContainer, node, app, faceplateEl);
       }

@@ -122,10 +122,19 @@ div[id^="devpane-gui"] .gui-subview,
 }
 
 /* Hardware 3D Faceplate (Blender Matte Enclosure & Modules) */
+#devpane-physical,
 .hardware-view-container {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  width: 100% !important;
+  flex: 1 1 100%;
+  box-sizing: border-box;
+}
+
+.hardware-modules-list {
+  width: 100% !important;
+  box-sizing: border-box;
 }
 
 .hardware-topbar {
@@ -170,6 +179,7 @@ div[id^="devpane-gui"] .gui-subview,
 }
 
 .hardware-faceplate {
+  width: 100% !important;
   height: auto !important;
   min-height: fit-content !important;
   background: transparent !important;

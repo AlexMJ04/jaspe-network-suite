@@ -3310,11 +3310,11 @@ class CanvasRenderer {
       const isPhone = (key === 'ip_phone' || key === 'voip_phone');
       const isIoT = key.startsWith('iot_');
 
-      let targetW = 104 * scale;
-      if (isRack) targetW = 72 * scale;
-      else if (isTower) targetW = 76 * scale;
-      else if (isPhone) targetW = 80 * scale;
-      else if (isIoT) targetW = 84 * scale;
+      let targetW = 114 * scale;
+      if (isRack) targetW = 78 * scale;
+      else if (isTower) targetW = 82 * scale;
+      else if (isPhone) targetW = 86 * scale;
+      else if (isIoT) targetW = 90 * scale;
 
       const targetH = (img.naturalHeight / img.naturalWidth) * targetW;
       const drawY = isRack ? (cy - targetH / 2 - 16 * scale) : (isTower ? (cy - targetH / 2 - 18 * scale) : (cy - targetH / 2 - 14 * scale));

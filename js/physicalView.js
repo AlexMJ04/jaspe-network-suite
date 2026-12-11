@@ -398,6 +398,8 @@ class PhysicalViewRenderer {
         powerBtn.style.cssText = `
           display: flex;
           align-items: center;
+          justify-content: center;
+          min-width: 114px;
           gap: 5px;
           background: ${pwrBg};
           border: 1px solid ${pwrColor};
@@ -1250,119 +1252,119 @@ class PhysicalViewRenderer {
       let defaultTarget = new THREE.Vector3(0, 1.0, 0);
 
       const onGlbReady = (gltfScene) => {
-          const model = gltfScene.clone(true);
-          const box = new THREE.Box3().setFromObject(model);
-          const size = box.getSize(new THREE.Vector3());
-          const center = box.getCenter(new THREE.Vector3());
-          const maxDim = Math.max(size.x, size.y, size.z) || 1;
-          const scale = 2.4 / maxDim;
-          model.scale.setScalar(scale);
-          model.position.x = -center.x * scale;
-          model.position.y = -box.min.y * scale;
-          model.position.z = -center.z * scale;
-          model.updateMatrixWorld(true);
+        const model = gltfScene.clone(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 2.4 / maxDim;
+        model.scale.setScalar(scale);
+        model.position.x = -center.x * scale;
+        model.position.y = -box.min.y * scale;
+        model.position.z = -center.z * scale;
+        model.updateMatrixWorld(true);
 
-          model.traverse(obj => {
-            if (obj.isMesh && obj.name) {
-              const n = obj.name.toLowerCase();
-              if (n.includes('door') || n.includes('puerta') || n.includes('glass') || n.includes('cristal')) {
-                doorMeshes.push(obj);
-              }
+        model.traverse(obj => {
+          if (obj.isMesh && obj.name) {
+            const n = obj.name.toLowerCase();
+            if (n.includes('door') || n.includes('puerta') || n.includes('glass') || n.includes('cristal')) {
+              doorMeshes.push(obj);
             }
-          });
+          }
+        });
 
-          scene.add(model);
-          const fitBox = new THREE.Box3();
-          const tmpBox = new THREE.Box3();
-          const tmpSize = new THREE.Vector3();
-          model.traverse(obj => {
-            if (!obj.isMesh) return;
-            const n = (obj.name || '').toLowerCase();
-            if (n.includes('floor') || n.includes('ground') || n.includes('plane') || n.includes('suelo') || n.includes('piso')) return;
-            tmpBox.setFromObject(obj);
-            tmpBox.getSize(tmpSize);
-            if (tmpSize.y < tmpSize.x * 0.15 && Math.max(tmpSize.x, tmpSize.z) > 1.2) return;
-            fitBox.union(tmpBox);
-          });
-          if (fitBox.isEmpty()) fitBox.setFromObject(model);
-          const fitSize = fitBox.getSize(new THREE.Vector3());
-          const fitCenter = fitBox.getCenter(new THREE.Vector3());
+        scene.add(model);
+        const fitBox = new THREE.Box3();
+        const tmpBox = new THREE.Box3();
+        const tmpSize = new THREE.Vector3();
+        model.traverse(obj => {
+          if (!obj.isMesh) return;
+          const n = (obj.name || '').toLowerCase();
+          if (n.includes('floor') || n.includes('ground') || n.includes('plane') || n.includes('suelo') || n.includes('piso')) return;
+          tmpBox.setFromObject(obj);
+          tmpBox.getSize(tmpSize);
+          if (tmpSize.y < tmpSize.x * 0.15 && Math.max(tmpSize.x, tmpSize.z) > 1.2) return;
+          fitBox.union(tmpBox);
+        });
+        if (fitBox.isEmpty()) fitBox.setFromObject(model);
+        const fitSize = fitBox.getSize(new THREE.Vector3());
+        const fitCenter = fitBox.getCenter(new THREE.Vector3());
 
           // Mount REAL Blender 3D Device Models snugly inside the cabinet rails
           const unitMeshes = [];
-          const rackInnerW = Math.max(0.16, fitSize.x * 0.44);
-          const rackInnerD = Math.max(0.15, fitSize.z * 0.50);
+          const rackInnerW = Math.max(0.14, fitSize.x * 0.39);
+          const rackInnerD = Math.max(0.14, fitSize.z * 0.48);
           let cursorY = fitBox.max.y - fitSize.y * 0.035;
 
-          const mountAllRackDevices = async () => {
-            for (const node of rackNodes) {
-              const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
-              const isSwitch = (node.category === 'switches') || nType.includes('switch');
-              const unitH = isSwitch ? Math.max(0.036, fitSize.y * 0.032) : Math.max(0.054, fitSize.y * 0.048);
-              const slotY = cursorY - unitH / 2;
-              cursorY -= (unitH + 0.008);
+        const mountAllRackDevices = async () => {
+          for (const node of rackNodes) {
+            const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
+            const isSwitch = (node.category === 'switches') || nType.includes('switch');
+            const unitH = isSwitch ? Math.max(0.036, fitSize.y * 0.032) : Math.max(0.054, fitSize.y * 0.048);
+            const slotY = cursorY - unitH / 2;
+            cursorY -= (unitH + 0.008);
 
-              const unitGroup = new THREE.Group();
-              unitGroup.position.set(fitCenter.x, slotY, fitCenter.z);
-              unitGroup.userData.node = node;
+            const unitGroup = new THREE.Group();
+            unitGroup.position.set(fitCenter.x, slotY, fitCenter.z);
+            unitGroup.userData.node = node;
 
-              const glbFile = window.Model3DManager?.resolveGlbForNode?.(node);
-              const devScene = glbFile ? await window.Model3DManager.getGlbAsync(glbFile) : null;
+            const glbFile = window.Model3DManager?.resolveGlbForNode?.(node);
+            const devScene = glbFile ? await window.Model3DManager.getGlbAsync(glbFile) : null;
 
-              if (devScene) {
-                const devClone = devScene.clone(true);
-                const db = new THREE.Box3().setFromObject(devClone);
-                const ds = db.getSize(new THREE.Vector3());
-                const uniformScale = Math.min(
-                  rackInnerW / (ds.x || 1),
-                  unitH / (ds.y || 1),
-                  rackInnerD / (ds.z || 1)
-                );
-                devClone.scale.setScalar(uniformScale);
-                devClone.updateMatrixWorld(true);
-                const nb = new THREE.Box3().setFromObject(devClone);
-                const nc = nb.getCenter(new THREE.Vector3());
-                devClone.position.sub(nc);
-                devClone.traverse(o => { if (o.isMesh) o.userData.node = node; });
-                unitGroup.add(devClone);
-              } else {
-                const fallbackMesh = new THREE.Mesh(
-                  new THREE.BoxGeometry(rackInnerW, unitH, rackInnerD),
-                  new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 })
-                );
-                fallbackMesh.userData.node = node;
-                unitGroup.add(fallbackMesh);
-              }
-
-              scene.add(unitGroup);
-              unitMeshes.push(unitGroup);
+            if (devScene) {
+              const devClone = devScene.clone(true);
+              const db = new THREE.Box3().setFromObject(devClone);
+              const ds = db.getSize(new THREE.Vector3());
+              const uniformScale = Math.min(
+                rackInnerW / (ds.x || 1),
+                unitH / (ds.y || 1),
+                rackInnerD / (ds.z || 1)
+              );
+              devClone.scale.setScalar(uniformScale);
+              devClone.updateMatrixWorld(true);
+              const nb = new THREE.Box3().setFromObject(devClone);
+              const nc = nb.getCenter(new THREE.Vector3());
+              devClone.position.sub(nc);
+              devClone.traverse(o => { if (o.isMesh) o.userData.node = node; });
+              unitGroup.add(devClone);
+            } else {
+              const fallbackMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(rackInnerW, unitH, rackInnerD),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 })
+              );
+              fallbackMesh.userData.node = node;
+              unitGroup.add(fallbackMesh);
             }
-          };
-          mountAllRackDevices();
 
-          this.update3DDeviceState = () => {};
+            scene.add(unitGroup);
+            unitMeshes.push(unitGroup);
+          }
+        };
+        mountAllRackDevices();
 
-          const raycaster = new THREE.Raycaster();
-          const mouseVec = new THREE.Vector2();
-          renderer.domElement.addEventListener('dblclick', (ev) => {
-            const rect = renderer.domElement.getBoundingClientRect();
-            mouseVec.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-            mouseVec.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-            raycaster.setFromCamera(mouseVec, camera);
-            const hits = raycaster.intersectObjects(unitMeshes, true);
-            const hitNode = hits.find(h => h.object?.userData?.node)?.object?.userData?.node;
-            if (hitNode) {
-              if (window.app?.openDeviceDialog) window.app.openDeviceDialog(hitNode);
-              else window.app?.deviceDialog?.openWindow?.(hitNode);
-            }
-          });
+        this.update3DDeviceState = () => { };
 
-          defaultTarget.copy(fitCenter);
-          defaultCamPos.set(fitCenter.x, fitCenter.y + 0.04, fitCenter.z + 1.08);
-          camera.position.copy(defaultCamPos);
-          controls.target.copy(defaultTarget);
-          controls.update();
-          loadingBadge.style.display = 'none';
+        const raycaster = new THREE.Raycaster();
+        const mouseVec = new THREE.Vector2();
+        renderer.domElement.addEventListener('dblclick', (ev) => {
+          const rect = renderer.domElement.getBoundingClientRect();
+          mouseVec.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+          mouseVec.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouseVec, camera);
+          const hits = raycaster.intersectObjects(unitMeshes, true);
+          const hitNode = hits.find(h => h.object?.userData?.node)?.object?.userData?.node;
+          if (hitNode) {
+            if (window.app?.openDeviceDialog) window.app.openDeviceDialog(hitNode);
+            else window.app?.deviceDialog?.openWindow?.(hitNode);
+          }
+        });
+
+        defaultTarget.copy(fitCenter);
+        defaultCamPos.set(fitCenter.x, fitCenter.y + 0.04, fitCenter.z + 1.08);
+        camera.position.copy(defaultCamPos);
+        controls.target.copy(defaultTarget);
+        controls.update();
+        loadingBadge.style.display = 'none';
       };
 
       if (window.__cachedRackGlbScene) {

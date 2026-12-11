@@ -8607,15 +8607,8 @@ class App {
 
 
     if (this.activeTool === 'delete' && node) {
-
-      if (confirm(`¿Eliminar dispositivo ${node.name}?`)) {
-
-        this.deleteNode(node.id);
-
-      }
-
+      this.confirmDeleteNodes([node.id]);
       return;
-
     }
 
 
@@ -9035,11 +9028,8 @@ class App {
 
 
     document.getElementById('prop-btn-delete')?.addEventListener('click', () => {
-
       if (!this.selectedNode) return;
-
-      this.deleteNode(this.selectedNode.id);
-
+      this.confirmDeleteNodes([this.selectedNode.id]);
     });
 
 
@@ -9443,6 +9433,45 @@ class App {
 
     if (ids.length === 0) return;
 
+    this.confirmDeleteNodes(ids);
+  }
+
+  confirmDeleteNodes(ids) {
+    const cleanIds = Array.from(new Set((ids || []).filter(Boolean)));
+    if (cleanIds.length === 0) return;
+    const isPlural = cleanIds.length > 1;
+    const singleNode = !isPlural ? this.engine?.nodes?.get(cleanIds[0]) : null;
+    const msg = isPlural
+      ? `¿Seguro que desea eliminar los ${cleanIds.length} dispositivos seleccionados?`
+      : `¿Seguro que desea eliminar el dispositivo "${singleNode?.name || 'seleccionado'}"?`;
+
+    document.getElementById('jaspe-confirm-delete-modal')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'jaspe-confirm-delete-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.65);backdrop-filter:blur(4px);z-index:9999999;display:flex;align-items:center;justify-content:center;';
+    overlay.innerHTML = `
+      <div style="width:min(420px,92vw);background:var(--blender-dark-850,#181d24);border:1px solid var(--blender-border,#334155);border-top:3px solid #ef4444;border-radius:8px;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,0.6);color:var(--text-primary,#f8fafc);font-family:Inter,sans-serif;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <span style="font-size:20px">⚠️</span>
+          <strong style="font-size:14px">Confirmar Eliminación</strong>
+        </div>
+        <p style="margin:0 0 16px 0;font-size:12.5px;color:var(--text-secondary,#cbd5e1);line-height:1.45">${msg}</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" id="jaspe-del-cancel" style="padding:7px 14px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer">Cancelar</button>
+          <button type="button" id="jaspe-del-ok" style="padding:7px 14px;border-radius:5px;border:none;background:#dc2626;color:#ffffff;font-size:12px;font-weight:700;cursor:pointer">Eliminar</button>
+        </div>
+      </div>
+    `;
+    overlay.querySelector('#jaspe-del-cancel')?.addEventListener('click', () => overlay.remove());
+    overlay.querySelector('#jaspe-del-ok')?.addEventListener('click', () => {
+      overlay.remove();
+      this._executeDeleteNodes(cleanIds);
+    });
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  }
+
+  _executeDeleteNodes(ids) {
     this.saveUndoSnapshot();
 
     ids.forEach(id => this.deleteNode(id));
@@ -9598,7 +9627,7 @@ class App {
 
       if (this._ctxNode) {
 
-        this.deleteNode(this._ctxNode.id);
+        this.confirmDeleteNodes([this._ctxNode.id]);
 
       } else {
 
