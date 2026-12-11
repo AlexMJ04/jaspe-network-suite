@@ -1141,16 +1141,16 @@ class PhysicalViewRenderer {
 
     const rackNodes = Array.from(this.engine.nodes.values()).filter(n => this.isRackDevice(n));
 
-    // 1. Top 3D Control & Telemetry Bar
+    // 1. Top 3D Control & Telemetry Bar (Theme-adaptive for Dark & Light modes)
     const topBar = document.createElement('div');
+    topBar.className = 'rack-3d-topbar';
     topBar.style.cssText = `
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 10px 18px;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid #334155;
+      background: var(--blender-dark-850, rgba(15, 23, 42, 0.92));
+      border-bottom: 1px solid var(--blender-border, #334155);
       z-index: 50;
       flex-wrap: wrap;
       gap: 8px;
@@ -1161,22 +1161,22 @@ class PhysicalViewRenderer {
         <button id="btn-toggle-door-3d" style="background:#ea7600;color:#fff;border:none;border-radius:4px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(234,118,0,0.35)">
           <span>🚪</span> <span id="door-btn-label">Abrir / Ocultar Puerta</span>
         </button>
-        <button id="btn-zoom-in-3d" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:5px 10px;font-size:11px;cursor:pointer">🔍 + Acercar</button>
-        <button id="btn-zoom-out-3d" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;padding:5px 10px;font-size:11px;cursor:pointer">🔍 - Alejar</button>
-        <button id="btn-reset-cam-3d" style="background:#334155;color:#e2e8f0;border:none;border-radius:4px;padding:6px 12px;font-size:11px;cursor:pointer">
+        <button id="btn-zoom-in-3d" style="background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);border:1px solid var(--blender-border,#475569);border-radius:4px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer">🔍 + Acercar</button>
+        <button id="btn-zoom-out-3d" style="background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);border:1px solid var(--blender-border,#475569);border-radius:4px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer">🔍 - Alejar</button>
+        <button id="btn-reset-cam-3d" style="background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);border:1px solid var(--blender-border,#475569);border-radius:4px;padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer">
           🔄 Restablecer 3D
         </button>
-        <span style="font-size:11px;color:#cbd5e1;background:rgba(255,255,255,0.05);padding:4px 10px;border-radius:4px;border:1px solid rgba(255,255,255,0.1)">
-          🖱️ Arrastra para rotar 360° • Rueda para Zoom • Click derecho para mover
+        <span style="font-size:11px;color:var(--text-secondary,#cbd5e1);background:var(--blender-dark-800,rgba(255,255,255,0.05));padding:4px 10px;border-radius:4px;border:1px solid var(--blender-border,rgba(255,255,255,0.1))">
+          🖱️ Clic izq: Mover plano • Clic der: Rotar 360° • Rueda: Zoom
         </span>
       </div>
       <div style="display:flex;align-items:center;gap:14px;font-size:11px;font-family:monospace">
-        <span style="color:#4ade80;display:flex;align-items:center;gap:4px">
+        <span style="color:#16a34a;display:flex;align-items:center;gap:4px">
           <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;box-shadow:0 0 6px #22c55e"></span>
           PDU 220V: <strong>1,420W</strong>
         </span>
-        <span style="color:#38bdf8">🌡️ Temp: <strong>21.2 °C</strong></span>
-        <span style="color:#cbd5e1">🗄️ Equipos: <strong>${rackNodes.length} en Rack</strong></span>
+        <span style="color:#0284c7">🌡️ Temp: <strong>21.2 °C</strong></span>
+        <span style="color:var(--text-primary,#cbd5e1)">🗄️ Equipos: <strong>${rackNodes.length} en Rack</strong></span>
       </div>
     `;
     wrapper.appendChild(topBar);
@@ -1226,86 +1226,123 @@ class PhysicalViewRenderer {
       controls.zoomToCursor = true;
       controls.zoomSpeed = 1.15;
       controls.minDistance = 0.25;
-      controls.maxDistance = 1.65;
+      controls.maxDistance = 2.6;
       controls.maxPolarAngle = Math.PI * 0.48;
-      controls.minPolarAngle = Math.PI * 0.15;
-      controls.enablePan = false;
+      controls.minPolarAngle = Math.PI * 0.12;
+      controls.enablePan = true;
+      controls.screenSpacePanning = true;
+      controls.mouseButtons = {
+        LEFT: THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.ROTATE
+      };
       controls.target.set(0, 1.0, 0);
       controls.update();
 
-      scene.add(new THREE.AmbientLight(0xffffff, 1.1));
-      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.8);
+      scene.add(new THREE.AmbientLight(0xffffff, 1.25));
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
       scene.add(hemi);
-      const dir1 = new THREE.DirectionalLight(0xffffff, 1.8);
+      const dir1 = new THREE.DirectionalLight(0xffffff, 1.9);
       dir1.position.set(4, 7, 5);
       scene.add(dir1);
-      const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.9);
+      const dir2 = new THREE.DirectionalLight(0x38bdf8, 0.95);
       dir2.position.set(-4, 3, -4);
       scene.add(dir2);
 
-      const grid = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
-      scene.add(grid);
-
       let doorMeshes = [];
       let doorOpen = false;
-      let defaultCamPos = new THREE.Vector3(2.4, 1.8, 3.6);
+      let defaultCamPos = new THREE.Vector3(0, 1.0, 1.15);
       let defaultTarget = new THREE.Vector3(0, 1.0, 0);
 
       const onGlbReady = (gltfScene) => {
-        const model = gltfScene.clone(true);
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 2.4 / maxDim;
-        model.scale.setScalar(scale);
-        model.position.x = -center.x * scale;
-        model.position.y = -box.min.y * scale;
-        model.position.z = -center.z * scale;
-        model.updateMatrixWorld(true);
-
-        model.traverse(obj => {
-          if (obj.isMesh && obj.name) {
-            const n = obj.name.toLowerCase();
-            if (n.includes('door') || n.includes('puerta') || n.includes('glass') || n.includes('cristal')) {
-              doorMeshes.push(obj);
+        const makeNormalizedCabinet = (offsetX = 0) => {
+          const cab = gltfScene.clone(true);
+          const box = new THREE.Box3().setFromObject(cab);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z) || 1;
+          const scale = 2.4 / maxDim;
+          cab.scale.setScalar(scale);
+          cab.position.set(-center.x * scale + offsetX, -box.min.y * scale, -center.z * scale);
+          cab.updateMatrixWorld(true);
+          cab.traverse(obj => {
+            if (obj.isMesh && obj.name) {
+              const n = obj.name.toLowerCase();
+              if (n.includes('door') || n.includes('puerta') || n.includes('glass') || n.includes('cristal')) {
+                doorMeshes.push(obj);
+              }
             }
-          }
-        });
+          });
+          scene.add(cab);
+          return cab;
+        };
 
-        scene.add(model);
+        // Create primary cabinet and measure exact EIA inner rail bounds
+        const primaryCab = makeNormalizedCabinet(0);
         const fitBox = new THREE.Box3();
-        const tmpBox = new THREE.Box3();
-        const tmpSize = new THREE.Vector3();
-        model.traverse(obj => {
+        let railLBox = null;
+        let railRBox = null;
+        primaryCab.traverse(obj => {
           if (!obj.isMesh) return;
           const n = (obj.name || '').toLowerCase();
-          if (n.includes('floor') || n.includes('ground') || n.includes('plane') || n.includes('suelo') || n.includes('piso')) return;
-          tmpBox.setFromObject(obj);
-          tmpBox.getSize(tmpSize);
-          if (tmpSize.y < tmpSize.x * 0.15 && Math.max(tmpSize.x, tmpSize.z) > 1.2) return;
-          fitBox.union(tmpBox);
+          if (n === 'eia_rail_front_l') railLBox = new THREE.Box3().setFromObject(obj);
+          if (n === 'eia_rail_front_r') railRBox = new THREE.Box3().setFromObject(obj);
+          if (n.includes('floor') || n.includes('ground') || n.includes('plane')) return;
+          const tb = new THREE.Box3().setFromObject(obj);
+          const ts = tb.getSize(new THREE.Vector3());
+          if (ts.y < ts.x * 0.15 && Math.max(ts.x, ts.z) > 1.2) return;
+          fitBox.union(tb);
         });
-        if (fitBox.isEmpty()) fitBox.setFromObject(model);
+        if (fitBox.isEmpty()) fitBox.setFromObject(primaryCab);
         const fitSize = fitBox.getSize(new THREE.Vector3());
         const fitCenter = fitBox.getCenter(new THREE.Vector3());
 
-          // Mount REAL Blender 3D Device Models snugly inside the cabinet rails
-          const unitMeshes = [];
-          const rackInnerW = Math.max(0.14, fitSize.x * 0.39);
-          const rackInnerD = Math.max(0.14, fitSize.z * 0.48);
-          let cursorY = fitBox.max.y - fitSize.y * 0.035;
+        // Exact inner width between EIA_Rail_Front_L and EIA_Rail_Front_R so ZERO ears stick out
+        const exactInnerW = (railLBox && railRBox)
+          ? Math.max(0.14, (railRBox.min.x - railLBox.max.x) * 0.96)
+          : Math.max(0.14, fitSize.x * 0.36);
+        const exactInnerD = Math.max(0.14, fitSize.z * 0.48);
+        const usableTopY = railLBox ? (railLBox.max.y - 0.015) : (fitBox.max.y - fitSize.y * 0.04);
+        const usableBottomY = railLBox ? (railLBox.min.y + 0.04) : (fitBox.min.y + fitSize.y * 0.08);
+        const cabinetSpacing = fitSize.x * 1.12;
 
+        // Partition devices across cabinets automatically if they overflow 1 cabinet
+        const rackAssignments = [];
+        let cabIdx = 0;
+        let cursorY = usableTopY;
+        rackNodes.forEach(node => {
+          const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
+          const isSwitch = (node.category === 'switches') || nType.includes('switch');
+          const unitH = isSwitch ? Math.max(0.036, fitSize.y * 0.032) : Math.max(0.054, fitSize.y * 0.048);
+          if (cursorY - unitH < usableBottomY) {
+            cabIdx++;
+            cursorY = usableTopY;
+          }
+          rackAssignments.push({ node, cabIdx, slotY: cursorY - unitH / 2, unitH });
+          cursorY -= (unitH + 0.008);
+        });
+
+        const totalCabs = Math.max(1, cabIdx + 1);
+        for (let c = 1; c < totalCabs; c++) {
+          makeNormalizedCabinet(c * cabinetSpacing);
+        }
+
+        // Clean compact studio base directly beneath the cabinet(s) (no giant distracting grid)
+        const baseW = totalCabs * cabinetSpacing + 0.45;
+        const baseD = fitSize.z + 0.55;
+        const studioBase = new THREE.Mesh(
+          new THREE.BoxGeometry(baseW, 0.018, baseD),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.75, metalness: 0.2 })
+        );
+        studioBase.position.set(((totalCabs - 1) * cabinetSpacing) / 2, fitBox.min.y - 0.01, fitCenter.z);
+        scene.add(studioBase);
+
+        // Mount ALL real Blender 3D Device Models in parallel (instant load!)
+        const unitMeshes = [];
         const mountAllRackDevices = async () => {
-          for (const node of rackNodes) {
-            const nType = (node.type || node.deviceType || node.category || '').toLowerCase();
-            const isSwitch = (node.category === 'switches') || nType.includes('switch');
-            const unitH = isSwitch ? Math.max(0.036, fitSize.y * 0.032) : Math.max(0.054, fitSize.y * 0.048);
-            const slotY = cursorY - unitH / 2;
-            cursorY -= (unitH + 0.008);
-
+          await Promise.all(rackAssignments.map(async ({ node, cabIdx: cIdx, slotY, unitH }) => {
             const unitGroup = new THREE.Group();
-            unitGroup.position.set(fitCenter.x, slotY, fitCenter.z);
+            unitGroup.position.set(fitCenter.x + cIdx * cabinetSpacing, slotY, fitCenter.z);
             unitGroup.userData.node = node;
 
             const glbFile = window.Model3DManager?.resolveGlbForNode?.(node);
@@ -1316,9 +1353,9 @@ class PhysicalViewRenderer {
               const db = new THREE.Box3().setFromObject(devClone);
               const ds = db.getSize(new THREE.Vector3());
               const uniformScale = Math.min(
-                rackInnerW / (ds.x || 1),
+                exactInnerW / (ds.x || 1),
                 unitH / (ds.y || 1),
-                rackInnerD / (ds.z || 1)
+                exactInnerD / (ds.z || 1)
               );
               devClone.scale.setScalar(uniformScale);
               devClone.updateMatrixWorld(true);
@@ -1329,7 +1366,7 @@ class PhysicalViewRenderer {
               unitGroup.add(devClone);
             } else {
               const fallbackMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(rackInnerW, unitH, rackInnerD),
+                new THREE.BoxGeometry(exactInnerW, unitH, exactInnerD),
                 new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 })
               );
               fallbackMesh.userData.node = node;
@@ -1338,7 +1375,7 @@ class PhysicalViewRenderer {
 
             scene.add(unitGroup);
             unitMeshes.push(unitGroup);
-          }
+          }));
         };
         mountAllRackDevices();
 
@@ -1359,8 +1396,10 @@ class PhysicalViewRenderer {
           }
         });
 
-        defaultTarget.copy(fitCenter);
-        defaultCamPos.set(fitCenter.x, fitCenter.y + 0.04, fitCenter.z + 1.08);
+        const groupCenterX = fitCenter.x + ((totalCabs - 1) * cabinetSpacing) / 2;
+        defaultTarget.set(groupCenterX, fitCenter.y, fitCenter.z);
+        defaultCamPos.set(groupCenterX, fitCenter.y + 0.04, fitCenter.z + 1.08 + (totalCabs - 1) * 0.45);
+        controls.maxDistance = 1.9 + (totalCabs - 1) * 0.9;
         camera.position.copy(defaultCamPos);
         controls.target.copy(defaultTarget);
         controls.update();

@@ -121,19 +121,57 @@
       if (!moduleKey) return 'COVER-PLATE.glb';
       const k = String(moduleKey).trim().toUpperCase();
       if (MODULE_GLB_MAP[k]) return MODULE_GLB_MAP[k];
-      if (k.includes('HWIC-2T') || k.includes('2T')) return 'HWIC-2T.glb';
-      if (k.includes('HWIC-4ESW') || k.includes('4ESW') || k.includes('ESW')) return 'HWIC-4ESW.glb';
-      if (k.includes('WIC-1T') || k.includes('1T')) return 'WIC-1T.glb';
-      if (k.includes('GLC-LH')) return 'GLC-LH-SMD.glb';
-      if (k.includes('GLC-SX')) return 'GLC-SX-MM.glb';
+      if (k.includes('2T') || k.includes('4T')) return 'HWIC-2T.glb';
+      if (k.includes('4ESW') || k.includes('4ESG') || k.includes('9ESW') || k.includes('ES2')) return 'HWIC-4ESW.glb';
+      if (k.includes('1T') || k.includes('DSL') || k.includes('LTE') || k.includes('1FE') || k.includes('1GE') || k.includes('NM-')) return 'WIC-1T.glb';
+      if (k.includes('GLC-LH') || k.includes('GLC-ZX') || k.includes('10G-LR')) return 'GLC-LH-SMD.glb';
+      if (k.includes('GLC-SX') || k.includes('10G-SR')) return 'GLC-SX-MM.glb';
       if (k.includes('GLC-T')) return 'GLC-T.glb';
-      if (k.includes('WPC300')) return 'WPC300N.glb';
+      if (k.includes('WPC300') || (k.includes('LAPTOP') && k.includes('1W'))) return 'WPC300N.glb';
       if (k.includes('LAPTOP')) return 'PT-LAPTOP-NM-1CGE.glb';
       if (k.includes('1W')) return 'PT-HOST-NM-1W.glb';
       if (k.includes('1FGE')) return 'PT-HOST-NM-1FGE.glb';
-      if (k.includes('1FFE')) return 'PT-HOST-NM-1FFE.glb';
+      if (k.includes('1FFE') || k.includes('1CE') || k.includes('1AM')) return 'PT-HOST-NM-1FFE.glb';
       if (k.includes('1CGE')) return 'PT-HOST-NM-1CGE.glb';
       return 'COVER-PLATE.glb';
+    }
+
+    _getCompatibleModulesForNode(node, slot = null) {
+      const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
+      const cat = (node.category || '').toLowerCase();
+      const t = (node.type || node.deviceType || '').toLowerCase();
+      const isRouter = cat === 'routers' || t.includes('router');
+      const isSwitch = !isRouter && (cat === 'switches' || t.includes('switch'));
+      const isLaptop = t.includes('laptop');
+      const isHost = !isRouter && !isSwitch;
+      const slotName = ((slot?.name || '') + ' ' + (slot?.type || '')).toUpperCase();
+      const isSfpSlot = slotName.includes('SFP') || isSwitch;
+      const isEhwicSlot = slotName.includes('EHWIC') || slotName.includes('WIC') || slotName.includes('NIM') || isRouter;
+      const isIsr4k = (node.modelName || node.type || '').includes('4321') || (node.modelName || node.type || '').includes('4331');
+
+      return Object.keys(specs).filter(k => {
+        const m = specs[k];
+        if (!m) return false;
+        if (k === 'COVER-PLATE') return true;
+        const mSlot = (m.slotType || '').toUpperCase();
+        const compat = Array.isArray(m.compatibleWith) ? m.compatibleWith : [];
+        if (isRouter) {
+          if (!compat.includes('routers')) return false;
+          if (isEhwicSlot && mSlot !== 'EHWIC') return false;
+          if (k.startsWith('NIM-') && !isIsr4k) return false;
+          return true;
+        }
+        if (isSwitch) {
+          return compat.includes('switches') && (mSlot === 'SFP' || isSfpSlot && mSlot === 'SFP');
+        }
+        if (isLaptop) {
+          return mSlot === 'LAPTOP';
+        }
+        if (isHost) {
+          return mSlot === 'HOST';
+        }
+        return false;
+      });
     }
 
     resolveGlbForNode(node) {
@@ -482,6 +520,8 @@
 
         let targetRotY = pivot.rotation.y;
         const interactiveObjects = [];
+        const slotAnchors = new Map(); // slotIdx -> { mesh, box, center, size, faceZ }
+        let selectedSlotForKey = null;
         let modelRef = null;
         let modelBounds = null;
 
@@ -500,42 +540,94 @@
           modelRef = model;
           modelBounds = new THREE.Box3().setFromObject(model);
 
+          // Discover exact semantic bay/slot anchors directly from the Blender GLB mesh names
           model.traverse(o => {
-            if (o.isMesh) interactiveObjects.push(o);
+            if (!o.isMesh) return;
+            interactiveObjects.push(o);
+            const nm = o.name || '';
+            let sIdx = -1;
+            const mEhwic = nm.match(/^EHWIC_(\d+)_Back$/i);
+            const mSfp = nm.match(/^SFP_EXP_(\d+)_Back$/i);
+            const mPcie = nm.match(/^PCIe_Cover_(\d+)$/i);
+            if (mEhwic) sIdx = parseInt(mEhwic[1], 10);
+            else if (mSfp) sIdx = parseInt(mSfp[1], 10) - 1;
+            else if (mPcie) sIdx = parseInt(mPcie[1], 10);
+
+            if (sIdx >= 0) {
+              const b = new THREE.Box3().setFromObject(o);
+              const bCenter = b.getCenter(new THREE.Vector3());
+              const bSize = b.getSize(new THREE.Vector3());
+              slotAnchors.set(sIdx, { mesh: o, box: b, center: bCenter, size: bSize });
+            }
           });
 
-          // Dynamically mount installed expansion module 3D models into rear/slot bays
+          // Mount installed expansion module 3D models EXACTLY inside their discovered bay mesh
           const slots = Array.isArray(node.slots) ? node.slots : [];
-          const filled = slots.filter(s => s.module);
-          if (filled.length > 0 && modelBounds) {
-            const mSize = modelBounds.getSize(new THREE.Vector3());
-            for (let i = 0; i < filled.length; i++) {
-              const modFile = this.resolveGlbForModule(filled[i].module);
-              const modScene = await this.getGlbAsync(modFile);
-              if (modScene && canvasHost.isConnected) {
-                const modClone = modScene.clone(true);
-                const mb = new THREE.Box3().setFromObject(modClone);
-                const ms = mb.getSize(new THREE.Vector3());
-                const mc = mb.getCenter(new THREE.Vector3());
-                const mScale = (mSize.x * 0.16) / (Math.max(ms.x, ms.y, ms.z) || 1);
-                modClone.scale.setScalar(mScale);
-                const slotIdx = slots.indexOf(filled[i]);
-                const col = slotIdx % 2;
-                const row = Math.floor(slotIdx / 2);
-                const offsetX = isRouter ? (col === 0 ? -0.14 : 0.08) : (-mSize.x * 0.25 + i * (mSize.x * 0.22));
-                const offsetY = isRouter ? (row === 0 ? 0.03 : -0.04) : 0;
-                const posZ = isRouter ? (modelBounds.min.z - 0.008) : (modelBounds.max.z + 0.008);
-                if (isRouter) modClone.rotation.y = Math.PI;
-                modClone.position.set(offsetX - mc.x * mScale, offsetY - mc.y * mScale, posZ);
-                modClone.userData.slotIndex = slotIdx;
-                pivot.add(modClone);
-              }
+          for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+            const slot = slots[sIdx];
+            if (!slot?.module) continue;
+            const modFile = this.resolveGlbForModule(slot.module);
+            const modScene = await this.getGlbAsync(modFile);
+            if (!modScene || !canvasHost.isConnected) continue;
+
+            const modClone = modScene.clone(true);
+            const anchor = slotAnchors.get(sIdx);
+            const isRearBay = anchor ? (anchor.center.z < 0) : isRouter;
+            if (isRearBay) modClone.rotation.y = Math.PI;
+            modClone.updateMatrixWorld(true);
+
+            const mb = new THREE.Box3().setFromObject(modClone);
+            const ms = mb.getSize(new THREE.Vector3());
+
+            if (anchor) {
+              // Scale module to fit EXACTLY inside the real bay dimensions (EHWIC / SFP / PCIe)
+              const targetW = Math.max(0.04, anchor.size.x * 0.96);
+              const targetH = Math.max(0.025, anchor.size.y * 0.92);
+              const fitScale = Math.min(targetW / (ms.x || 1), targetH / (ms.y || 1));
+              modClone.scale.setScalar(fitScale);
+              modClone.updateMatrixWorld(true);
+              const nb = new THREE.Box3().setFromObject(modClone);
+              const nc = nb.getCenter(new THREE.Vector3());
+              const faceZ = isRearBay
+                ? (modelBounds.min.z + (nb.max.z - nb.min.z) * 0.32)
+                : (modelBounds.max.z - (nb.max.z - nb.min.z) * 0.32);
+              modClone.position.set(
+                anchor.center.x - nc.x,
+                anchor.center.y - nc.y,
+                faceZ - nc.z
+              );
+            } else {
+              const mSize = modelBounds.getSize(new THREE.Vector3());
+              const fitScale = (mSize.x * 0.14) / (Math.max(ms.x, ms.y, ms.z) || 1);
+              modClone.scale.setScalar(fitScale);
+              modClone.updateMatrixWorld(true);
+              const nb = new THREE.Box3().setFromObject(modClone);
+              const nc = nb.getCenter(new THREE.Vector3());
+              modClone.position.set(
+                (-mSize.x * 0.2 + sIdx * mSize.x * 0.18) - nc.x,
+                -nc.y,
+                (isRearBay ? modelBounds.min.z : modelBounds.max.z) - nc.z
+              );
             }
+
+            modClone.traverse(o => {
+              if (o.isMesh) {
+                o.userData.installedSlotIndex = sIdx;
+                o.userData.installedModuleKey = slot.module;
+                interactiveObjects.push(o);
+              }
+            });
+            pivot.add(modClone);
           }
         });
 
         const raycaster = new THREE.Raycaster();
         const mouseVec = new THREE.Vector2();
+
+        const findIface = (matcher) => {
+          const names = Object.keys(node.interfaces || {});
+          return names.find(n => matcher(n.toLowerCase())) || null;
+        };
 
         const classifyHit = (ev) => {
           if (!modelRef || !modelBounds) return null;
@@ -547,41 +639,70 @@
           if (hits.length === 0) return null;
 
           const hit = hits[0];
-          const meshName = (hit.object?.name || '').toLowerCase();
-          const localPt = pivot.worldToLocal(hit.point.clone());
-          const bSize = modelBounds.getSize(new THREE.Vector3());
-          const nx = (localPt.x - modelBounds.min.x) / (bSize.x || 1); // 0..1 left-to-right in model space
-          const ny = (localPt.y - modelBounds.min.y) / (bSize.y || 1); // 0..1 bottom-to-top
+          const obj = hit.object;
+          const meshName = obj?.name || '';
+          const slots = Array.isArray(node.slots) ? node.slots : [];
 
-          // 1. Power Switch detection (mesh name OR power switch region on rear-left/front-right)
-          if (
-            meshName.includes('power') || meshName.includes('pwr') || meshName.includes('switch_btn') || meshName.includes('interruptor') ||
-            (isRouter && isRearView && nx > 0.72 && ny < 0.55) ||
-            (!isRouter && nx > 0.85 && ny < 0.45)
-          ) {
+          // 1. Installed expansion module mesh hit (highest priority)
+          if (typeof obj?.userData?.installedSlotIndex === 'number') {
+            const sIdx = obj.userData.installedSlotIndex;
+            const slot = slots[sIdx];
+            if (slot) return { kind: 'installed_module', slot, slotIdx: sIdx };
+          }
+
+          // 2. Exact Power Switch mesh hit (works on Router, Switch, PC front circular button, Laptop, Server, ASA, HomeRouter)
+          if (/^(Power_Switch|Power_Ring)/i.test(meshName)) {
             return { kind: 'power' };
           }
 
-          // 2. Expansion Slot detection (mesh name OR EHWIC bay region on router rear)
-          const slots = Array.isArray(node.slots) ? node.slots : [];
-          if (slots.length > 0 && (
-            meshName.includes('ehwic') || meshName.includes('wic') || meshName.includes('slot') || meshName.includes('cover') ||
-            (isRouter && isRearView && nx >= 0.28 && nx <= 0.70 && ny >= 0.38)
-          )) {
-            const slotIdx = Math.min(slots.length - 1, Math.max(0, Math.floor(((nx - 0.28) / 0.42) * slots.length)));
-            return { kind: 'slot', slot: slots[slotIdx], slotIdx };
+          // 3. Exact Expansion Bay mesh hit (EHWIC_0..3, SFP_EXP_1..2, PCIe_Cover_0..2)
+          const mEhwic = meshName.match(/^EHWIC_(\d+)/i);
+          const mSfp = meshName.match(/^SFP_EXP_(\d+)/i);
+          const mPcie = meshName.match(/^PCIe_(?:Cover|Vent)_(\d+)/i);
+          if (mEhwic || mSfp || mPcie) {
+            const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : parseInt(mPcie[1], 10));
+            if (slots[sIdx]) {
+              return slots[sIdx].module
+                ? { kind: 'installed_module', slot: slots[sIdx], slotIdx: sIdx }
+                : { kind: 'slot', slot: slots[sIdx], slotIdx: sIdx };
+            }
           }
 
-          // 3. Port detection (mesh name OR lower-front/rear port strip)
-          const ifaceNames = Object.keys(node.interfaces || {});
-          if (ifaceNames.length > 0 && (
-            meshName.includes('port') || meshName.includes('rj45') || meshName.includes('sfp') ||
-            meshName.includes('eth') || meshName.includes('gi') || meshName.includes('fa') ||
-            meshName.includes('serial') || meshName.includes('con') || meshName.includes('aux') ||
-            ny < 0.55
-          )) {
-            const pIdx = Math.min(ifaceNames.length - 1, Math.max(0, Math.floor(nx * ifaceNames.length)));
-            return { kind: 'port', portName: ifaceNames[pIdx] };
+          // 4. Exact Port mesh hit
+          const mGe = meshName.match(/^GE0_(\d+)/i);
+          if (mGe) {
+            const p = findIface(n => n.includes(`gigabitethernet0/${mGe[1]}`) || n === `gi0/${mGe[1]}`);
+            if (p) return { kind: 'port', portName: p };
+          }
+          const mUp = meshName.match(/^Uplink_G0_(\d+)/i);
+          if (mUp) {
+            const p = findIface(n => n.includes(`gigabitethernet0/${mUp[1]}`) || n === `gi0/${mUp[1]}`);
+            if (p) return { kind: 'port', portName: p };
+          }
+          if (/^(Console|CON_)/i.test(meshName)) {
+            const p = findIface(n => n.includes('console')) || 'Console0';
+            return { kind: 'port', portName: p };
+          }
+          if (/^AUX_/i.test(meshName)) {
+            const p = findIface(n => n.includes('aux')) || 'Aux0';
+            return { kind: 'port', portName: p };
+          }
+          if (/^PortBank_(1_12|13_24)/i.test(meshName)) {
+            const isSecond = meshName.includes('13_24');
+            const bankObj = interactiveObjects.find(o => o.name === `PortBank_${isSecond ? '13_24' : '1_12'}_Back`) || obj;
+            const bb = new THREE.Box3().setFromObject(bankObj);
+            const bs = bb.getSize(new THREE.Vector3());
+            const lp = hit.point.clone();
+            const col = Math.min(5, Math.max(0, Math.floor(((lp.x - bb.min.x) / (bs.x || 1)) * 6)));
+            const isBottomRow = lp.y < (bb.min.y + bs.y * 0.5);
+            const portNum = (isSecond ? 13 : 1) + col * 2 + (isBottomRow ? 1 : 0);
+            const p = findIface(n => n.endsWith(`/${portNum}`)) || `FastEthernet0/${portNum}`;
+            return { kind: 'port', portName: p };
+          }
+          if (/^(MB_LAN|NIC1|NIC2|WRT_LAN|WRT_WAN|GE_A|GE_B|GE_WAN)/i.test(meshName)) {
+            const ifaceNames = Object.keys(node.interfaces || {});
+            if (meshName.startsWith('NIC2') && ifaceNames[1]) return { kind: 'port', portName: ifaceNames[1] };
+            if (ifaceNames[0]) return { kind: 'port', portName: ifaceNames[0] };
           }
 
           return null;
@@ -648,10 +769,10 @@
           if (hitInfo.kind === 'power') {
             const st = node.bootState === 'booting' ? 'Encendiendo...' : (node.powerOn ? 'Encendido' : 'Apagado');
             hoverHint.textContent = `⚡ Interruptor (${st}) — Clic para encender/apagar`;
+          } else if (hitInfo.kind === 'installed_module') {
+            hoverHint.textContent = `🧩 ${hitInfo.slot.name}: ${hitInfo.slot.module} — Clic para puertos, cambiar o eliminar (Supr)`;
           } else if (hitInfo.kind === 'slot') {
-            hoverHint.textContent = hitInfo.slot.module
-              ? `🧩 ${hitInfo.slot.name}: ${hitInfo.slot.module} — Clic para retirar`
-              : `🧩 ${hitInfo.slot.name} (Vacía) — Clic o suelta un módulo aquí`;
+            hoverHint.textContent = `🧩 ${hitInfo.slot.name} (Vacía) — Clic o suelta un módulo aquí`;
           } else if (hitInfo.kind === 'port') {
             const ifc = node.interfaces?.[hitInfo.portName];
             hoverHint.textContent = `🔌 ${hitInfo.portName}${ifc?.connectedTo ? ' (Conectado)' : ' (Libre)'} — Clic para opciones`;
@@ -663,20 +784,35 @@
           if (hoverHint) hoverHint.style.opacity = '0';
         });
 
+        const onKeyDown = (ev) => {
+          if ((ev.key === 'Delete' || ev.key === 'Backspace') && selectedSlotForKey && canvasHost.isConnected) {
+            const tag = (document.activeElement?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea') return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            this._confirmRemoveModule(node, selectedSlotForKey, app, faceplateEl, modulesContainer);
+          }
+        };
+        window.addEventListener('keydown', onKeyDown);
+
         canvasHost.addEventListener('click', (ev) => {
           if (movedDist > 5) return; // Was a drag-pan, not a click
           const hitInfo = classifyHit(ev);
-          if (!hitInfo) return;
+          if (!hitInfo) {
+            selectedSlotForKey = null;
+            return;
+          }
           if (hitInfo.kind === 'power') {
             app?.toggleNodePower?.(node);
             setTimeout(() => app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer), 60);
+          } else if (hitInfo.kind === 'installed_module') {
+            selectedSlotForKey = hitInfo.slot;
+            this._openInstalledModuleMenu(ev.clientX, ev.clientY, node, hitInfo.slot, hitInfo.slotIdx, app, faceplateEl, modulesContainer);
           } else if (hitInfo.kind === 'slot') {
-            if (hitInfo.slot.module) {
-              this._removeModuleFromSlot(node, hitInfo.slot, app, faceplateEl, modulesContainer);
-            } else {
-              this._openSlotModulePicker({ getBoundingClientRect: () => ({ left: ev.clientX, top: ev.clientY }) }, node, hitInfo.slot, app, faceplateEl, modulesContainer);
-            }
+            selectedSlotForKey = null;
+            this._openSlotModulePicker({ getBoundingClientRect: () => ({ left: ev.clientX, top: ev.clientY }) }, node, hitInfo.slot, app, faceplateEl, modulesContainer);
           } else if (hitInfo.kind === 'port') {
+            selectedSlotForKey = null;
             app?.physicalRenderer?.showPortPopover?.(node, hitInfo.portName, ev.clientX, ev.clientY);
           }
         });
@@ -754,6 +890,7 @@
           canvasHost.removeEventListener('wheel', onWheel);
           window.removeEventListener('mousemove', onWinMouseMove);
           window.removeEventListener('mouseup', onWinMouseUp);
+          window.removeEventListener('keydown', onKeyDown);
           resizeObs?.disconnect?.();
           try { renderer?.forceContextLoss?.(); } catch (_) { }
           try { renderer?.dispose?.(); } catch (_) { }
@@ -774,22 +911,43 @@
         app?._showToast?.('⚠️ Apaga el equipo antes de instalar un módulo de expansión.', 'warning');
         return;
       }
+      const compat = this._getCompatibleModulesForNode(node, slot);
+      if (!compat.includes(modKey)) {
+        app?._showToast?.(`⚠️ El módulo ${modKey} no es compatible con ${node.name}.`, 'warning');
+        return;
+      }
       const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
       const modSpec = specs[modKey];
+      // Remove previous slot ports if replacing
+      if (Array.isArray(slot._addedPorts)) {
+        slot._addedPorts.forEach(p => { if (node.interfaces?.[p]) delete node.interfaces[p]; });
+      }
       slot.module = modKey;
+      slot._addedPorts = [];
       if (!Array.isArray(node.installedModules)) node.installedModules = [];
       if (!node.installedModules.includes(modKey)) node.installedModules.push(modKey);
 
       if (modSpec && Array.isArray(modSpec.ports)) {
-        const slotIdx = (node.slots || []).indexOf(slot);
+        const slotIdx = Math.max(0, (node.slots || []).indexOf(slot));
         modSpec.ports.forEach((pDef, pIdx) => {
-          const pName = pDef.name
-            ? pDef.name.replace('{slot}', String(Math.max(0, slotIdx)))
-            : (pDef.type === 'serial' ? `Serial0/${Math.max(0, slotIdx)}/${pIdx}` : `FastEthernet0/${Math.max(0, slotIdx)}/${pIdx}`);
+          const rawName = typeof pDef === 'string' ? pDef : (pDef.name || '');
+          let pName = rawName;
+          if (/^Serial\d+\/\d+\/\d+$/i.test(rawName)) {
+            pName = `Serial0/${slotIdx}/${pIdx}`;
+          } else if (/^FastEthernet\d+\/\d+\/\d+$/i.test(rawName)) {
+            pName = `FastEthernet0/${slotIdx}/${pIdx}`;
+          } else if (/^GigabitEthernet\d+\/\d+\/\d+$/i.test(rawName)) {
+            pName = `GigabitEthernet0/${slotIdx}/${pIdx}`;
+          } else if (!pName) {
+            pName = `Port0/${slotIdx}/${pIdx}`;
+          }
+          const pType = (typeof pDef === 'object' && pDef.type)
+            ? pDef.type
+            : (pName.toLowerCase().includes('serial') ? 'serial' : (modSpec.category || 'ethernet'));
           if (!node.interfaces[pName]) {
             node.interfaces[pName] = {
               name: pName,
-              type: pDef.type || 'ethernet',
+              type: pType,
               ip: '',
               mask: '',
               subnet: '',
@@ -799,6 +957,7 @@
               vlan: 1,
               vlanId: 1
             };
+            slot._addedPorts.push(pName);
           }
         });
       }
@@ -807,28 +966,118 @@
       app?.physicalRenderer?.render?.();
     }
 
+    _confirmRemoveModule(node, slot, app, faceplateEl, modulesContainer) {
+      if (node.powerOn || node.bootState === 'booting') {
+        app?._showToast?.('⚠️ Apaga el equipo antes de retirar un módulo.', 'warning');
+        return;
+      }
+      document.getElementById('jaspe-confirm-mod-del')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'jaspe-confirm-mod-del';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.65);backdrop-filter:blur(4px);z-index:9999999;display:flex;align-items:center;justify-content:center;';
+      ov.innerHTML = `
+        <div style="width:min(380px,90vw);background:var(--blender-dark-850,#181d24);border:1px solid var(--blender-border,#334155);border-top:3px solid #ef4444;border-radius:8px;padding:16px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.55);color:var(--text-primary,#f8fafc);font-family:Inter,sans-serif;">
+          <strong style="font-size:13.5px;display:block;margin-bottom:8px">⚠️ Eliminar Módulo de Expansión</strong>
+          <p style="margin:0 0 14px 0;font-size:12px;color:var(--text-secondary,#cbd5e1)">¿Seguro que desea eliminar el módulo <strong>${slot.module}</strong> de <strong>${slot.name}</strong>?</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" id="jmd-cancel" style="padding:6px 12px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:11.5px;cursor:pointer">Cancelar</button>
+            <button type="button" id="jmd-ok" style="padding:6px 12px;border-radius:5px;border:none;background:#dc2626;color:#ffffff;font-size:11.5px;font-weight:700;cursor:pointer">Aceptar</button>
+          </div>
+        </div>
+      `;
+      ov.querySelector('#jmd-cancel')?.addEventListener('click', () => ov.remove());
+      ov.querySelector('#jmd-ok')?.addEventListener('click', () => {
+        ov.remove();
+        this._removeModuleFromSlot(node, slot, app, faceplateEl, modulesContainer);
+      });
+      ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+      document.body.appendChild(ov);
+    }
+
     _removeModuleFromSlot(node, slot, app, faceplateEl, modulesContainer) {
       if (node.powerOn || node.bootState === 'booting') {
         app?._showToast?.('⚠️ Apaga el equipo antes de retirar un módulo.', 'warning');
         return;
       }
       const oldMod = slot.module;
+      if (Array.isArray(slot._addedPorts)) {
+        slot._addedPorts.forEach(p => {
+          if (node.interfaces?.[p]?.connectedTo) {
+            app?.engine?.disconnectLink?.(node.id, p);
+          }
+          if (node.interfaces?.[p]) delete node.interfaces[p];
+        });
+        slot._addedPorts = [];
+      }
       slot.module = null;
       app?._showToast?.(`Módulo ${oldMod} retirado de ${slot.name}.`, 'info');
       app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
       app?.physicalRenderer?.render?.();
     }
 
+    _openInstalledModuleMenu(x, y, node, slot, slotIdx, app, faceplateEl, modulesContainer) {
+      document.getElementById('phys3d-slot-picker')?.remove();
+      const pop = document.createElement('div');
+      pop.id = 'phys3d-slot-picker';
+      pop.style.cssText = `position:fixed;left:${Math.min(window.innerWidth - 260, x)}px;top:${Math.min(window.innerHeight - 230, Math.max(12, y))}px;width:240px;z-index:999999;background:var(--blender-dark-850,#0f172a);border:1px solid var(--blender-orange,#ea7600);border-radius:6px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:5px;`;
+      pop.innerHTML = `<div style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600)">🧩 ${slot.name}: ${slot.module}</div>`;
+
+      // List ports belonging to this installed module so clicking opens port options directly
+      const modPorts = (Array.isArray(slot._addedPorts) && slot._addedPorts.length > 0)
+        ? slot._addedPorts
+        : Object.keys(node.interfaces || {}).filter(p => p.includes(`0/${slotIdx}/`));
+      modPorts.forEach(pName => {
+        const ifc = node.interfaces?.[pName];
+        if (!ifc) return;
+        const pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.style.cssText = 'text-align:left;padding:5px 8px;border-radius:4px;border:1px solid var(--blender-border,#334155);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:10.5px;font-family:monospace;cursor:pointer;';
+        pBtn.textContent = `🔌 ${pName} ${ifc.connectedTo ? '(Conectado)' : '(Libre)'}`;
+        pBtn.addEventListener('click', () => {
+          pop.remove();
+          app?.physicalRenderer?.showPortPopover?.(node, pName, x, y);
+        });
+        pop.appendChild(pBtn);
+      });
+
+      const changeBtn = document.createElement('button');
+      changeBtn.type = 'button';
+      changeBtn.style.cssText = 'text-align:left;padding:5px 8px;border-radius:4px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:10.5px;cursor:pointer;';
+      changeBtn.textContent = '🔄 Cambiar módulo';
+      changeBtn.addEventListener('click', () => {
+        pop.remove();
+        this._openSlotModulePicker({ getBoundingClientRect: () => ({ left: x, top: y }) }, node, slot, app, faceplateEl, modulesContainer);
+      });
+      pop.appendChild(changeBtn);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.style.cssText = 'text-align:left;padding:5px 8px;border-radius:4px;border:none;background:#dc2626;color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;';
+      delBtn.textContent = '🗑️ Eliminar módulo (Supr)';
+      delBtn.addEventListener('click', () => {
+        pop.remove();
+        this._confirmRemoveModule(node, slot, app, faceplateEl, modulesContainer);
+      });
+      pop.appendChild(delBtn);
+
+      const closeHandler = (ev) => {
+        if (!pop.contains(ev.target)) {
+          pop.remove();
+          document.removeEventListener('mousedown', closeHandler);
+        }
+      };
+      setTimeout(() => document.addEventListener('mousedown', closeHandler), 10);
+      document.body.appendChild(pop);
+    }
+
     _openSlotModulePicker(anchorEl, node, slot, app, faceplateEl, modulesContainer) {
       document.getElementById('phys3d-slot-picker')?.remove();
       const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
-      const allowed = Array.isArray(slot.allowed) && slot.allowed.length > 0
-        ? slot.allowed
-        : Object.keys(specs);
+      const allowed = this._getCompatibleModulesForNode(node, slot);
       const pop = document.createElement('div');
       pop.id = 'phys3d-slot-picker';
       const rect = anchorEl.getBoundingClientRect();
-      pop.style.cssText = `position:fixed;left:${Math.min(window.innerWidth - 260, rect.left)}px;top:${Math.max(12, rect.top - 160)}px;width:240px;max-height:200px;overflow-y:auto;z-index:999999;background:var(--blender-dark-850,#0f172a);border:1px solid var(--blender-orange,#ea7600);border-radius:6px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:5px;`;
+      pop.style.cssText = `position:fixed;left:${Math.min(window.innerWidth - 260, rect.left)}px;top:${Math.max(12, Math.min(window.innerHeight - 230, rect.top))}px;width:245px;max-height:220px;overflow-y:auto;z-index:999999;background:var(--blender-dark-850,#0f172a);border:1px solid var(--blender-orange,#ea7600);border-radius:6px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:5px;`;
       pop.innerHTML = `<div style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600);margin-bottom:2px">Instalar en ${slot.name}</div>`;
       allowed.forEach(mKey => {
         const m = specs[mKey];
@@ -855,18 +1104,13 @@
 
     _renderDraggableModuleCards(container, node, app, faceplateEl) {
       const specs = window.CISCO_MODULES || (typeof CISCO_MODULES !== 'undefined' ? CISCO_MODULES : {});
-      const slots = Array.isArray(node.slots) ? node.slots : [];
-      const compatSet = new Set();
-      slots.forEach(s => {
-        if (Array.isArray(s.allowed)) s.allowed.forEach(k => compatSet.add(k));
-      });
-      const modKeys = compatSet.size > 0 ? Array.from(compatSet) : Object.keys(specs).slice(0, 6);
+      const modKeys = this._getCompatibleModulesForNode(node);
 
       container.innerHTML = `
         <div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);margin-bottom:6px;width:100%">
-          🧩 Módulos de Expansión (Arrastra hacia una ranura libre o haz clic en la ranura):
+          🧩 Módulos Compatibles (Arrastra hacia una ranura libre o haz clic en la bahía del dispositivo):
         </div>
-        <div class="phys3d-mod-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;width:100%"></div>
+        <div class="phys3d-mod-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px;width:100%"></div>
       `;
       const grid = container.querySelector('.phys3d-mod-cards');
       modKeys.forEach(mKey => {

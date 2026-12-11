@@ -58,7 +58,7 @@ const CISCO_MODULES = {
     key: 'GLC-LH-SMD',
     name: 'GLC-LH-SMD (1Gbps SFP Fibra Óptica)',
     category: 'fiber',
-    compatibleWith: ['routers', 'switches'],
+    compatibleWith: ['switches'],
     slotType: 'SFP',
     ports: ['GigabitEthernet0/1/0'],
     badge: 'Fibra 1000Base-LX',
@@ -86,6 +86,206 @@ const CISCO_MODULES = {
     badge: 'Fibra 1000Base-SX',
     color: '#38bdf8',
     description: 'Transceptor SFP óptico multimodo 850nm para enlaces de alta velocidad en centros de datos o armarios de telecomunicaciones.'
+  },
+  'GLC-ZX-SMD': {
+    key: 'GLC-ZX-SMD',
+    name: 'GLC-ZX-SMD (1Gbps SFP Fibra Largo Alcance 70km)',
+    category: 'fiber',
+    compatibleWith: ['switches'],
+    slotType: 'SFP',
+    ports: ['GigabitEthernet0/27'],
+    badge: 'Fibra 1000Base-ZX',
+    color: '#0891b2',
+    description: 'Transceptor óptico SFP monomodo 1550nm para enlaces troncales de muy larga distancia (70 a 100 km).'
+  },
+  'SFP-10G-SR': {
+    key: 'SFP-10G-SR',
+    name: 'SFP-10G-SR (10Gbps SFP+ Fibra Multimodo)',
+    category: 'fiber',
+    compatibleWith: ['switches'],
+    slotType: 'SFP',
+    ports: ['TenGigabitEthernet1/1/1'],
+    badge: '10GBASE-SR',
+    color: '#0284c7',
+    description: 'Módulo transceptor SFP+ 10 Gigabit Ethernet para enlaces de fibra multimodo de alta densidad (Catalyst 3650/3850).'
+  },
+  'SFP-10G-LR': {
+    key: 'SFP-10G-LR',
+    name: 'SFP-10G-LR (10Gbps SFP+ Fibra Monomodo)',
+    category: 'fiber',
+    compatibleWith: ['switches'],
+    slotType: 'SFP',
+    ports: ['TenGigabitEthernet1/1/2'],
+    badge: '10GBASE-LR',
+    color: '#0369a1',
+    description: 'Módulo transceptor SFP+ 10 Gigabit Ethernet monomodo 1310nm para enlaces backbone hasta 10 km.'
+  },
+
+  // --- MÓDULOS ADICIONALES REALES CISCO ISR (EHWIC / WIC / NIM / NM) ---
+  'WIC-2T': {
+    key: 'WIC-2T',
+    name: 'WIC-2T (2-Port Smart Serial WAN)',
+    category: 'serial',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['Serial0/0/0', 'Serial0/0/1'],
+    badge: 'WAN 2x Smart Serial',
+    color: '#0284c7',
+    description: 'Tarjeta WAN Cisco WIC de 2 puertos Smart Serial de alta densidad para enlaces síncronos y asíncronos.'
+  },
+  'HWIC-1T': {
+    key: 'HWIC-1T',
+    name: 'HWIC-1T (1-Port High-Speed Serial WAN)',
+    category: 'serial',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['Serial0/0/0'],
+    badge: 'WAN 1x HWIC Serial',
+    color: '#0369a1',
+    description: 'Tarjeta HWIC de 1 puerto serie de alta velocidad para conexiones dedicadas punto a punto.'
+  },
+  'HWIC-4T': {
+    key: 'HWIC-4T',
+    name: 'HWIC-4T (4-Port Serial WAN)',
+    category: 'serial',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['Serial0/0/0', 'Serial0/0/1', 'Serial0/0/2', 'Serial0/0/3'],
+    badge: 'WAN 4x Serial',
+    color: '#075985',
+    description: 'Tarjeta HWIC de 4 puertos seriales WAN para concentración de sucursales en routers ISR.'
+  },
+  'HWIC-1FE': {
+    key: 'HWIC-1FE',
+    name: 'HWIC-1FE (1-Port FastEthernet Routed)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['FastEthernet0/0/0'],
+    badge: '1x FE Routed',
+    color: '#10b981',
+    description: 'Interfaz enrutada de Capa 3 FastEthernet 10/100Base-TX adicional para routers Cisco ISR.'
+  },
+  'EHWIC-1GE-SFP-CU': {
+    key: 'EHWIC-1GE-SFP-CU',
+    name: 'EHWIC-1GE-SFP-CU (1-Port Gigabit Cobre/SFP)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['GigabitEthernet0/0/0'],
+    badge: '1x GE Combo',
+    color: '#059669',
+    description: 'Tarjeta EHWIC Gigabit Ethernet dual (RJ-45 cobre o SFP fibra óptica) para enlaces WAN/LAN de 1 Gbps.'
+  },
+  'EHWIC-4ESG': {
+    key: 'EHWIC-4ESG',
+    name: 'EHWIC-4ESG (4-Port Gigabit Switch)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['GigabitEthernet0/1/0', 'GigabitEthernet0/1/1', 'GigabitEthernet0/1/2', 'GigabitEthernet0/1/3'],
+    badge: 'Switch 4x GE',
+    color: '#16a34a',
+    description: 'Módulo conmutador Gigabit Ethernet de 4 puertos con soporte 802.1Q VLAN y PoE opcional.'
+  },
+  'HWIC-D-9ESW': {
+    key: 'HWIC-D-9ESW',
+    name: 'HWIC-D-9ESW (9-Port FastEthernet Switch)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['FastEthernet0/1/0', 'FastEthernet0/1/1', 'FastEthernet0/1/2', 'FastEthernet0/1/3', 'FastEthernet0/1/4', 'FastEthernet0/1/5', 'FastEthernet0/1/6', 'FastEthernet0/1/7', 'FastEthernet0/1/8'],
+    badge: 'Switch 9x FE',
+    color: '#15803d',
+    description: 'Módulo switch de doble ancho de 9 puertos FastEthernet para sucursales medianas.'
+  },
+  'HWIC-1ADSL': {
+    key: 'HWIC-1ADSL',
+    name: 'HWIC-1ADSL (1-Port ADSL2+ WAN)',
+    category: 'serial',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['ATM0/0/0'],
+    badge: 'ADSL2+ WAN',
+    color: '#6366f1',
+    description: 'Tarjeta WAN ADSL/ADSL2+ con conector RJ-11 para acceso directo a banda ancha ISP.'
+  },
+  'EHWIC-VA-DSL-A': {
+    key: 'EHWIC-VA-DSL-A',
+    name: 'EHWIC-VA-DSL-A (Multimode VDSL2/ADSL2+)',
+    category: 'serial',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['Ethernet0/0/0'],
+    badge: 'VDSL2/ADSL2+',
+    color: '#4f46e5',
+    description: 'Módulo multimodo VDSL2 y ADSL2+ sobre POTS (Anexo A) para routers Cisco ISR G2.'
+  },
+  'EHWIC-4G-LTE': {
+    key: 'EHWIC-4G-LTE',
+    name: 'EHWIC-4G-LTE (Módulo Celular 4G LTE WAN)',
+    category: 'wireless',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['Cellular0/0/0'],
+    badge: '4G LTE WAN',
+    color: '#d97706',
+    description: 'Módulo WAN celular 4G LTE con doble antena para respaldo o conectividad principal móvil.'
+  },
+  'NM-2FE2W': {
+    key: 'NM-2FE2W',
+    name: 'NM-2FE2W (2x FastEthernet + 2x WIC)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['FastEthernet1/0', 'FastEthernet1/1'],
+    badge: 'NM 2x FE',
+    color: '#0d9488',
+    description: 'Módulo de red Cisco NM de 2 puertos FastEthernet con bahías WIC integradas (serie 2800/2900).'
+  },
+  'NM-1FE-TX': {
+    key: 'NM-1FE-TX',
+    name: 'NM-1FE-TX (1-Port FastEthernet NM)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['FastEthernet1/0'],
+    badge: 'NM 1x FE',
+    color: '#14b8a6',
+    description: 'Módulo de red de 1 puerto FastEthernet 100Base-TX para bahías NM.'
+  },
+  'NIM-2T': {
+    key: 'NIM-2T',
+    name: 'NIM-2T (2-Port Serial WAN ISR 4000)',
+    category: 'serial',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['Serial0/1/0', 'Serial0/1/1'],
+    badge: 'NIM 2x Serial',
+    color: '#0284c7',
+    description: 'Módulo NIM oficial de Cisco ISR 4321/4331 con 2 puertos Seriales síncronos/asíncronos.'
+  },
+  'NIM-1GE-CU-SFP': {
+    key: 'NIM-1GE-CU-SFP',
+    name: 'NIM-1GE-CU-SFP (1-Port Gigabit ISR 4000)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['GigabitEthernet0/1/0'],
+    badge: 'NIM 1x GE',
+    color: '#059669',
+    description: 'Módulo NIM Gigabit Ethernet (Cobre RJ-45 / SFP) para routers Cisco ISR 4000.'
+  },
+  'NIM-ES2-4': {
+    key: 'NIM-ES2-4',
+    name: 'NIM-ES2-4 (4-Port Gigabit Switch ISR 4000)',
+    category: 'ethernet',
+    compatibleWith: ['routers'],
+    slotType: 'EHWIC',
+    ports: ['GigabitEthernet0/1/0', 'GigabitEthernet0/1/1', 'GigabitEthernet0/1/2', 'GigabitEthernet0/1/3'],
+    badge: 'NIM Switch 4x GE',
+    color: '#16a34a',
+    description: 'Módulo conmutador NIM de 4 puertos Gigabit Ethernet para serie ISR 4321/4331.'
   },
 
   // --- MÓDULOS PARA COMPUTADORAS DE ESCRITORIO (PC / SERVIDORES) ---
@@ -133,6 +333,28 @@ const CISCO_MODULES = {
     color: '#06b6d4',
     description: 'Tarjeta de interfaz de red de fibra óptica Gigabit monomodo/multimodo con conector LC para puestos de trabajo de alta seguridad.'
   },
+  'PT-HOST-NM-1AM': {
+    key: 'PT-HOST-NM-1AM',
+    name: 'PT-HOST-NM-1AM (Módem Analógico RJ-11)',
+    category: 'serial',
+    compatibleWith: ['hosts'],
+    slotType: 'HOST',
+    ports: ['Modem0'],
+    badge: 'Módem Dial-Up',
+    color: '#8b5cf6',
+    description: 'Tarjeta módem analógico telefónico RJ-11 estándar para conexiones dial-up.'
+  },
+  'PT-HOST-NM-1CE': {
+    key: 'PT-HOST-NM-1CE',
+    name: 'PT-HOST-NM-1CE (Ethernet 10Base-T PCI)',
+    category: 'ethernet',
+    compatibleWith: ['hosts'],
+    slotType: 'HOST',
+    ports: ['Ethernet1'],
+    badge: '10Base-T NIC',
+    color: '#14b8a6',
+    description: 'Tarjeta de red Ethernet 10 Mbps clásica con conector RJ-45.'
+  },
 
   // --- MÓDULOS PARA LAPTOPS ---
   'WPC300N': {
@@ -156,6 +378,50 @@ const CISCO_MODULES = {
     badge: 'Gigabit Laptop NIC',
     color: '#22c55e',
     description: 'Módulo de red modular Ethernet Gigabit 1000Base-T para añadir un segundo puerto cableado a la laptop.'
+  },
+  'PT-LAPTOP-NM-1FFE': {
+    key: 'PT-LAPTOP-NM-1FFE',
+    name: 'PT-LAPTOP-NM-1FFE (FastEthernet Laptop)',
+    category: 'ethernet',
+    compatibleWith: ['hosts'],
+    slotType: 'LAPTOP',
+    ports: ['FastEthernet1'],
+    badge: 'FastEthernet Laptop',
+    color: '#10b981',
+    description: 'Módulo FastEthernet 10/100Base-TX para bahía modular de laptop.'
+  },
+  'PT-LAPTOP-NM-1FGE': {
+    key: 'PT-LAPTOP-NM-1FGE',
+    name: 'PT-LAPTOP-NM-1FGE (Fibra Óptica Laptop)',
+    category: 'fiber',
+    compatibleWith: ['hosts'],
+    slotType: 'LAPTOP',
+    ports: ['Fiber0'],
+    badge: 'Fibra Laptop',
+    color: '#06b6d4',
+    description: 'Módulo de fibra óptica Gigabit para bahía de expansión de laptop.'
+  },
+  'PT-LAPTOP-NM-1W': {
+    key: 'PT-LAPTOP-NM-1W',
+    name: 'PT-LAPTOP-NM-1W (Wi-Fi Interno Laptop)',
+    category: 'wireless',
+    compatibleWith: ['hosts'],
+    slotType: 'LAPTOP',
+    ports: ['Wireless0'],
+    badge: 'Wi-Fi Laptop',
+    color: '#f59e0b',
+    description: 'Adaptador inalámbrico 802.11ac interno para laptop.'
+  },
+  'PT-LAPTOP-NM-1AM': {
+    key: 'PT-LAPTOP-NM-1AM',
+    name: 'PT-LAPTOP-NM-1AM (Módem Analógico Laptop)',
+    category: 'serial',
+    compatibleWith: ['hosts'],
+    slotType: 'LAPTOP',
+    ports: ['Modem0'],
+    badge: 'Módem Laptop',
+    color: '#8b5cf6',
+    description: 'Módulo módem analógico RJ-11 para laptop.'
   },
 
   // --- TAPA UNIVERSAL ---
