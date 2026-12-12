@@ -73,7 +73,7 @@ class ExportImportManager {
         if (v && typeof v === 'object' && v.__type === 'Set' && Array.isArray(v.values)) return new Set(v.values);
         return v;
       });
-      if (data && data.format === 'JASPE_HASP_v1' && data.topology) {
+      if (data && (data.format === 'JASPE_JPT_v1' || data.format === 'JASPE_HASP_v1') && data.topology) {
         data = data.topology;
       }
       if (!data.nodes || !Array.isArray(data.nodes)) {
@@ -398,11 +398,11 @@ ${ifaceStr}!
 ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of station profile for ${node.name}`;
   }
 
-  static exportToHASP(engine) {
+  static exportToJPT(engine) {
     const raw = JSON.parse(this.exportToJSON(engine));
     const envelope = {
-      format: 'JASPE_HASP_v1',
-      extension: '.hasp',
+      format: 'JASPE_JPT_v1',
+      extension: '.jpt',
       app: 'JASPE PT',
       version: 'Latia 0.x',
       savedAt: new Date().toISOString(),
@@ -587,9 +587,9 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     return new Blob([xmlStr], { type: 'application/xml' });
   }
 
-  static importFromHASPOrJSON(engine, contentStr) {
+  static importFromJPTOrJSON(engine, contentStr) {
     const parsed = JSON.parse(contentStr);
-    if (parsed && parsed.format === 'JASPE_HASP_v1' && parsed.topology) {
+    if (parsed && (parsed.format === 'JASPE_JPT_v1' || parsed.format === 'JASPE_HASP_v1') && parsed.topology) {
       return this.importFromJSON(engine, JSON.stringify(parsed.topology));
     }
     return this.importFromJSON(engine, contentStr);
@@ -614,7 +614,7 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
         <div style="margin-bottom:14px">
           <label style="display:block;font-size:11.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);margin-bottom:5px">Formato / Extensión de archivo:</label>
           <select id="jse-format" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#f8fafc);font-size:12.5px;outline:none;cursor:pointer">
-            <option value="hasp" selected>.HASP — Formato Nativo JASPE PT (Recomendado, 100% completo)</option>
+            <option value="jpt" selected>.JPT — Formato Nativo JASPE PT (Recomendado, 100% completo)</option>
             <option value="pkt">.PKT — Cisco Packet Tracer (Topología y dispositivos Cisco)</option>
             <option value="json">.JSON — Topología JSON Estándar</option>
             <option value="gns3">.GNS3 — Proyecto GNS3 (Topología de Red)</option>
@@ -623,7 +623,7 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
           </select>
         </div>
         <div id="jse-format-hint" style="font-size:11px;color:var(--text-secondary,#94a3b8);background:var(--blender-dark-900,#0f172a);border:1px solid var(--blender-border,#334155);border-radius:6px;padding:8px 10px;margin-bottom:16px;line-height:1.4">
-          Guarda nodos, módulos 3D, cables, VLANs, rutas, configuraciones IOS, canalizaciones y planos en formato nativo <strong>.hasp</strong>.
+          Guarda nodos, módulos 3D, cables, VLANs, rutas, configuraciones IOS, canalizaciones y planos en formato nativo <strong>.jpt</strong>.
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px">
           <button type="button" id="jse-cancel" style="padding:8px 14px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer">Cancelar</button>
@@ -632,7 +632,7 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
       </div>
     `;
     const hints = {
-      hasp: 'Guarda nodos, módulos 3D, cables, VLANs, rutas, configuraciones IOS, canalizaciones y planos en formato nativo <strong>.hasp</strong>.',
+      jpt: 'Guarda nodos, módulos 3D, cables, VLANs, rutas, configuraciones IOS, canalizaciones y planos en formato nativo <strong>.jpt</strong>.',
       pkt: 'Exporta la topología con modelos Cisco (2911, 2960-24TT, PC-PT, etc.), interfaces y enlaces en formato <strong>.pkt</strong> (XML comprimido zlib).',
       json: 'Exporta la topología completa en formato <strong>.json</strong> legible e interoperable.',
       gns3: 'Exporta un archivo de proyecto <strong>.gns3</strong> con nodos, símbolos y enlaces compatibles con GNS3.',
@@ -649,11 +649,11 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     ov.querySelector('#jse-cancel')?.addEventListener('click', close);
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
     ov.querySelector('#jse-save')?.addEventListener('click', async () => {
-      const rawName = (ov.querySelector('#jse-filename')?.value || defName).trim().replace(/\.(hasp|pkt|json|gns3|yaml|yml|svg)$/i, '');
-      const fmt = selFmt?.value || 'hasp';
+      const rawName = (ov.querySelector('#jse-filename')?.value || defName).trim().replace(/\.(jpt|hasp|pkt|json|gns3|yaml|yml|svg)$/i, '');
+      const fmt = selFmt?.value || 'jpt';
       const safeName = rawName || defName;
-      if (fmt === 'hasp') {
-        this.downloadFile(`${safeName}.hasp`, this.exportToHASP(engine), 'application/json');
+      if (fmt === 'jpt') {
+        this.downloadFile(`${safeName}.jpt`, this.exportToJPT(engine), 'application/json');
       } else if (fmt === 'pkt') {
         const blob = await this.exportToPKTBlob(engine);
         const url = URL.createObjectURL(blob);
