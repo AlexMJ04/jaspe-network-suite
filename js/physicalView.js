@@ -1224,8 +1224,8 @@ class PhysicalViewRenderer {
       controls.dampingFactor = 0.08;
       controls.enableZoom = true;
       controls.zoomToCursor = true;
-      controls.zoomSpeed = 1.15;
-      controls.minDistance = 0.25;
+      controls.zoomSpeed = 1.25;
+      controls.minDistance = 0.08;
       controls.maxDistance = 2.6;
       controls.maxPolarAngle = Math.PI * 0.48;
       controls.minPolarAngle = Math.PI * 0.12;
@@ -1349,6 +1349,7 @@ class PhysicalViewRenderer {
             const devScene = glbFile ? await window.Model3DManager.getGlbAsync(glbFile) : null;
 
             if (devScene) {
+              const devRoot = new THREE.Group();
               const devClone = devScene.clone(true);
               const db = new THREE.Box3().setFromObject(devClone);
               const ds = db.getSize(new THREE.Vector3());
@@ -1362,8 +1363,14 @@ class PhysicalViewRenderer {
               const nb = new THREE.Box3().setFromObject(devClone);
               const nc = nb.getCenter(new THREE.Vector3());
               devClone.position.sub(nc);
-              devClone.traverse(o => { if (o.isMesh) o.userData.node = node; });
-              unitGroup.add(devClone);
+              devClone.updateMatrixWorld(true);
+              devRoot.add(devClone);
+              const devBounds = new THREE.Box3().setFromObject(devRoot);
+              if (window.Model3DManager?.attachInstalledModulesToModel) {
+                await window.Model3DManager.attachInstalledModulesToModel(devRoot, devBounds, node);
+              }
+              devRoot.traverse(o => { if (o.isMesh) o.userData.node = node; });
+              unitGroup.add(devRoot);
             } else {
               const fallbackMesh = new THREE.Mesh(
                 new THREE.BoxGeometry(exactInnerW, unitH, exactInnerD),

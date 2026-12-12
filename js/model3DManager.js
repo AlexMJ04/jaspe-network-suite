@@ -433,6 +433,89 @@
      * - Dynamic 3D expansion modules mounted into slots + click & drag-and-drop
      * - Interactive ports bar synced to all real node.interfaces
      */
+    async attachInstalledModulesToModel(deviceRoot, modelBounds, node, interactiveObjects = null) {
+      const THREE = window.THREE;
+      if (!THREE || !deviceRoot || !node) return;
+      const slots = Array.isArray(node.slots) ? node.slots : [];
+      if (!slots.some(s => s && s.module)) return;
+
+      const isRouter = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
+      deviceRoot.updateMatrixWorld(true);
+      const slotAnchors = new Map();
+      deviceRoot.traverse(o => {
+        if (!o.isMesh) return;
+        const nm = o.name || '';
+        let sIdx = -1;
+        const mEhwic = nm.match(/^EHWIC_(\d+)_Back$/i);
+        const mSfp = nm.match(/^SFP_EXP_(\d+)_Back$/i);
+        const mPcie = nm.match(/^PCIe_Cover_(\d+)$/i);
+        if (mEhwic) sIdx = parseInt(mEhwic[1], 10);
+        else if (mSfp) sIdx = parseInt(mSfp[1], 10) - 1;
+        else if (mPcie) sIdx = parseInt(mPcie[1], 10);
+        if (sIdx >= 0) {
+          const b = new THREE.Box3().setFromObject(o);
+          slotAnchors.set(sIdx, { center: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()) });
+        }
+      });
+
+      for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+        const slot = slots[sIdx];
+        if (!slot?.module) continue;
+        const modFile = this.resolveGlbForModule(slot.module);
+        const modScene = await this.getGlbAsync(modFile);
+        if (!modScene) continue;
+
+        const modClone = modScene.clone(true);
+        const anchor = slotAnchors.get(sIdx);
+        const isRearBay = anchor ? (anchor.center.z < 0) : isRouter;
+        if (isRearBay) modClone.rotation.y = Math.PI;
+        modClone.updateMatrixWorld(true);
+
+        const mb = new THREE.Box3().setFromObject(modClone);
+        const ms = mb.getSize(new THREE.Vector3());
+
+        if (anchor) {
+          const targetW = Math.max(0.02, anchor.size.x * 0.95);
+          const targetH = Math.max(0.012, anchor.size.y * 0.90);
+          const fitScale = Math.min(targetW / (ms.x || 1), targetH / (ms.y || 1));
+          modClone.scale.setScalar(fitScale);
+          modClone.updateMatrixWorld(true);
+          const nb = new THREE.Box3().setFromObject(modClone);
+          const nc = nb.getCenter(new THREE.Vector3());
+          const faceZ = isRearBay
+            ? (modelBounds.min.z + (nb.max.z - nb.min.z) * 0.30)
+            : (modelBounds.max.z - (nb.max.z - nb.min.z) * 0.30);
+          modClone.position.set(
+            anchor.center.x - nc.x,
+            anchor.center.y - nc.y,
+            faceZ - nc.z
+          );
+        } else {
+          const mSize = modelBounds.getSize(new THREE.Vector3());
+          const fitScale = (mSize.x * 0.14) / (Math.max(ms.x, ms.y, ms.z) || 1);
+          modClone.scale.setScalar(fitScale);
+          modClone.updateMatrixWorld(true);
+          const nb = new THREE.Box3().setFromObject(modClone);
+          const nc = nb.getCenter(new THREE.Vector3());
+          modClone.position.set(
+            (-mSize.x * 0.2 + sIdx * mSize.x * 0.18) - nc.x,
+            -nc.y,
+            (isRearBay ? modelBounds.min.z : modelBounds.max.z) - nc.z
+          );
+        }
+
+        modClone.traverse(o => {
+          if (o.isMesh) {
+            o.userData.installedSlotIndex = sIdx;
+            o.userData.installedModuleKey = slot.module;
+            o.userData.node = node;
+            if (interactiveObjects) interactiveObjects.push(o);
+          }
+        });
+        deviceRoot.add(modClone);
+      }
+    }
+
     mountPhysical3DViewport(faceplateEl, node, app, modulesContainer) {
       if (!faceplateEl || !node) return;
       if (faceplateEl._jaspePhys3dCleanup) {
@@ -520,7 +603,8 @@
 
         let targetRotY = pivot.rotation.y;
         const interactiveObjects = [];
-        const slotAnchors = new Map(); // slotIdx -> { mesh, box, center, size, faceZ }
+        const powerBoxes = [];
+        const deviceRoot = new THREE.Group();
         let selectedSlotForKey = null;
         let modelRef = null;
         let modelBounds = null;
@@ -536,88 +620,26 @@
           model.scale.setScalar(scale);
           model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
           model.updateMatrixWorld(true);
-          pivot.add(model);
-          modelRef = model;
-          modelBounds = new THREE.Box3().setFromObject(model);
 
-          // Discover exact semantic bay/slot anchors directly from the Blender GLB mesh names
-          model.traverse(o => {
+          // Measure everything inside UNROTATED deviceRoot BEFORE attaching to rotated pivot
+          deviceRoot.add(model);
+          deviceRoot.updateMatrixWorld(true);
+          modelRef = model;
+          modelBounds = new THREE.Box3().setFromObject(deviceRoot);
+
+          deviceRoot.traverse(o => {
             if (!o.isMesh) return;
             interactiveObjects.push(o);
             const nm = o.name || '';
-            let sIdx = -1;
-            const mEhwic = nm.match(/^EHWIC_(\d+)_Back$/i);
-            const mSfp = nm.match(/^SFP_EXP_(\d+)_Back$/i);
-            const mPcie = nm.match(/^PCIe_Cover_(\d+)$/i);
-            if (mEhwic) sIdx = parseInt(mEhwic[1], 10);
-            else if (mSfp) sIdx = parseInt(mSfp[1], 10) - 1;
-            else if (mPcie) sIdx = parseInt(mPcie[1], 10);
-
-            if (sIdx >= 0) {
-              const b = new THREE.Box3().setFromObject(o);
-              const bCenter = b.getCenter(new THREE.Vector3());
-              const bSize = b.getSize(new THREE.Vector3());
-              slotAnchors.set(sIdx, { mesh: o, box: b, center: bCenter, size: bSize });
+            if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
+              const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.022);
+              powerBoxes.push(pb);
             }
           });
 
-          // Mount installed expansion module 3D models EXACTLY inside their discovered bay mesh
-          const slots = Array.isArray(node.slots) ? node.slots : [];
-          for (let sIdx = 0; sIdx < slots.length; sIdx++) {
-            const slot = slots[sIdx];
-            if (!slot?.module) continue;
-            const modFile = this.resolveGlbForModule(slot.module);
-            const modScene = await this.getGlbAsync(modFile);
-            if (!modScene || !canvasHost.isConnected) continue;
-
-            const modClone = modScene.clone(true);
-            const anchor = slotAnchors.get(sIdx);
-            const isRearBay = anchor ? (anchor.center.z < 0) : isRouter;
-            if (isRearBay) modClone.rotation.y = Math.PI;
-            modClone.updateMatrixWorld(true);
-
-            const mb = new THREE.Box3().setFromObject(modClone);
-            const ms = mb.getSize(new THREE.Vector3());
-
-            if (anchor) {
-              // Scale module to fit EXACTLY inside the real bay dimensions (EHWIC / SFP / PCIe)
-              const targetW = Math.max(0.04, anchor.size.x * 0.96);
-              const targetH = Math.max(0.025, anchor.size.y * 0.92);
-              const fitScale = Math.min(targetW / (ms.x || 1), targetH / (ms.y || 1));
-              modClone.scale.setScalar(fitScale);
-              modClone.updateMatrixWorld(true);
-              const nb = new THREE.Box3().setFromObject(modClone);
-              const nc = nb.getCenter(new THREE.Vector3());
-              const faceZ = isRearBay
-                ? (modelBounds.min.z + (nb.max.z - nb.min.z) * 0.32)
-                : (modelBounds.max.z - (nb.max.z - nb.min.z) * 0.32);
-              modClone.position.set(
-                anchor.center.x - nc.x,
-                anchor.center.y - nc.y,
-                faceZ - nc.z
-              );
-            } else {
-              const mSize = modelBounds.getSize(new THREE.Vector3());
-              const fitScale = (mSize.x * 0.14) / (Math.max(ms.x, ms.y, ms.z) || 1);
-              modClone.scale.setScalar(fitScale);
-              modClone.updateMatrixWorld(true);
-              const nb = new THREE.Box3().setFromObject(modClone);
-              const nc = nb.getCenter(new THREE.Vector3());
-              modClone.position.set(
-                (-mSize.x * 0.2 + sIdx * mSize.x * 0.18) - nc.x,
-                -nc.y,
-                (isRearBay ? modelBounds.min.z : modelBounds.max.z) - nc.z
-              );
-            }
-
-            modClone.traverse(o => {
-              if (o.isMesh) {
-                o.userData.installedSlotIndex = sIdx;
-                o.userData.installedModuleKey = slot.module;
-                interactiveObjects.push(o);
-              }
-            });
-            pivot.add(modClone);
+          await this.attachInstalledModulesToModel(deviceRoot, modelBounds, node, interactiveObjects);
+          if (canvasHost.isConnected) {
+            pivot.add(deviceRoot);
           }
         });
 
@@ -650,8 +672,9 @@
             if (slot) return { kind: 'installed_module', slot, slotIdx: sIdx };
           }
 
-          // 2. Exact Power Switch mesh hit (works on Router, Switch, PC front circular button, Laptop, Server, ASA, HomeRouter)
-          if (/^(Power_Switch|Power_Ring)/i.test(meshName)) {
+          // 2. Exact Power Switch mesh OR expanded Power_Switch bounding box hit
+          const localHitPt = deviceRoot.worldToLocal(hit.point.clone());
+          if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(meshName) || powerBoxes.some(pb => pb.containsPoint(localHitPt))) {
             return { kind: 'power' };
           }
 
