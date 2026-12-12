@@ -1700,7 +1700,7 @@
                 banner.innerText = `⚠️ Conflicto detectado: «${comboStr}» ya está asignado a «${result.conflictWith}». Se conservó «${result.oldCombo}».`;
                 banner.style.display = 'block';
               }
-              alert(`El atajo "${comboStr}" ya está asignado a la función "${result.conflictWith}". Se ha restaurado "${result.oldCombo}".`);
+              window.jaspeModal.alert(`El atajo "${comboStr}" ya está asignado a la función "${result.conflictWith}". Se ha restaurado "${result.oldCombo}".`, 'Conflicto de Atajo');
             } else {
               if (kbd) {
                 kbd.innerText = result.combo;

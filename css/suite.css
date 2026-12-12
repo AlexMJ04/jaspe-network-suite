@@ -2163,3 +2163,64 @@ body[data-theme="blender-dark"] {
   font-size: 11px;
   color: var(--text-secondary, #a8a8a8);
 }
+
+
+/* ==========================================================================
+   LIGHT-THEME CONTRAST & LAYOUT AUDIT FIXES (Rack 2D, Power, Transport, IOS)
+   ========================================================================== */
+body.theme-light-mode .rack-cabinet,
+body.theme-light-mode .rack-cabinet-header,
+body.theme-light-mode .rack-cabinet-header h3,
+body.theme-light-mode .rack-chassis,
+body.theme-light-mode .rack-unit,
+body.theme-light-mode .rack-unit-header,
+body.theme-light-mode .rack-device-name,
+body.theme-light-mode .rack-port-label,
+body.theme-light-mode .rack-slot-label,
+body.theme-light-mode #physical-rack-container h3,
+body.theme-light-mode #physical-rack-container .rack-device-card,
+body.theme-light-mode #physical-rack-container .rack-device-card strong,
+body.theme-light-mode #physical-rack-container .rack-device-card span {
+  color: #f8fafc !important;
+}
+
+body.theme-light-mode #prop-btn-power.active,
+body.theme-light-mode #btn-hw-power-toggle.active {
+  background-color: rgba(22, 163, 74, 0.22) !important;
+  border-color: #16a34a !important;
+  color: #14532d !important;
+  font-weight: 700 !important;
+}
+
+body.theme-light-mode #prop-btn-power:not(.active),
+body.theme-light-mode #btn-hw-power-toggle:not(.active) {
+  color: #7f1d1d !important;
+  font-weight: 700 !important;
+}
+
+body.theme-light-mode .tb-transport-btn {
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.22) !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+}
+
+body.theme-light-mode .tb-transport-btn:hover {
+  background: rgba(15, 23, 42, 0.14) !important;
+}
+
+body.theme-light-mode .cfg-ios-subwindow,
+body.theme-light-mode .cfg-ios-header,
+body.theme-light-mode .cfg-ios-header span,
+body.theme-light-mode .cfg-ios-header button,
+body.theme-light-mode .cfg-ios-footer,
+body.theme-light-mode .cfg-ios-footer label,
+body.theme-light-mode .cfg-ios-footer span {
+  color: #f8fafc !important;
+}
+
+#dock-bottom-drawer .drawer-tabs,
+#dock-bottom-drawer .drawer-tab {
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+}

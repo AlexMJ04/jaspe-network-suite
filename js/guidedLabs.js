@@ -3616,7 +3616,7 @@ class GuidedLabsManager {
         <div id="printable-certificate" style="padding:32px 36px;background:radial-gradient(circle at center, #161e2e 0%, #0b101b 100%);border:6px double #334155;margin:16px;border-radius:6px;text-align:center;position:relative">
           <div style="position:absolute;top:14px;right:18px;font-size:10px;color:#64748b;font-family:monospace">ID: ${certId}</div>
           <div style="font-size:24px;font-weight:800;color:#38bdf8;letter-spacing:1.5px;margin-bottom:6px">CISCO NETWORKING ACADEMY</div>
-          <div style="font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#ea7600;font-weight:700;margin-bottom:20px">JASPE PACKET TRACER GOD EDITION PRO PLUS</div>
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#ea7600;font-weight:700;margin-bottom:20px">JASPE PT • LATIA 0.x</div>
           
           <div style="font-size:12px;color:#94a3b8;margin-bottom:6px">Por cuanto se certifica satisfactoriamente que</div>
           <div style="font-size:22px;font-weight:700;color:#f8fafc;border-bottom:1px solid #475569;display:inline-block;padding:2px 30px;margin-bottom:14px">

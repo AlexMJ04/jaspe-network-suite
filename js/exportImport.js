@@ -199,7 +199,7 @@ class ExportImportManager {
     // Consolidated Batch Deployment Package
     const now = new Date().toLocaleString();
     let out = `! #####################################################################
-! # JASPE PACKET TRACER GOD EDITION - TOPOLOGY PROVISIONING PACKAGE   #
+! # JASPE PT (Latia 0.x) - TOPOLOGY PROVISIONING PACKAGE             #
 ! # Total Dispositivos: ${engine.nodes.size}                                          #
 ! # Generado: ${now}                                #
 ! # Sintaxis Oficial Cisco IOS 15.x / Catalyst / ISR Router           #
@@ -644,7 +644,9 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     selFmt?.addEventListener('change', () => {
       if (hintBox) hintBox.innerHTML = hints[selFmt.value] || '';
     });
-    const close = () => ov.remove();
+    const onEsc = (e) => { if (e.key === 'Escape') close(); };
+    const close = () => { window.removeEventListener('keydown', onEsc); ov.remove(); };
+    window.addEventListener('keydown', onEsc);
     ov.querySelector('#jse-close')?.addEventListener('click', close);
     ov.querySelector('#jse-cancel')?.addEventListener('click', close);
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });

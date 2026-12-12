@@ -613,8 +613,8 @@ class CiscoDeviceWindowInstance {
       this.app._showToast('Archivo running-config exportado: ' + host + '_running-config.cfg', 'success');
     });
 
-    this.get('btn-cfg-merge-running')?.addEventListener('click', () => {
-      const mergeText = prompt('Pegue los comandos Cisco IOS a combinar con running-config de ' + host + ':');
+    this.get('btn-cfg-merge-running')?.addEventListener('click', async () => {
+      const mergeText = await window.jaspeModal.prompt('Pegue los comandos Cisco IOS a combinar con running-config de ' + host + ':', '', 'Combinar Running-Config');
       if (mergeText && mergeText.trim()) {
         this.logIosCommand(mergeText.trim());
         this.app._showToast('Comandos combinados en running-config de ' + host, 'success');
@@ -1290,7 +1290,7 @@ class CiscoDeviceWindowInstance {
     this.node.services = this.node.services || {};
     this.node.services.http = this.node.services.http || {
       enabled: true,
-      content: '<!DOCTYPE html>\\n<html>\\n<head><title>Portal Cisco Packet Tracer</title></head>\\n<body style="background:#0f172a;color:#fff;font-family:sans-serif;padding:20px;text-align:center">\\n  <h1 style="color:#ea7600">Bienvenido al Servidor Web Corporativo</h1>\\n  <p>Servidor activo en Jaspe Packet Tracer God Edition.</p>\\n</body>\\n</html>'
+      content: '<!DOCTYPE html>\\n<html>\\n<head><title>Portal Cisco Packet Tracer</title></head>\\n<body style="background:#0f172a;color:#fff;font-family:sans-serif;padding:20px;text-align:center">\\n  <h1 style="color:#ea7600">Bienvenido al Servidor Web Corporativo</h1>\\n  <p>Servidor activo en JASPE PT.</p>\\n</body>\\n</html>'
     };
     const httpContentEl = this.get('srv-http-content');
     if (httpContentEl) httpContentEl.value = this.node.services.http.content;
@@ -3233,7 +3233,7 @@ class CiscoDeviceDialogManager {
           <div style="border-bottom:2px solid #0284c7;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">
             <div>
               <h2 style="margin:0;color:#0f172a;font-size:20px">Cisco Packet Tracer Web Server</h2>
-              <div style="color:#64748b;font-size:12px">Portal de Red Local • Bienvenido a Jaspe God Edition</div>
+              <div style="color:#64748b;font-size:12px">Portal de Red Local • Bienvenido a JASPE PT</div>
             </div>
             <div style="background:#0284c7;color:#fff;font-weight:700;padding:4px 10px;border-radius:4px;font-size:11px">HTTP 200 OK</div>
           </div>
@@ -3475,7 +3475,7 @@ VLAN Asignada: VLAN 10 (Datos Corporativos)</textarea>
       </div>
     `;
     (body.querySelector('#' + 'btn-save-note') || document.getElementById('btn-save-note'))?.addEventListener('click', () => {
-      alert('Documento guardado localmente en la memoria del dispositivo ' + node.name);
+      window.jaspeModal.alert('Documento guardado localmente en la memoria del dispositivo ' + node.name, 'Documento Guardado');
     });
   }
 

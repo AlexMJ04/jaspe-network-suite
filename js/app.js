@@ -601,10 +601,10 @@ class App {
       centerY = Math.round(centerWorld.y);
     }
 
-    // 3. Offset if consecutive spawns
+    // 3. Offset if consecutive spawns (175px horizontal / 120px vertical so 2D cards never overlap)
     const count = this.consecutiveSpawnCount || 0;
-    const offsetX = (count % 4) * 110;
-    const offsetY = Math.floor(count / 4) * 90;
+    const offsetX = (count % 4) * 175;
+    const offsetY = Math.floor(count / 4) * 120;
 
     const finalX = centerX + offsetX;
     const finalY = centerY + offsetY;

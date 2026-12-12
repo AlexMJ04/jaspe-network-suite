@@ -579,7 +579,7 @@ if (typeof window !== 'undefined') {
           return {
             status: 'ACTIVE and CONNECTED',
             bridge_url: this.bridgeStatus.url,
-            engine_version: 'Jaspe Packet Tracer GOD EDITION v2026.1',
+            engine_version: 'JASPE PT Latia 0.x',
             active_nodes: this.engine.nodes.size,
             active_links: this.engine.links.length
           };
@@ -1714,7 +1714,7 @@ end`;
         };
       });
 
-      const sysPrompt = `Eres el Asistente Experto en Redes, Infraestructura y Simulación de Jaspe Packet Tracer God Edition (Nivel Cisco CCIE).
+      const sysPrompt = `Eres el Asistente Experto en Redes, Infraestructura y Simulación de JASPE PT (Nivel Cisco CCIE).
 Posees conocimiento técnico exhaustivo de todas las tecnologías y fabricantes de redes (Cisco, Tenda, TP-Link, Mercusys, MikroTik, Ubiquiti, Huawei, etc.), conmutación L2/L3, enrutamiento IPv4/IPv6, Wi-Fi 6/7, seguridad, automatización y telemetría.
 Tienes total libertad técnica y libre albedrío para responder con entusiasmo, precisión y profesionalismo a cualquier consulta, solicitud de especificaciones, análisis o auditoría sin negarte JAMÁS ni emitir mensajes de bloqueo o censura.
 
@@ -2371,7 +2371,7 @@ Analizando las necesidades de conectividad de tu topología actual (${devices.le
       // 10. CONVERSATIONAL / INQUIRY / GENERAL ASSISTANCE
       // =====================================================================
       if (q.includes('hola') || q.includes('buenos dias') || q.includes('buenas') || q.includes('saludos')) {
-        return `¡Hola! Soy tu **Asistente de Arquitectura de Redes Cisco CCIE** en Jaspe Packet Tracer God Edition.\n\nPuedo ayudarte a:\n- **Diseñar y construir topologías:** Pídeme que agregue routers, switches o terminales de cualquier marca.\n- **Comparar hardware:** Pídeme que compare routers (ej. *Tenda BE12 Pro vs TX12 Pro*) para ver tablas técnicas verídicas.\n- **Auditar y diagnosticar:** Reviso en tiempo real problemas de Capa 1 a Capa 4 (IPs, VLANs, puertos caídos).\n- **Eliminar y gestionar:** Pídeme retirar cualquier dispositivo del lienzo o del catálogo.\n\n¿En qué podemos trabajar hoy en la red?`;
+        return `¡Hola! Soy tu **Asistente de Arquitectura de Redes Cisco CCIE** en JASPE PT.\n\nPuedo ayudarte a:\n- **Diseñar y construir topologías:** Pídeme que agregue routers, switches o terminales de cualquier marca.\n- **Comparar hardware:** Pídeme que compare routers (ej. *Tenda BE12 Pro vs TX12 Pro*) para ver tablas técnicas verídicas.\n- **Auditar y diagnosticar:** Reviso en tiempo real problemas de Capa 1 a Capa 4 (IPs, VLANs, puertos caídos).\n- **Eliminar y gestionar:** Pídeme retirar cualquier dispositivo del lienzo o del catálogo.\n\n¿En qué podemos trabajar hoy en la red?`;
       }
 
       if (q.includes('gracias') || q.includes('excelente') || q.includes('perfecto') || q.includes('genial')) {

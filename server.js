@@ -2045,10 +2045,16 @@ const server = http.createServer((req, res) => {
   if (pathname === '/') {
     pathname = '/index.html';
   }
+  if (pathname === '/favicon.ico') {
+    const svgFav = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#0f172a"/><circle cx="16" cy="16" r="10" fill="none" stroke="#ea7600" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="#ea7600"/></svg>';
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(svgFav);
+  }
 
   const normalizedRel = pathname.replace(/^\/+/, '');
+  const allowedPublicData = normalizedRel === 'data/market_prices.json';
   const forbiddenPrefixes = ['data/', 'node_modules/', 'server.js', 'main.js', 'package.json', 'package-lock.json', '.'];
-  if (forbiddenPrefixes.some(p => normalizedRel === p || normalizedRel.startsWith(p))) {
+  if (!allowedPublicData && forbiddenPrefixes.some(p => normalizedRel === p || normalizedRel.startsWith(p))) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     return res.end('403 Forbidden');
   }

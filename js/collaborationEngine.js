@@ -2112,7 +2112,7 @@
             this.showToast(`Enlace de sala ${activeRoom} copiado al portapapeles.`, 'success');
           });
         } else {
-          prompt('Comparte este código o enlace con tu compañero:', link);
+          window.jaspeModal.prompt('Comparte este código o enlace con tu compañero:', link, 'Enlace de Sala Colaborativa');
         }
       };
 

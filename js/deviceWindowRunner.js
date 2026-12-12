@@ -223,7 +223,7 @@ function bindFaceplateSlots(fpContainer) {
       const slotId = parseInt(slotEl.dataset.slotId);
       if (isNaN(slotId)) return;
       if (currentNode.powerOn) {
-        alert('Debes apagar el dispositivo (Power Switch: OFF) antes de retirar o insertar módulos.');
+        (window.jaspeModal?.alert || window.opener?.jaspeModal?.alert)?.('Debes apagar el dispositivo (Power Switch: OFF) antes de retirar o insertar módulos.', 'Equipo Encendido');
         return;
       }
       ipcRenderer.send('device-action', {
@@ -243,7 +243,7 @@ function bindModuleCatalog(mcContainer) {
       btn.onclick = (e) => {
         e.stopPropagation();
         if (currentNode.powerOn) {
-          alert('Debes apagar el dispositivo (Power Switch: OFF) antes de instalar módulos.');
+          (window.jaspeModal?.alert || window.opener?.jaspeModal?.alert)?.('Debes apagar el dispositivo (Power Switch: OFF) antes de instalar módulos.', 'Equipo Encendido');
           return;
         }
         ipcRenderer.send('device-action', {
@@ -302,7 +302,7 @@ function renderConfig() {
           dnsServer: dnsInp?.value.trim() || ''
         }
       });
-      alert('Configuración guardada en ' + currentNode.name);
+      (window.jaspeModal?.alert || window.opener?.jaspeModal?.alert)?.('Configuración guardada en ' + currentNode.name, 'Configuración Guardada');
     };
   }
 
@@ -521,7 +521,7 @@ function renderAttributes() {
           notes: document.getElementById('attr-standalone-notes')?.value || ''
         }
       });
-      alert('Atributos de ' + currentNode.name + ' guardados con éxito.');
+      (window.jaspeModal?.alert || window.opener?.jaspeModal?.alert)?.('Atributos de ' + currentNode.name + ' guardados con éxito.', 'Atributos Guardados');
     };
   }
 }
@@ -574,7 +574,7 @@ function renderDesktop() {
       } else if (c.dataset.appid === 'cmd' || c.dataset.appid === 'terminal') {
         switchTab('cli');
       } else {
-        alert(`Iniciando aplicación: ${appName} en ${currentNode.name}...`);
+        (window.jaspeModal?.alert || window.opener?.jaspeModal?.alert)?.(`Iniciando aplicación: ${appName} en ${currentNode.name}...`, 'Aplicación');
       }
     };
   });
@@ -587,7 +587,7 @@ function renderIoT() {
   const saveBtn = document.getElementById('btn-save-iot-cfg');
   if (saveBtn) {
     saveBtn.onclick = () => {
-      alert('Configuración IoT guardada.');
+      (window.jaspeModal?.alert || window.opener?.jaspeModal?.alert)?.('Configuración IoT guardada.', 'IoT Guardado');
     };
   }
 }

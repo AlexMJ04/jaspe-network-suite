@@ -274,7 +274,7 @@
       modal.querySelectorAll('[data-action="remove-lan-student"]').forEach(btn => {
         btn.onclick = async () => {
           const uname = btn.dataset.username;
-          if (!confirm(`¿Retirar registros y membresías de grupo de @${uname}?`)) return;
+          if (!(await window.jaspeModal.confirm(`¿Retirar registros y membresías de grupo de @${uname}?`, 'Retirar Estudiante', true))) return;
           await fetch(`${this.getApiBase()}/api/classrooms/remove-student`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -480,7 +480,7 @@
       };
 
       modal.querySelector('#btn-create-new-class').onclick = async () => {
-        const val = prompt('Nombre para la nueva aula virtual:', 'Laboratorio de Redes');
+        const val = await window.jaspeModal.prompt('Nombre para la nueva aula virtual:', 'Laboratorio de Redes', 'Nueva Aula Virtual');
         if (val && val.trim()) {
           await this._apiCreateClassroom(val.trim(), user);
           this.selectedClassIndex = Math.max(0, this.classrooms.length);
@@ -489,7 +489,7 @@
       };
 
       modal.querySelector('#btn-edit-current-class').onclick = async () => {
-        const newName = prompt('Nuevo nombre para el aula:', cls.name);
+        const newName = await window.jaspeModal.prompt('Nuevo nombre para el aula:', cls.name, 'Renombrar Aula');
         if (newName && newName.trim()) {
           await fetch(`${this.getApiBase()}/api/classrooms/rename`, {
             method: 'POST',
@@ -501,7 +501,7 @@
       };
 
       modal.querySelector('#btn-delete-current-class').onclick = async () => {
-        if (!confirm(`¿Eliminar definitivamente el aula «${cls.name}» (${cls.code})?`)) return;
+        if (!(await window.jaspeModal.confirm(`¿Eliminar definitivamente el aula «${cls.name}» (${cls.code})?`, 'Eliminar Aula', true))) return;
         await fetch(`${this.getApiBase()}/api/classrooms/delete`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -613,7 +613,7 @@
       modal.querySelectorAll('[data-action="delete-student"]').forEach(btn => {
         btn.onclick = async () => {
           const uname = btn.dataset.username;
-          if (!confirm(`¿Eliminar al estudiante @${uname} de esta aula?`)) return;
+          if (!(await window.jaspeModal.confirm(`¿Eliminar al estudiante @${uname} de esta aula?`, 'Eliminar Estudiante', true))) return;
           await fetch(`${this.getApiBase()}/api/classrooms/remove-student`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -947,7 +947,7 @@
       modal.querySelectorAll('[data-action="gb-reset-grade"]').forEach(btn => {
         btn.onclick = async () => {
           const uname = btn.dataset.username;
-          if (!confirm(`¿Borrar la calificación de @${uname} y dejarla como Pendiente?`)) return;
+          if (!(await window.jaspeModal.confirm(`¿Borrar la calificación de @${uname} y dejarla como Pendiente?`, 'Restablecer Calificación', true))) return;
           await fetch(`${this.getApiBase()}/api/classrooms/grade`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -960,7 +960,7 @@
       modal.querySelectorAll('[data-action="gb-remove-student"]').forEach(btn => {
         btn.onclick = async () => {
           const uname = btn.dataset.username;
-          if (!confirm(`¿Eliminar a @${uname} del aula y del registro?`)) return;
+          if (!(await window.jaspeModal.confirm(`¿Eliminar a @${uname} del aula y del registro?`, 'Eliminar Estudiante', true))) return;
           await fetch(`${this.getApiBase()}/api/classrooms/remove-student`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

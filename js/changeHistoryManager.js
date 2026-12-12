@@ -36,6 +36,11 @@
     init() {
       this._injectToolbarButton();
       setTimeout(() => this._installAppHooks(), 800);
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.isOpen) {
+          this.toggleWindow(false);
+        }
+      });
     }
 
     _esc(str) {
@@ -66,12 +71,12 @@
       const app = window.app;
       const eng = app.engine;
 
-      // 1. Hook node spawn
-      if (typeof app.spawnNodeAt === 'function' && !app._histWrappedSpawn) {
-        app._histWrappedSpawn = true;
-        const origSpawn = app.spawnNodeAt.bind(app);
-        app.spawnNodeAt = (...args) => {
-          const res = origSpawn(...args);
+      // 1. Hook node creation (covers BOTH dock click createNode AND drag-drop spawnNodeAt)
+      if (typeof eng.createNode === 'function' && !eng._histWrappedCreate) {
+        eng._histWrappedCreate = true;
+        const origCreate = eng.createNode.bind(eng);
+        eng.createNode = (...args) => {
+          const res = origCreate(...args);
           if (res && !window.collaborationEngine?._suppressOutboundSync) {
             this.record(`Agregó ${res.name || args[0]}`, 'nodes', false);
           }
