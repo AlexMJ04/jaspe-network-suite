@@ -651,6 +651,8 @@
         scene.add(pivot);
 
         let targetRotY = pivot.rotation.y;
+        let flipAnimStart = 0;
+        let isFlipping = false;
         const interactiveObjects = [];
         const powerBoxes = [];
         const deviceRoot = new THREE.Group();
@@ -791,12 +793,16 @@
           return null;
         };
 
-        // Flip Front / Rear (180 deg)
+        // Flip Front / Rear (180 deg) with smart pull-back if zoomed in so it never clips
         flipBtn?.addEventListener('click', (e) => {
           e.stopPropagation();
           isRearView = !isRearView;
           faceplateEl._viewState.isRearView = isRearView;
           targetRotY = isRearView ? Math.PI : 0;
+          if (zoomLevel > 1.35) {
+            isFlipping = true;
+            flipAnimStart = performance.now();
+          }
           if (flipLbl) flipLbl.textContent = isRearView ? 'Ver Parte Frontal' : 'Ver Parte Trasera';
         });
 
@@ -929,7 +935,7 @@
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
           const prevZoom = zoomLevel;
-          zoomLevel = Math.max(0.85, Math.min(4.2, zoomLevel - e.deltaY * 0.0020));
+          zoomLevel = Math.max(0.85, Math.min(5.2, zoomLevel - e.deltaY * 0.0022));
           if (zoomLevel <= 1.02) {
             panX = 0;
             panY = 0;
@@ -969,6 +975,18 @@
           }
           animId = requestAnimationFrame(animate);
           pivot.rotation.y += (targetRotY - pivot.rotation.y) * 0.18;
+          if (isFlipping) {
+            const rotDiff = Math.abs(targetRotY - pivot.rotation.y);
+            const pullFactor = Math.min(1, rotDiff / (Math.PI * 0.5));
+            const effectiveZoom = zoomLevel - (zoomLevel - 1.15) * pullFactor;
+            camera.position.set(panX, 0.08 + panY, baseZ / Math.max(0.85, effectiveZoom));
+            camera.lookAt(panX, panY, 0);
+            if (rotDiff < 0.02) {
+              isFlipping = false;
+              camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
+              camera.lookAt(panX, panY, 0);
+            }
+          }
           renderer.render(scene, camera);
         };
         animate();
