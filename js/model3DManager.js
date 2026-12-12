@@ -684,11 +684,17 @@
         cClone.updateMatrixWorld(true);
 
         const isSerialCable = lp.includes('serial') || ifc?.type === 'serial';
+        const isFaulted = Boolean(link?.isFaulted);
         const cb = new THREE.Box3().setFromObject(cClone);
         const cs = cb.getSize(new THREE.Vector3());
-        const targetCableW = Math.max(0.008, mSize.x * (isSerialCable ? 0.036 : 0.022));
+        const targetCableW = Math.max(0.010, mSize.x * (isSerialCable ? 0.044 : 0.027));
         const cScale = targetCableW / (Math.max(cs.x, 0.01) || 1);
         cClone.scale.setScalar(cScale);
+
+        if (isFaulted && direction === 'down') {
+          cClone.rotation.x += isRear ? 0.34 : -0.34;
+          cClone.rotation.z += 0.22;
+        }
 
         if (direction === 'up' && typeof rackTopLocalY === 'number' && rackTopLocalY > pos.y) {
           cClone.updateMatrixWorld(true);
@@ -723,18 +729,21 @@
         });
         const headCenter = headBox.isEmpty() ? nc : headBox.getCenter(new THREE.Vector3());
 
+        const faultPullOutZ = (isFaulted && direction === 'down') ? (mSize.z * 0.16) : 0;
+        const faultDropY = (isFaulted && direction === 'down') ? (mSize.y * 0.08) : 0;
         const plugZ = isRear
-          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24))
-          : (modelBounds.max.z + (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24));
+          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24) - faultPullOutZ)
+          : (modelBounds.max.z + (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24) + faultPullOutZ);
         cClone.position.set(
-          pos.x - headCenter.x,
-          pos.y - headCenter.y,
+          pos.x - headCenter.x + (isFaulted ? 0.015 : 0),
+          pos.y - headCenter.y - faultDropY,
           plugZ - nc.z
         );
 
         cClone.traverse(o => {
           if (o.isMesh) {
             o.userData.cablePortName = pName;
+            o.userData.isFaultedCable = isFaulted;
             o.userData.node = node;
             if (clipPlane && o.material) {
               o.material = o.material.clone();
@@ -1023,9 +1032,9 @@
 
           const localHitPt = deviceRoot.worldToLocal(hit.point.clone());
 
-          // 0. Connected 3D Cable mesh hit
+          // 0. Connected / Faulted 3D Cable mesh hit
           if (obj?.userData?.cablePortName) {
-            return { kind: 'cable', portName: obj.userData.cablePortName, localHitPt };
+            return { kind: 'cable', portName: obj.userData.cablePortName, isFaulted: Boolean(obj.userData.isFaultedCable), localHitPt };
           }
 
           // 1. Installed expansion module mesh hit (highest priority)
@@ -1198,6 +1207,19 @@
                 }
               }
             }
+            if (dstPort && dstPort === srcPort) {
+              const links = Array.isArray(app?.engine?.links) ? app.engine.links : Array.from(app?.engine?.links?.values?.() || []);
+              const link = links.find(l => (l.srcNodeId === node.id && l.srcPort === srcPort) || (l.dstNodeId === node.id && l.dstPort === srcPort));
+              if (link?.isFaulted) {
+                app.engine.toggleLinkFault(link.id);
+                app.saveUndoSnapshot?.();
+                app.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
+                app.updateDiagnosticsUI?.();
+                app.canvasRenderer?.render?.();
+                app.physicalRenderer?.render?.();
+              }
+              return;
+            }
             if (dstPort && dstPort !== srcPort) {
               const srcIfc = node.interfaces?.[srcPort];
               const dstIfc = node.interfaces?.[dstPort];
@@ -1258,7 +1280,9 @@
           } else if (hitInfo.kind === 'slot') {
             hoverHint.textContent = `🧩 ${hitInfo.slot.name} (Vacía) — Clic o suelta un módulo aquí`;
           } else if (hitInfo.kind === 'cable') {
-            hoverHint.textContent = `🔌 Cable en ${hitInfo.portName} — Clic para opciones o arrastra a otro puerto`;
+            hoverHint.textContent = hitInfo.isFaulted
+              ? `✂️ Cable desconectado (${hitInfo.portName}) — Clic para "Volver a conectar" o arrastra a un puerto`
+              : `🔌 Cable en ${hitInfo.portName} — Clic para opciones o arrastra a otro puerto`;
           } else if (hitInfo.kind === 'port') {
             const ifc = node.interfaces?.[hitInfo.portName];
             hoverHint.textContent = `🔌 ${hitInfo.portName}${ifc?.connectedTo ? ' (Conectado)' : ' (Libre)'} — Clic para opciones`;

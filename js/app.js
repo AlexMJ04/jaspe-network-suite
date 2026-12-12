@@ -9187,10 +9187,10 @@ class App {
 
 
 
-  _syncPowerUI(node) {
+  _syncPowerUI(node, isTickOnly = false) {
     if (!node) return;
     const isBooting = (node.bootState === 'booting');
-    if (document.getElementById('physical-view')?.classList.contains('active')) {
+    if (!isTickOnly && document.getElementById('physical-view')?.classList.contains('active')) {
       if (this.physicalRenderer?.currentMode === 'rack') {
         this.physicalRenderer.update2DDeviceState?.(node);
       } else if (this.physicalRenderer?.currentMode === 'rack3d') {
@@ -9198,8 +9198,9 @@ class App {
       }
     }
 
-    // 1. Properties Panel power button
-    const propPower = document.getElementById('prop-btn-power');
+    // 1. Properties Panel power button — ONLY update if this node is the currently selected node!
+    const isSelected = Boolean(this.selectedNode && this.selectedNode.id === node.id);
+    const propPower = isSelected ? document.getElementById('prop-btn-power') : null;
     if (propPower) {
       if (isBooting) {
         propPower.classList.remove('active');
@@ -9222,15 +9223,15 @@ class App {
       }
     }
 
-    // 2. Hardware Dialog power button
+    // 2. Hardware Dialog power button (never recreate WebGL 3D scene during boot dot ticks!)
     const devWin = this.ciscoDeviceDialogManager?.windows.get(node?.id);
     if (devWin) {
       const winPowerBtn = devWin.get('btn-hw-power-toggle');
       if (winPowerBtn) devWin.updatePowerButtonState(winPowerBtn);
-      devWin.renderPhysical();
+      if (!isTickOnly) devWin.renderPhysical();
     }
 
-    const hwPower = document.getElementById('btn-hw-power-toggle');
+    const hwPower = isSelected ? document.getElementById('btn-hw-power-toggle') : null;
     if (hwPower) {
       if (isBooting) {
         hwPower.classList.remove('active');
@@ -9314,11 +9315,11 @@ class App {
     window.collaborationEngine?.pushLocalTopologyChange?.(true);
     this._showToast(`⏳ ${node.name}: Ejecutando POST de hardware e inicializando sistema...`, 'info');
 
-    // 3 Dots Animation loop
+    // 3 Dots Animation loop (lightweight tick: never rebuilds WebGL 3D scenes)
     node.bootInterval = setInterval(() => {
       dotCount = (dotCount % 3) + 1;
       node.bootDots = 'Encendiendo' + '.'.repeat(dotCount);
-      this._syncPowerUI(node);
+      this._syncPowerUI(node, true);
       this.canvasRenderer?.render();
     }, 320);
 

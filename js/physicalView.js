@@ -122,8 +122,8 @@ class PhysicalViewRenderer {
       <div style="background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;justify-content:space-between">
           <span style="color:#94a3b8">Estado físico:</span>
-          <span style="color:${isConnected && node.powerOn ? '#4ade80' : '#ef4444'};font-weight:700">
-            ${isConnected && node.powerOn ? '● CONECTADO (LINK UP)' : (isConnected ? '○ APAGADO' : '○ LIBRE / SIN CABLE')}
+          <span style="color:${link?.isFaulted ? '#f59e0b' : (isConnected && node.powerOn ? '#4ade80' : '#ef4444')};font-weight:700">
+            ${link?.isFaulted ? '✂️ DESCONECTADO (FALLA FÍSICA)' : (isConnected && node.powerOn ? '● CONECTADO (LINK UP)' : (isConnected ? '○ APAGADO' : '○ LIBRE / SIN CABLE'))}
           </span>
         </div>
         ${isConnected && peerNode ? `
@@ -148,6 +148,11 @@ class PhysicalViewRenderer {
 
       ${isConnected ? `
         <div style="display:flex;flex-direction:column;gap:8px">
+          ${link?.isFaulted ? `
+            <button id="btn-port-reconnect" style="width:100%;background:#16a34a;color:#fff;border:none;border-radius:4px;padding:7px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
+              🔌 Volver a conectar Cable
+            </button>
+          ` : ''}
           <button id="btn-port-disconnect" style="width:100%;background:#ef4444;color:#fff;border:none;border-radius:4px;padding:7px;font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
             ✂️ Desconectar Cable de este Puerto
           </button>
@@ -208,6 +213,18 @@ class PhysicalViewRenderer {
 
     // Event listeners
     popover.querySelector('#btn-close-port-popover')?.addEventListener('click', () => popover.remove());
+
+    popover.querySelector('#btn-port-reconnect')?.addEventListener('click', () => {
+      if (link?.isFaulted) {
+        this.engine.toggleLinkFault(link.id);
+        window.app?.saveUndoSnapshot?.();
+      }
+      popover.remove();
+      this.render();
+      window.app?.renderHardwareFaceplate?.(node);
+      window.app?.updateDiagnosticsUI?.();
+      window.app?.canvasRenderer?.render?.();
+    });
 
     popover.querySelector('#btn-port-disconnect')?.addEventListener('click', () => {
       this.engine.disconnectLink(node.id, ifaceName);
@@ -1484,8 +1501,8 @@ class PhysicalViewRenderer {
             else if (ct.includes('cross')) cableColor = 0xf97316;
             else if (ct.includes('console')) cableColor = 0x38bdf8;
 
-            const zOffA = endA.isRear ? -0.024 : 0.024;
-            const zOffB = endB.isRear ? -0.024 : 0.024;
+            const zOffA = endA.isRear ? -0.018 : 0.018;
+            const zOffB = endB.isRear ? -0.018 : 0.018;
             const p0 = endA.pos.clone();
             const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOffA));
             const pEnd = endB.pos.clone();
@@ -1496,7 +1513,7 @@ class PhysicalViewRenderer {
               // Route around the side cable-management channel strictly INSIDE the cabinet rails
               const cabCenterX = fitCenter.x + endA.cabIdx * cabinetSpacing;
               const useRightSide = ((p0.x + pEnd.x) * 0.5) >= cabCenterX;
-              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.45) : (-exactInnerW * 0.45));
+              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.46) : (-exactInnerW * 0.46));
               const midY = (p0.y + pEnd.y) * 0.5;
               pts.push(new THREE.Vector3(channelX, p0.y, p1.z));
               pts.push(new THREE.Vector3(channelX, midY, fitCenter.z));
@@ -1505,13 +1522,13 @@ class PhysicalViewRenderer {
               // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth compact outward arc
               const midX = (p1.x + pPreEnd.x) * 0.5;
               const midY = (p1.y + pPreEnd.y) * 0.5;
-              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.015 : Math.max(p1.z, pPreEnd.z) + 0.015);
+              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.012 : Math.max(p1.z, pPreEnd.z) + 0.012);
               pts.push(new THREE.Vector3(midX, midY, archZ));
             }
             pts.push(pPreEnd, pEnd);
 
             const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
-            const radius = isSerial ? 0.0020 : 0.0014;
+            const radius = isSerial ? 0.0013 : 0.00095;
             const tubeGeo = new THREE.TubeGeometry(curve, 28, radius, 8, false);
             const tubeMat = new THREE.MeshStandardMaterial({
               color: cableColor,
@@ -1521,13 +1538,13 @@ class PhysicalViewRenderer {
             const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
             scene.add(tubeMesh);
 
-            // Compact plug boots at both ends
-            const bootGeo = new THREE.BoxGeometry(isSerial ? 0.0075 : 0.0052, isSerial ? 0.0055 : 0.0046, 0.008);
+            // Compact plug boots at both ends scaled to rack ports
+            const bootGeo = new THREE.BoxGeometry(isSerial ? 0.0052 : 0.0038, isSerial ? 0.0040 : 0.0034, 0.0058);
             const bootMat = new THREE.MeshStandardMaterial({ color: isSerial ? 0x991b1b : 0x1e293b, roughness: 0.5 });
             const bootA = new THREE.Mesh(bootGeo, bootMat);
-            bootA.position.copy(p0).add(new THREE.Vector3(0, 0, endA.isRear ? -0.003 : 0.003));
+            bootA.position.copy(p0).add(new THREE.Vector3(0, 0, endA.isRear ? -0.0025 : 0.0025));
             const bootB = new THREE.Mesh(bootGeo, bootMat);
-            bootB.position.copy(pEnd).add(new THREE.Vector3(0, 0, endB.isRear ? -0.003 : 0.003));
+            bootB.position.copy(pEnd).add(new THREE.Vector3(0, 0, endB.isRear ? -0.0025 : 0.0025));
             scene.add(bootA);
             scene.add(bootB);
           });
@@ -1552,7 +1569,7 @@ class PhysicalViewRenderer {
           externalByCab.forEach((items, cIdx) => {
             if (items.length === 0) return;
             const cabCenterX = fitCenter.x + cIdx * cabinetSpacing;
-            const trunkX = cabCenterX + exactInnerW * 0.43;
+            const trunkX = cabCenterX + exactInnerW * 0.455;
             const trunkZ = fitCenter.z + exactInnerD * 0.14;
             let minTrunkY = rackRoofY;
 
@@ -1567,33 +1584,35 @@ class PhysicalViewRenderer {
 
               // Arrange cables tightly in concentric rings inside a cylindrical bundle
               const angle = idx * 2.39996;
-              const ringR = items.length === 1 ? 0 : Math.min(0.0055, 0.0018 * Math.sqrt(idx + 1));
+              const ringR = items.length === 1 ? 0 : Math.min(0.0040, 0.0013 * Math.sqrt(idx + 1));
               const bx = trunkX + Math.cos(angle) * ringR;
               const bz = trunkZ + Math.sin(angle) * ringR;
 
               const p0 = info.pos.clone();
-              const zOff = info.isRear ? -0.022 : 0.022;
+              const zOff = info.isRear ? -0.018 : 0.018;
               const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOff));
-              const pJoin = new THREE.Vector3(bx, p0.y + 0.012, bz);
+              // Route horizontally along the front/rear face to the side channel BEFORE turning into the vertical bundle
+              const pSideCorner = new THREE.Vector3(bx, p0.y, p1.z);
+              const pJoin = new THREE.Vector3(bx, p0.y + 0.014, bz);
               const pTop = new THREE.Vector3(bx, rackRoofY, bz);
               if (pJoin.y < minTrunkY) minTrunkY = pJoin.y;
 
-              const curve = new THREE.CatmullRomCurve3([p0, p1, pJoin, pTop], false, 'catmullrom', 0.25);
-              const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.0013, 6, false);
+              const curve = new THREE.CatmullRomCurve3([p0, p1, pSideCorner, pJoin, pTop], false, 'catmullrom', 0.2);
+              const tubeGeo = new THREE.TubeGeometry(curve, 26, 0.00095, 6, false);
               const tubeMat = new THREE.MeshStandardMaterial({ color: cableColor, roughness: 0.45, metalness: 0.15 });
               scene.add(new THREE.Mesh(tubeGeo, tubeMat));
 
               // Compact plug boot at the port
-              const bootGeo = new THREE.BoxGeometry(0.005, 0.0045, 0.0075);
+              const bootGeo = new THREE.BoxGeometry(0.0038, 0.0034, 0.0058);
               const bootMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.5 });
               const boot = new THREE.Mesh(bootGeo, bootMat);
-              boot.position.copy(p0).add(new THREE.Vector3(0, 0, info.isRear ? -0.003 : 0.003));
+              boot.position.copy(p0).add(new THREE.Vector3(0, 0, info.isRear ? -0.0025 : 0.0025));
               scene.add(boot);
             });
 
             // Add black zip-tie bands (precintos) along the cylindrical cable bundle
-            const tieRadius = Math.max(0.0035, Math.min(0.0075, 0.0028 + Math.sqrt(items.length) * 0.0014));
-            const tieGeo = new THREE.TorusGeometry(tieRadius, 0.0012, 8, 20);
+            const tieRadius = Math.max(0.0028, Math.min(0.0058, 0.0022 + Math.sqrt(items.length) * 0.0010));
+            const tieGeo = new THREE.TorusGeometry(tieRadius, 0.0009, 8, 20);
             const tieMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.2 });
             for (let ty = minTrunkY + 0.04; ty < rackRoofY - 0.03; ty += 0.14) {
               const tie = new THREE.Mesh(tieGeo, tieMat);

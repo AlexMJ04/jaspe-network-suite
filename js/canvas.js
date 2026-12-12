@@ -280,15 +280,37 @@ class CanvasRenderer {
       groupLinks.sort((a, b) => a.id.localeCompare(b.id));
       const idx = groupLinks.findIndex(l => l.id === link.id);
       const count = groupLinks.length;
-      // 14px lateral spacing gives clear visual separation, distinct LED endpoints and clickable paths
-      const spacing = 14;
+      // 18px lateral spacing gives clear visual separation, distinct LED endpoints and clickable paths
+      const spacing = 18;
       offset = (idx - (count - 1) / 2) * spacing;
     }
 
+    // 3. Per-node directional fan-out when multiple links exit the same side of a device toward different peers
+    const getNodeSideOffset = (node, peer, isSrcSide) => {
+      if (groupLinks.length > 1) return 0; // already separated as parallel pair
+      const myAngle = Math.atan2(peer.y - node.y, peer.x - node.x);
+      const nearby = (this.engine.links || []).filter(l => {
+        if (l.enclosedInConduitId) return false;
+        const pId = l.srcNodeId === node.id ? l.dstNodeId : (l.dstNodeId === node.id ? l.srcNodeId : null);
+        if (!pId) return false;
+        const pNode = this.engine.nodes.get(pId);
+        if (!pNode) return false;
+        let diff = Math.abs(Math.atan2(pNode.y - node.y, pNode.x - node.x) - myAngle);
+        if (diff > Math.PI) diff = 2 * Math.PI - diff;
+        return diff < 0.35; // ~20 deg cone
+      });
+      if (nearby.length <= 1) return 0;
+      nearby.sort((a, b) => a.id.localeCompare(b.id));
+      const idx = nearby.findIndex(l => l.id === link.id);
+      return (idx - (nearby.length - 1) / 2) * 14 * (isSrcSide ? 1 : -1);
+    };
+
+    const srcFan = getNodeSideOffset(srcNode, dstNode, true);
+    const dstFan = getNodeSideOffset(dstNode, srcNode, false);
     const rawWaypoints = link.waypoints || [];
 
     // If single link with no waypoints and no offset
-    if (offset === 0 && rawWaypoints.length === 0) {
+    if (offset === 0 && srcFan === 0 && dstFan === 0 && rawWaypoints.length === 0) {
       return [
         { x: srcNode.x, y: srcNode.y },
         { x: dstNode.x, y: dstNode.y }
@@ -308,21 +330,23 @@ class CanvasRenderer {
 
     const actualNx = canonicalNx * (isDirect ? 1 : -1);
     const actualNy = canonicalNy * (isDirect ? 1 : -1);
+    const srcOff = offset + srcFan;
+    const dstOff = offset + dstFan;
 
     if (rawWaypoints.length > 0) {
       return [
-        { x: srcNode.x + offset * actualNx, y: srcNode.y + offset * actualNy },
+        { x: srcNode.x + srcOff * actualNx, y: srcNode.y + srcOff * actualNy },
         ...rawWaypoints.map(wp => ({
           x: wp.x + offset * actualNx,
           y: wp.y + offset * actualNy
         })),
-        { x: dstNode.x + offset * actualNx, y: dstNode.y + offset * actualNy }
+        { x: dstNode.x + dstOff * actualNx, y: dstNode.y + dstOff * actualNy }
       ];
     }
 
     return [
-      { x: srcNode.x + offset * actualNx, y: srcNode.y + offset * actualNy },
-      { x: dstNode.x + offset * actualNx, y: dstNode.y + offset * actualNy }
+      { x: srcNode.x + srcOff * actualNx, y: srcNode.y + srcOff * actualNy },
+      { x: dstNode.x + dstOff * actualNx, y: dstNode.y + dstOff * actualNy }
     ];
   }
 
@@ -511,8 +535,10 @@ class CanvasRenderer {
       if (e.button !== 0) return;
 
       // Check if user clicked an interface connection LED dot to switch port dynamically
+      // (only when outside the device's inner body so clicking a 3D device never triggers port switcher)
+      const hitNodeForCheck = this.getNodeAtWorld(worldPos.x, worldPos.y);
       const endpointClick = this.getLinkEndpointAtWorld(worldPos.x, worldPos.y);
-      if (endpointClick && !this.activeCableType) {
+      if (endpointClick && !hitNodeForCheck && !this.activeCableType) {
         if (!this.canConnectCables()) {
           this._notifyModificationBlocked();
           return;
@@ -2110,7 +2136,7 @@ class CanvasRenderer {
       const len2 = Math.hypot(dx2, dy2);
 
       if (len1 > 0 && len2 > 0) {
-        const offset = (this.CARD_W / 2) + 6;
+        const offset = this._getLinkEndpointOffset();
         const srcLedX = pFirst.x + (dx1 / len1) * Math.min(offset, len1 * 0.35);
         const srcLedY = pFirst.y + (dy1 / len1) * Math.min(offset, len1 * 0.35);
         const dstLedX = pLast.x - (dx2 / len2) * Math.min(offset, len2 * 0.35);
@@ -3275,9 +3301,9 @@ class CanvasRenderer {
     ctx.save();
     ctx.beginPath();
     const isTall = (key === 'server_rack' || key === 'cell_tower');
-    const shadowY = isTall ? (cy + 42 * scale) : (cy + 30 * scale);
-    const shadowRx = (isTall ? 58 : 88) * scale;
-    const shadowRy = (isTall ? 20 : 26) * scale;
+    const shadowY = isTall ? (cy + 24 * scale) : (cy + 18 * scale);
+    const shadowRx = (isTall ? 32 : 48) * scale;
+    const shadowRy = (isTall ? 11 : 14) * scale;
     ctx.ellipse(cx, shadowY, shadowRx, shadowRy, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.fill();
@@ -3287,11 +3313,11 @@ class CanvasRenderer {
     if (selected) {
       ctx.save();
       ctx.beginPath();
-      ctx.ellipse(cx, shadowY, shadowRx + 14 * scale, shadowRy + 6 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, shadowY, shadowRx + 8 * scale, shadowRy + 3 * scale, 0, 0, Math.PI * 2);
       ctx.strokeStyle = '#ea7600';
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 2.4;
       ctx.shadowColor = '#ea7600';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 12;
       ctx.stroke();
       ctx.restore();
     }
@@ -3310,15 +3336,15 @@ class CanvasRenderer {
       const isPhone = (key === 'ip_phone' || key === 'voip_phone');
       const isIoT = key.startsWith('iot_');
 
-      // Escala x4 respecto al tamaño anterior para visualización nítida y grande en modo 3D
-      let targetW = 360 * scale;
-      if (isRack) targetW = 250 * scale;
-      else if (isTower) targetW = 260 * scale;
-      else if (isPhone) targetW = 260 * scale;
-      else if (isIoT) targetW = 270 * scale;
+      // Mitad del tamaño anterior para que al 100% de zoom en el lienzo se vea proporcionado
+      let targetW = 180 * scale;
+      if (isRack) targetW = 125 * scale;
+      else if (isTower) targetW = 130 * scale;
+      else if (isPhone) targetW = 130 * scale;
+      else if (isIoT) targetW = 135 * scale;
 
       const targetH = (img.naturalHeight / img.naturalWidth) * targetW;
-      const drawY = isRack ? (cy - targetH * 0.56) : (isTower ? (cy - targetH * 0.58) : (cy - targetH * 0.54));
+      const drawY = isRack ? (cy - targetH * 0.54) : (isTower ? (cy - targetH * 0.56) : (cy - targetH * 0.52));
 
       // Coordenadas redondeadas para eliminar aliasing y desenfoque por subpíxeles
       ctx.drawImage(img, Math.round(cx - targetW / 2), Math.round(drawY), Math.round(targetW), Math.round(targetH));
@@ -3403,9 +3429,9 @@ class CanvasRenderer {
 
   _drawNode3DBadge(ctx, cx, cy, node, selected) {
     const scale = this.deviceScale || 1.0;
-    const badgeY = cy + Math.round(64 * scale);
-    const badgeW = Math.round(156 * scale);
-    const badgeH = Math.round(26 * scale);
+    const badgeY = cy + Math.round(36 * scale);
+    const badgeW = Math.round(142 * scale);
+    const badgeH = Math.round(24 * scale);
     const bx = cx - badgeW / 2;
     const by = badgeY;
 
@@ -3488,11 +3514,19 @@ class CanvasRenderer {
     return t + '…';
   }
 
+  _getLinkEndpointOffset() {
+    if (this.renderMode === '3d') {
+      const s = this.deviceScale || 1.0;
+      return Math.max(102 * s, (this.CARD_W / 2) + 6);
+    }
+    return (this.CARD_W / 2) + 6;
+  }
+
   // Hit test for connection endpoints / port indicator LEDs
   getLinkEndpointAtWorld(worldX, worldY) {
     const z = this.getEffectiveZoom();
     const threshold = 18 / Math.max(z, 0.5);
-    const offset = (this.CARD_W / 2) + 6;
+    const offset = this._getLinkEndpointOffset();
 
     let closestEndpoint = null;
     let minDistance = threshold;
