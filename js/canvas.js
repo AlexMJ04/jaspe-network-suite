@@ -863,6 +863,7 @@ class CanvasRenderer {
 
       // Handle active node dragging
       if (this.isDraggingSelection) {
+        this._linkPtsCache = null;
         this.selectedNodes.forEach(id => {
           const n = this.engine.nodes.get(id);
           const offset = this.selectionDragOffsets.get(id);

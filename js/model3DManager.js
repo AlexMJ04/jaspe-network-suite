@@ -373,7 +373,7 @@
       const THREE = window.THREE;
       try {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        renderer.setSize(512, 512);
+        renderer.setSize(1024, 1024);
         renderer.setPixelRatio(1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.setClearColor(0x000000, 0);
@@ -419,9 +419,9 @@
         holder.add(clone);
         this._offscreenScene.add(holder);
 
-        // 1. Crisp 512x512 WebP Isometric 3D snapshot (fast encode, low RAM)
-        if (!this.isoSnapshotCache.has(filename)) {
-          renderer.setSize(512, 512);
+        // 1. Crisp Full HD 1024x1024 WebP Isometric 3D snapshot (generated lazily on-demand so startup never freezes)
+        if (!this.isoSnapshotCache.has(filename) && !this._skipIsoDuringPreload) {
+          renderer.setSize(1024, 1024);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
           this._offscreenCam.position.set(1.25, 0.86, 2.22);
@@ -445,7 +445,7 @@
         }
 
         this._offscreenScene.remove(holder);
-        if (window.app?.canvasRenderer?.viewMode === '3d') {
+        if (window.app?.canvasRenderer?.renderMode === '3d') {
           window.app.canvasRenderer.render();
         }
       } catch (e) {
@@ -458,7 +458,21 @@
       if (this.isoSnapshotCache.has(file)) {
         return this.isoSnapshotCache.get(file);
       }
-      this.getGlbAsync(file);
+      if (this.cache.has(file)) {
+        const prevSkip = this._skipIsoDuringPreload;
+        this._skipIsoDuringPreload = false;
+        this._generateSnapshotsFor(file, this.cache.get(file));
+        this._skipIsoDuringPreload = prevSkip;
+        return this.isoSnapshotCache.get(file) || null;
+      }
+      this.getGlbAsync(file).then(sc => {
+        if (sc && !this.isoSnapshotCache.has(file)) {
+          const prevSkip = this._skipIsoDuringPreload;
+          this._skipIsoDuringPreload = false;
+          this._generateSnapshotsFor(file, sc);
+          this._skipIsoDuringPreload = prevSkip;
+        }
+      });
       return null;
     }
 
@@ -476,19 +490,21 @@
       this._preloadStarted = true;
 
       const runQueue = async () => {
-        // Preload core devices & modules gently with idle yields so UI/canvas never freezes
+        // Preload core devices & modules gently with idle yields (skip heavy iso snapshot until needed on canvas)
         const priorityFiles = ALL_GLB_FILES.filter(f => !f.startsWith('CABLE_'));
         let idx = 0;
         const yieldIdle = () => new Promise(r => {
           if (typeof requestIdleCallback === 'function') {
-            requestIdleCallback(() => r(), { timeout: 120 });
+            requestIdleCallback(() => r(), { timeout: 140 });
           } else {
-            setTimeout(r, 60);
+            setTimeout(r, 70);
           }
         });
         while (idx < priorityFiles.length) {
           const file = priorityFiles[idx++];
+          this._skipIsoDuringPreload = true;
           await this.getGlbAsync(file);
+          this._skipIsoDuringPreload = false;
           await yieldIdle();
         }
         window.dispatchEvent(new Event('jaspe-3d-models-ready'));
@@ -734,9 +750,11 @@
 
         const faultPullOutZ = (isFaulted && direction === 'down') ? (mSize.z * 0.16) : 0;
         const faultDropY = (isFaulted && direction === 'down') ? (mSize.y * 0.08) : 0;
+        // Anchor Z directly on the actual port Z (pos.z) so recessed PC/Laptop I/O ports never float behind the case
+        const anchorZ = Number.isFinite(pos.z) ? pos.z : (isRear ? modelBounds.min.z : modelBounds.max.z);
         const plugZ = isRear
-          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24) - faultPullOutZ)
-          : (modelBounds.max.z + (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24) + faultPullOutZ);
+          ? (anchorZ - (nb.max.z - nb.min.z) * (isSerialCable ? 0.16 : 0.22) - faultPullOutZ)
+          : (anchorZ + (nb.max.z - nb.min.z) * (isSerialCable ? 0.16 : 0.22) + faultPullOutZ);
         cClone.position.set(
           pos.x - headCenter.x + (isFaulted ? 0.015 : 0),
           pos.y - headCenter.y - faultDropY,
@@ -780,7 +798,11 @@
         else if (mPcie) sIdx = parseInt(mPcie[1], 10);
         if (sIdx >= 0) {
           const b = new THREE.Box3().setFromObject(o);
-          slotAnchors.set(sIdx, { center: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()) });
+          slotAnchors.set(sIdx, {
+            center: b.getCenter(new THREE.Vector3()),
+            size: b.getSize(new THREE.Vector3()),
+            coverMesh: mPcie ? o : null
+          });
         }
       });
 
@@ -793,6 +815,7 @@
 
         const modClone = modScene.clone(true);
         const anchor = slotAnchors.get(sIdx);
+        if (anchor?.coverMesh) anchor.coverMesh.visible = false;
         const isRearBay = anchor ? (anchor.center.z < 0) : isRouter;
         if (isRearBay) modClone.rotation.y = Math.PI;
         modClone.updateMatrixWorld(true);
@@ -810,9 +833,10 @@
           modClone.updateMatrixWorld(true);
           const nb = new THREE.Box3().setFromObject(modClone);
           const nc = nb.getCenter(new THREE.Vector3());
+          // Use anchor.center.z so recessed bays (like PC PCIe covers) fit flush inside the actual slot!
           const faceZ = isRearBay
-            ? (modelBounds.min.z + (nb.max.z - nb.min.z) * 0.30)
-            : (modelBounds.max.z - (nb.max.z - nb.min.z) * 0.30);
+            ? (anchor.center.z + (nb.max.z - nb.min.z) * 0.25)
+            : (anchor.center.z - (nb.max.z - nb.min.z) * 0.25);
           modClone.position.set(
             anchor.center.x - nc.x,
             anchor.center.y - nc.y,
@@ -957,37 +981,80 @@
           modelRef = model;
           modelBounds = new THREE.Box3().setFromObject(deviceRoot);
 
-          const powerMeshes = [];
-          const powerPivots = [];
+          const nodeTypeLower = String(node.type || '').toLowerCase();
+          const isPC = nodeTypeLower === 'pc' || nodeTypeLower.includes('desktop') || file === 'PC.glb';
+          const isLaptop = nodeTypeLower.includes('laptop') || file === 'LAPTOP.glb';
+          const isSimpleBtnDev = isPC || isLaptop || nodeTypeLower.includes('phone') || nodeTypeLower.includes('tablet') || nodeTypeLower.includes('tv') || nodeTypeLower.includes('iot');
+
+          const rockerPivots = [];
+          const rockerMeshes = [];
+          const simpleBtnMeshes = [];
+          const slotBoxes = [];
           const applyPowerSwitchState = () => {
             const isOn = Boolean(node.powerOn) || node.bootState === 'booting';
-            powerPivots.forEach(pp => {
+            // 1. Rocker switches (Routers, Switches, Servers, etc.): tilt up/down matching I (ON) / O (OFF)
+            rockerPivots.forEach(pp => {
               pp.rotation.x = isOn ? -0.45 : 0.45;
             });
-            powerMeshes.forEach(pm => {
+            rockerMeshes.forEach(pm => {
               if (pm.material && pm.material.emissive) {
                 pm.material.emissive.setHex(isOn ? 0x16a34a : 0x7f1d1d);
-                pm.material.emissiveIntensity = isOn ? 0.55 : 0.12;
+                pm.material.emissiveIntensity = isOn ? 0.50 : 0.14;
+              }
+            });
+            // 2. Simple/circular power buttons (PC, Laptop, etc.): Blue when ON, Red when OFF
+            simpleBtnMeshes.forEach(bm => {
+              if (bm.material) {
+                if (bm.material.color) bm.material.color.setHex(isOn ? 0x2563eb : 0xdc2626);
+                if (bm.material.emissive) {
+                  bm.material.emissive.setHex(isOn ? 0x3b82f6 : 0xef4444);
+                  bm.material.emissiveIntensity = isOn ? 0.85 : 0.65;
+                }
               }
             });
           };
 
-          const rawPowerMeshes = [];
+          const rawRockerMeshes = [];
           deviceRoot.traverse(o => {
             if (!o.isMesh) return;
-            interactiveObjects.push(o);
             const nm = o.name || '';
-            if (/^Power_Switch$/i.test(nm)) {
-              if (o.material) o.material = o.material.clone();
-              rawPowerMeshes.push(o);
+            // On PC: hide the rear PSU switch completely; only front Power_Ring is active!
+            if (isPC && /^(Power_Switch|Power_Switch\.001|Power_Switch_Bezel)$/i.test(nm)) {
+              o.visible = false;
+              return;
             }
-            if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
-              const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.022);
-              powerBoxes.push(pb);
+            interactiveObjects.push(o);
+
+            if (isSimpleBtnDev) {
+              if (/^(Power_Ring|Power_LED|Power_Switch|Power_Button)/i.test(nm)) {
+                if (o.material) o.material = o.material.clone();
+                simpleBtnMeshes.push(o);
+                const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.032);
+                powerBoxes.push(pb);
+              }
+            } else {
+              if (/^Power_Switch$/i.test(nm)) {
+                if (o.material) o.material = o.material.clone();
+                rawRockerMeshes.push(o);
+              }
+              if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
+                const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.024);
+                powerBoxes.push(pb);
+              }
+            }
+
+            // Collect expanded hit boxes for ALL expansion bays (EHWIC, SFP_EXP, PCIe_Cover) so clicking anywhere in the bay works
+            const mEhwic = nm.match(/^EHWIC_(\d+)_Back$/i);
+            const mSfp = nm.match(/^SFP_EXP_(\d+)_Back$/i);
+            const mPcie = nm.match(/^PCIe_Cover_(\d+)$/i);
+            if (mEhwic || mSfp || mPcie) {
+              const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : parseInt(mPcie[1], 10));
+              const sb = new THREE.Box3().setFromObject(o).expandByScalar(0.014);
+              slotBoxes.push({ sIdx, box: sb });
             }
           });
-          // Reparent each Power_Switch mesh into a centered local pivot so rocking rotates strictly in place
-          rawPowerMeshes.forEach(o => {
+          // Reparent each rocker Power_Switch mesh into a centered local pivot so rocking rotates strictly in place
+          rawRockerMeshes.forEach(o => {
             if (!o.parent) return;
             deviceRoot.updateMatrixWorld(true);
             const worldCenter = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
@@ -998,8 +1065,8 @@
             o.parent.add(rockerPivot);
             rockerPivot.updateMatrixWorld(true);
             rockerPivot.attach(o);
-            powerPivots.push(rockerPivot);
-            powerMeshes.push(o);
+            rockerPivots.push(rockerPivot);
+            rockerMeshes.push(o);
           });
           applyPowerSwitchState();
           faceplateEl._applyPowerSwitchAnim = applyPowerSwitchState;
@@ -1052,12 +1119,13 @@
             return { kind: 'power', localHitPt };
           }
 
-          // 3. Exact Expansion Bay mesh hit (EHWIC_0..3, SFP_EXP_1..2, PCIe_Cover_0..2)
+          // 3. Exact Expansion Bay mesh hit OR expanded slotBox hit (EHWIC_0..3, SFP_EXP_1..2, PCIe_Cover_0..2)
           const mEhwic = meshName.match(/^EHWIC_(\d+)/i);
           const mSfp = meshName.match(/^SFP_EXP_(\d+)/i);
           const mPcie = meshName.match(/^PCIe_(?:Cover|Vent)_(\d+)/i);
-          if (mEhwic || mSfp || mPcie) {
-            const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : parseInt(mPcie[1], 10));
+          const boxSlotHit = (!mEhwic && !mSfp && !mPcie) ? slotBoxes.find(sb => sb.box.containsPoint(localHitPt)) : null;
+          if (mEhwic || mSfp || mPcie || boxSlotHit) {
+            const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : (mPcie ? parseInt(mPcie[1], 10) : boxSlotHit.sIdx));
             if (slots[sIdx]) {
               return slots[sIdx].module
                 ? { kind: 'installed_module', slot: slots[sIdx], slotIdx: sIdx, localHitPt }

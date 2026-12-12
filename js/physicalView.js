@@ -1478,8 +1478,51 @@ class PhysicalViewRenderer {
             unitMeshes.push(unitGroup);
           }));
 
+          // Helper to mount an authentic Blender GLB plug head (with Cable_Tail hidden) on any rack port!
+          const rj45PlugTemplate = window.Model3DManager ? await window.Model3DManager.getGlbAsync('CABLE_STRAIGHT_DOWN.glb') : null;
+          const serialPlugTemplate = window.Model3DManager ? await window.Model3DManager.getGlbAsync('CABLE_SERIAL_DTE_DOWN.glb') : null;
+          const attachRealRackPlug = (worldPos, isRear, isSerial, tintHex) => {
+            const tpl = isSerial ? serialPlugTemplate : rj45PlugTemplate;
+            if (!tpl) return;
+            const plug = tpl.clone(true);
+            plug.traverse(o => {
+              if (o.isMesh && /Cable_Tail/i.test(o.name || '')) {
+                o.visible = false;
+              } else if (o.isMesh && o.material && tintHex && /BootHood|SnagHood|SR_/i.test(o.name || '')) {
+                o.material = o.material.clone();
+                o.material.color.setHex(tintHex);
+              }
+            });
+            if (isRear) plug.rotation.y = Math.PI;
+            plug.updateMatrixWorld(true);
+            const pb = new THREE.Box3();
+            plug.traverse(o => {
+              if (o.isMesh && o.visible) pb.expandByObject(o);
+            });
+            if (pb.isEmpty()) return;
+            const ps = pb.getSize(new THREE.Vector3());
+            const targetW = isSerial ? 0.011 : 0.0068;
+            const sc = targetW / (Math.max(ps.x, 0.001));
+            plug.scale.setScalar(sc);
+            plug.updateMatrixWorld(true);
+            const nb = new THREE.Box3();
+            plug.traverse(o => {
+              if (o.isMesh && o.visible) nb.expandByObject(o);
+            });
+            const nc = nb.getCenter(new THREE.Vector3());
+            const ns = nb.getSize(new THREE.Vector3());
+            const zDir = isRear ? -1 : 1;
+            plug.position.set(
+              worldPos.x - nc.x,
+              worldPos.y - nc.y,
+              worldPos.z + zDir * (ns.z * 0.35) - nc.z
+            );
+            scene.add(plug);
+          };
+
           // Draw real 3D patch cables between devices mounted inside the rack (Router<->Router Serial, Router<->Switch, etc.)
           const drawnLinks = new Set();
+          let interIdx = 0;
           allLinks.forEach(link => {
             if (!link || !rackNodeIds.has(link.srcNodeId) || !rackNodeIds.has(link.dstNodeId)) return;
             const key = [
@@ -1493,6 +1536,7 @@ class PhysicalViewRenderer {
             const endB = rackPortWorldMap.get(`${link.dstNodeId}|${link.dstPort}`);
             if (!endA || !endB) return;
 
+            const lane = interIdx++;
             const ct = String(link.cableType || '').toLowerCase();
             const isSerial = endA.isSerial || endB.isSerial || ct.includes('serial');
             let cableColor = 0x2563eb; // Straight UTP blue
@@ -1501,8 +1545,9 @@ class PhysicalViewRenderer {
             else if (ct.includes('cross')) cableColor = 0xf97316;
             else if (ct.includes('console')) cableColor = 0x38bdf8;
 
-            const zOffA = endA.isRear ? -0.018 : 0.018;
-            const zOffB = endB.isRear ? -0.018 : 0.018;
+            const laneZ = 0.026 + (lane % 4) * 0.004;
+            const zOffA = endA.isRear ? -laneZ : laneZ;
+            const zOffB = endB.isRear ? -laneZ : laneZ;
             const p0 = endA.pos.clone();
             const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOffA));
             const pEnd = endB.pos.clone();
@@ -1510,43 +1555,36 @@ class PhysicalViewRenderer {
 
             const pts = [p0, p1];
             if (endA.isRear !== endB.isRear) {
-              // Route around the side cable-management channel strictly INSIDE the cabinet rails
+              // Route around the side cable-management channel strictly OUTSIDE device chassis edges
               const cabCenterX = fitCenter.x + endA.cabIdx * cabinetSpacing;
               const useRightSide = ((p0.x + pEnd.x) * 0.5) >= cabCenterX;
-              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.46) : (-exactInnerW * 0.46));
+              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.48 + (lane % 3) * 0.0028) : (-exactInnerW * 0.48 - (lane % 3) * 0.0028));
               const midY = (p0.y + pEnd.y) * 0.5;
               pts.push(new THREE.Vector3(channelX, p0.y, p1.z));
               pts.push(new THREE.Vector3(channelX, midY, fitCenter.z));
               pts.push(new THREE.Vector3(channelX, pEnd.y, pPreEnd.z));
             } else {
-              // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth compact outward arc
+              // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth outward arc
               const midX = (p1.x + pPreEnd.x) * 0.5;
               const midY = (p1.y + pPreEnd.y) * 0.5;
-              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.012 : Math.max(p1.z, pPreEnd.z) + 0.012);
+              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.014 : Math.max(p1.z, pPreEnd.z) + 0.014);
               pts.push(new THREE.Vector3(midX, midY, archZ));
             }
             pts.push(pPreEnd, pEnd);
 
-            const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+            const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
             const radius = isSerial ? 0.0013 : 0.00095;
-            const tubeGeo = new THREE.TubeGeometry(curve, 28, radius, 8, false);
+            const tubeGeo = new THREE.TubeGeometry(curve, 30, radius, 8, false);
             const tubeMat = new THREE.MeshStandardMaterial({
               color: cableColor,
               roughness: 0.45,
               metalness: 0.15
             });
-            const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
-            scene.add(tubeMesh);
+            scene.add(new THREE.Mesh(tubeGeo, tubeMat));
 
-            // Compact plug boots at both ends scaled to rack ports
-            const bootGeo = new THREE.BoxGeometry(isSerial ? 0.0052 : 0.0038, isSerial ? 0.0040 : 0.0034, 0.0058);
-            const bootMat = new THREE.MeshStandardMaterial({ color: isSerial ? 0x991b1b : 0x1e293b, roughness: 0.5 });
-            const bootA = new THREE.Mesh(bootGeo, bootMat);
-            bootA.position.copy(p0).add(new THREE.Vector3(0, 0, endA.isRear ? -0.0025 : 0.0025));
-            const bootB = new THREE.Mesh(bootGeo, bootMat);
-            bootB.position.copy(pEnd).add(new THREE.Vector3(0, 0, endB.isRear ? -0.0025 : 0.0025));
-            scene.add(bootA);
-            scene.add(bootB);
+            // Authentic Blender GLB plug heads at both ends
+            attachRealRackPlug(p0, endA.isRear, isSerial, cableColor);
+            attachRealRackPlug(pEnd, endB.isRear, isSerial, cableColor);
           });
 
           // Route external cables (to PCs/Laptops/outside devices) into a neat cylindrical vertical bundle with zip-ties
@@ -1569,8 +1607,9 @@ class PhysicalViewRenderer {
           externalByCab.forEach((items, cIdx) => {
             if (items.length === 0) return;
             const cabCenterX = fitCenter.x + cIdx * cabinetSpacing;
-            const trunkX = cabCenterX + exactInnerW * 0.455;
-            const trunkZ = fitCenter.z + exactInnerD * 0.14;
+            // Place external green bundle on the opposite side (left) or clean outer lane so it never crosses blue inter-device cables
+            const trunkX = cabCenterX - exactInnerW * 0.475;
+            const trunkZ = fitCenter.z + exactInnerD * 0.12;
             let minTrunkY = rackRoofY;
 
             items.forEach((item, idx) => {
@@ -1589,25 +1628,21 @@ class PhysicalViewRenderer {
               const bz = trunkZ + Math.sin(angle) * ringR;
 
               const p0 = info.pos.clone();
-              const zOff = info.isRear ? -0.018 : 0.018;
+              const zOff = info.isRear ? -0.028 : 0.028;
               const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOff));
-              // Route horizontally along the front/rear face to the side channel BEFORE turning into the vertical bundle
-              const pSideCorner = new THREE.Vector3(bx, p0.y, p1.z);
-              const pJoin = new THREE.Vector3(bx, p0.y + 0.014, bz);
+              // Clear the chassis completely horizontally BEFORE turning back into the vertical bundle
+              const pClearSide = new THREE.Vector3(bx, p0.y, p1.z);
+              const pJoin = new THREE.Vector3(bx, p0.y + 0.015, bz);
               const pTop = new THREE.Vector3(bx, rackRoofY, bz);
               if (pJoin.y < minTrunkY) minTrunkY = pJoin.y;
 
-              const curve = new THREE.CatmullRomCurve3([p0, p1, pSideCorner, pJoin, pTop], false, 'catmullrom', 0.2);
-              const tubeGeo = new THREE.TubeGeometry(curve, 26, 0.00095, 6, false);
+              const curve = new THREE.CatmullRomCurve3([p0, p1, pClearSide, pJoin, pTop], false, 'catmullrom', 0.15);
+              const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.00095, 6, false);
               const tubeMat = new THREE.MeshStandardMaterial({ color: cableColor, roughness: 0.45, metalness: 0.15 });
               scene.add(new THREE.Mesh(tubeGeo, tubeMat));
 
-              // Compact plug boot at the port
-              const bootGeo = new THREE.BoxGeometry(0.0038, 0.0034, 0.0058);
-              const bootMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.5 });
-              const boot = new THREE.Mesh(bootGeo, bootMat);
-              boot.position.copy(p0).add(new THREE.Vector3(0, 0, info.isRear ? -0.0025 : 0.0025));
-              scene.add(boot);
+              // Authentic Blender GLB plug head at the port
+              attachRealRackPlug(p0, info.isRear, info.isSerial, cableColor);
             });
 
             // Add black zip-tie bands (precintos) along the cylindrical cable bundle

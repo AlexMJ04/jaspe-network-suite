@@ -364,7 +364,13 @@ class NetworkEngine {
           sl.push({ slotId: 0, name: 'Uplink Bay 1 (SFP 1)', module: null, moduleName: null, interfaces: [] });
           sl.push({ slotId: 1, name: 'Uplink Bay 2 (SFP 2)', module: null, moduleName: null, interfaces: [] });
         } else if (spec.category === 'hosts' || (spec.type && (spec.type.includes('pc') || spec.type.includes('laptop') || spec.type.includes('server')))) {
-          sl.push({ slotId: 0, name: 'NIC Expansion Bay', module: null, moduleName: null, interfaces: [] });
+          if (spec.type && spec.type.includes('pc')) {
+            sl.push({ slotId: 0, name: 'Slot 0 (PCIe 0)', module: null, moduleName: null, interfaces: [] });
+            sl.push({ slotId: 1, name: 'Slot 1 (PCIe 1)', module: null, moduleName: null, interfaces: [] });
+            sl.push({ slotId: 2, name: 'Slot 2 (PCIe 2)', module: null, moduleName: null, interfaces: [] });
+          } else {
+            sl.push({ slotId: 0, name: 'NIC Expansion Bay', module: null, moduleName: null, interfaces: [] });
+          }
         }
         return sl;
       })(),
