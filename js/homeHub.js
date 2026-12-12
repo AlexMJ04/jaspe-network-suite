@@ -628,7 +628,7 @@
         <main class="hub-landing-container">
           <div class="hub-landing-grid">
             <div class="hub-landing-left">
-              <div class="landing-badge">GOD EDITION • CCNA / CCNP • BLENDER DARK</div>
+              <div class="landing-badge">JASPE PT • CCNA / CCNP • LATIA 0.x</div>
               <h1 class="landing-main-title">
                 Simulador Profesional de Redes <span>Cisco</span>
               </h1>

@@ -5006,8 +5006,8 @@ class App {
 
     document.getElementById('menu-save')?.addEventListener('click', (e) => {
       e?.preventDefault();
-      if (window.homeHub && typeof window.homeHub.saveToLocalFile === 'function') {
-        window.homeHub.saveToLocalFile();
+      if (typeof ExportImportManager !== 'undefined' && typeof ExportImportManager.openSaveExportModal === 'function') {
+        ExportImportManager.openSaveExportModal(this.engine);
       } else {
         const json = ExportImportManager.exportToJSON(this.engine);
         ExportImportManager.downloadFile('topologia-jaspe.json', json, 'application/json');
@@ -7740,7 +7740,7 @@ class App {
 
             <strong>Soporte Jaspe</strong> &lt;soporte@jaspe.net&gt;<br>
 
-            <span style="color:#94a3b8">Bienvenido a Jaspe Packet Tracer God Edition.</span>
+            <span style="color:#94a3b8">Bienvenido a JASPE PT.</span>
 
           </div>
 

@@ -180,27 +180,28 @@ class CanvasRenderer {
     if (this.canvas) this.canvas.style.cursor = 'default';
   }
 
-  getNodeAtScreen(screenX, screenY) {
-    const worldPos = this.screenToWorld(screenX, screenY);
+  getNodeAtWorld(worldX, worldY) {
     const scaleFactor = this.deviceScale || 1.0;
-    const hw = (this.renderMode === '3d') ? Math.max(16, Math.round(44 * scaleFactor)) : Math.max(16, Math.round(60 * scaleFactor));
-    const hh = (this.renderMode === '3d') ? Math.max(12, Math.round(38 * scaleFactor)) : Math.max(12, Math.round(36 * scaleFactor));
-    let found = null;
-    // Iterate in reverse so topmost (last drawn) is picked first
+    const hw = (this.renderMode === '3d') ? Math.max(24, Math.round(72 * scaleFactor)) : Math.max(16, Math.round(60 * scaleFactor));
+    const hh = (this.renderMode === '3d') ? Math.max(20, Math.round(54 * scaleFactor)) : Math.max(12, Math.round(36 * scaleFactor));
     const nodesArr = Array.from(this.engine.nodes.values());
     for (let i = nodesArr.length - 1; i >= 0; i--) {
       const node = nodesArr[i];
       if (
-        worldPos.x >= node.x - hw &&
-        worldPos.x <= node.x + hw &&
-        worldPos.y >= node.y - hh &&
-        worldPos.y <= node.y + hh
+        worldX >= node.x - hw &&
+        worldX <= node.x + hw &&
+        worldY >= node.y - hh &&
+        worldY <= node.y + hh
       ) {
-        found = node;
-        break;
+        return node;
       }
     }
-    return found;
+    return null;
+  }
+
+  getNodeAtScreen(screenX, screenY) {
+    const worldPos = this.screenToWorld(screenX, screenY);
+    return this.getNodeAtWorld(worldPos.x, worldPos.y);
   }
 
   // Compute rendered geometry points for links (supports parallel multi-cable fan-out & conduit slots)
@@ -547,7 +548,7 @@ class CanvasRenderer {
 
       // Check if user clicked an interface connection LED dot to switch port dynamically
       // (only when outside the device's inner body so clicking a 3D device never triggers port switcher)
-      const hitNodeForCheck = this.getNodeAtWorld(worldPos.x, worldPos.y);
+      const hitNodeForCheck = this.getNodeAtScreen(screenX, screenY);
       const endpointClick = this.getLinkEndpointAtWorld(worldPos.x, worldPos.y);
       if (endpointClick && !hitNodeForCheck && !this.activeCableType) {
         if (!this.canConnectCables()) {

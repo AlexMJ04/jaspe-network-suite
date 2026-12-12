@@ -240,6 +240,10 @@
         document.body.setAttribute('data-theme-mode', spec.mode);
         document.body.classList.toggle('theme-light-mode', spec.mode === 'light');
       }
+      const statusThemeEl = document.getElementById('status-active-theme');
+      if (statusThemeEl) {
+        statusThemeEl.textContent = spec.name || spec.id;
+      }
 
       // Apply tokens directly to ALL CSS variables (including 750/650/400/300 & borders)
       const isLight = spec.mode === 'light';

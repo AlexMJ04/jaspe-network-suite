@@ -7,8 +7,8 @@ class ExportImportManager {
     const bpMgr = window.app?.canvasRenderer?.blueprintManager;
     const bzMgr = window.app?.budgetAndZones || window.budgetAndZones;
     const data = {
-      version: '2026.1',
-      app: 'Jaspe Packet Tracer God Edition',
+      version: 'Latia 0.x',
+      app: 'JASPE PT',
       timestamp: new Date().toISOString(),
       nodes: Array.from(engine.nodes.values()),
       links: engine.links,
@@ -68,11 +68,14 @@ class ExportImportManager {
 
   static importFromJSON(engine, jsonString) {
     try {
-      const data = JSON.parse(jsonString, (k, v) => {
+      let data = JSON.parse(jsonString, (k, v) => {
         if (v && typeof v === 'object' && v.__type === 'Map' && Array.isArray(v.entries)) return new Map(v.entries);
         if (v && typeof v === 'object' && v.__type === 'Set' && Array.isArray(v.values)) return new Set(v.values);
         return v;
       });
+      if (data && data.format === 'JASPE_HASP_v1' && data.topology) {
+        data = data.topology;
+      }
       if (!data.nodes || !Array.isArray(data.nodes)) {
         throw new Error('Formato JSON inválido: no contiene lista de nodos.');
       }
@@ -393,6 +396,289 @@ end`;
 ! [Network Interfaces]
 ${ifaceStr}!
 ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of station profile for ${node.name}`;
+  }
+
+  static exportToHASP(engine) {
+    const raw = JSON.parse(this.exportToJSON(engine));
+    const envelope = {
+      format: 'JASPE_HASP_v1',
+      extension: '.hasp',
+      app: 'JASPE PT',
+      version: 'Latia 0.x',
+      savedAt: new Date().toISOString(),
+      topology: raw
+    };
+    return JSON.stringify(envelope, null, 2);
+  }
+
+  static exportToGNS3(engine, projectName = 'topologia-jaspe') {
+    const nodes = [];
+    const nodeUuidMap = new Map();
+    const makeUuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = (Math.random() * 16) | 0;
+      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+    engine.nodes.forEach(n => {
+      const nid = makeUuid();
+      nodeUuidMap.set(n.id, nid);
+      const t = (n.type || '').toLowerCase();
+      let gnsType = 'vpcs';
+      let sym = ':/symbols/computer.svg';
+      if (t.includes('router') || n.category === 'routers') { gnsType = 'dynamips'; sym = ':/symbols/router.svg'; }
+      else if (t.includes('switch') || n.category === 'switches') { gnsType = 'ethernet_switch'; sym = ':/symbols/ethernet_switch.svg'; }
+      else if (t.includes('server')) { gnsType = 'docker'; sym = ':/symbols/server.svg'; }
+      else if (t.includes('cloud')) { gnsType = 'cloud'; sym = ':/symbols/cloud.svg'; }
+      nodes.push({
+        compute_id: 'local',
+        console: null,
+        console_type: 'telnet',
+        name: n.name || 'Node',
+        node_id: nid,
+        node_type: gnsType,
+        symbol: sym,
+        x: Math.round(n.x || 0),
+        y: Math.round(n.y || 0),
+        z: 1,
+        properties: { jaspeModel: n.modelName || n.type, interfaces: Object.keys(n.interfaces || {}) }
+      });
+    });
+    const links = (engine.links || []).map((l, idx) => ({
+      link_id: makeUuid(),
+      link_type: 'ethernet',
+      nodes: [
+        { adapter_number: 0, node_id: nodeUuidMap.get(l.srcNodeId) || l.srcNodeId, port_number: idx, label: { text: l.srcPort || 'e0' } },
+        { adapter_number: 0, node_id: nodeUuidMap.get(l.dstNodeId) || l.dstNodeId, port_number: idx, label: { text: l.dstPort || 'e0' } }
+      ]
+    }));
+    return JSON.stringify({
+      auto_close: true,
+      auto_open: false,
+      auto_start: false,
+      name: projectName,
+      project_id: makeUuid(),
+      revision: 9,
+      scene_height: 1000,
+      scene_width: 2000,
+      type: 'topology',
+      version: '2.2.47',
+      topology: { nodes, links, drawings: [] }
+    }, null, 2);
+  }
+
+  static _mapToPacketTracerModel(node) {
+    const t = (node.type || '').toLowerCase();
+    const m = (node.modelName || '').toLowerCase();
+    if (t.includes('2911') || m.includes('2911')) return { ptType: 'Router', ptModel: '2911' };
+    if (t.includes('1941') || m.includes('1941')) return { ptType: 'Router', ptModel: '1941' };
+    if (t.includes('2811') || m.includes('2811')) return { ptType: 'Router', ptModel: '2811' };
+    if (t.includes('4331') || m.includes('4331')) return { ptType: 'Router', ptModel: 'ISR4331' };
+    if (t.includes('4321') || m.includes('4321')) return { ptType: 'Router', ptModel: 'ISR4321' };
+    if (t.includes('2901') || m.includes('2901')) return { ptType: 'Router', ptModel: '2901' };
+    if (t.includes('1841') || m.includes('1841')) return { ptType: 'Router', ptModel: '1841' };
+    if (t.includes('router') || node.category === 'routers') return { ptType: 'Router', ptModel: '2911' };
+    if (t.includes('3560') || m.includes('3560')) return { ptType: 'Switch', ptModel: '3560-24PS' };
+    if (t.includes('3650') || m.includes('3650')) return { ptType: 'Switch', ptModel: '3650-24PS' };
+    if (t.includes('switch') || node.category === 'switches') return { ptType: 'Switch', ptModel: '2960-24TT' };
+    if (t.includes('laptop')) return { ptType: 'Pc', ptModel: 'Laptop-PT' };
+    if (t.includes('server')) return { ptType: 'Server', ptModel: 'Server-PT' };
+    if (t.includes('wrt') || t.includes('wireless_router')) return { ptType: 'WirelessRouter', ptModel: 'WRT300N' };
+    if (t.includes('ap') || t.includes('access_point')) return { ptType: 'AccessPoint', ptModel: 'AccessPoint-PT' };
+    if (t.includes('phone') || t.includes('voip')) return { ptType: 'IpPhone', ptModel: '7960' };
+    if (t.includes('cloud')) return { ptType: 'Cloud', ptModel: 'Cloud-PT' };
+    return { ptType: 'Pc', ptModel: 'PC-PT' };
+  }
+
+  static exportToPacketTracerXML(engine) {
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const devicesXml = [];
+    const nodeRefMap = new Map();
+    let idx = 0;
+    engine.nodes.forEach(n => {
+      const refId = `save-ref-id:${100000 + idx++}`;
+      nodeRefMap.set(n.id, refId);
+      const { ptType, ptModel } = this._mapToPacketTracerModel(n);
+      const portsXml = Object.entries(n.interfaces || {}).map(([pName, ifc]) => `
+            <PORT>
+              <TYPE>${esc(ifc.type || (pName.toLowerCase().includes('serial') ? 'eSerial' : 'eCopperFastEthernet'))}</TYPE>
+              <NAME>${esc(pName)}</NAME>
+              <IP>${esc(ifc.ip || '')}</IP>
+              <SUBNET>${esc(ifc.subnet || ifc.mask || '255.255.255.0')}</SUBNET>
+              <MACADDRESS>${esc(ifc.mac || '0000.0000.0001')}</MACADDRESS>
+              <UP_METHOD>1</UP_METHOD>
+            </PORT>`).join('');
+      const slotsXml = (n.slots || []).filter(s => s?.module).map(s => `
+            <MODULE><TYPE>${esc(s.module)}</TYPE><SLOT>${esc(s.slotId ?? 0)}</SLOT></MODULE>`).join('');
+      devicesXml.push(`
+      <DEVICE>
+        <ENGINE>
+          <VERSION>8.2.1.0118</VERSION>
+          <TYPE model="${esc(ptModel)}">${esc(ptType)}</TYPE>
+          <NAME translate="true">${esc(n.name || ptModel)}</NAME>
+          <SYS_NAME>${esc(n.name || ptModel)}</SYS_NAME>
+          <SAVE_REF_ID>${refId}</SAVE_REF_ID>
+          <POWER>${n.powerOn !== false ? 'true' : 'false'}</POWER>
+          <PORTS>${portsXml}
+          </PORTS>
+          <MODULES>${slotsXml}
+          </MODULES>
+        </ENGINE>
+        <WORKSPACE>
+          <LOGICAL>
+            <X>${Math.round(n.x || 100)}</X>
+            <Y>${Math.round(n.y || 100)}</Y>
+          </LOGICAL>
+        </WORKSPACE>
+      </DEVICE>`);
+    });
+
+    const linksXml = (engine.links || []).map(l => {
+      const ct = String(l.cableType || 'straight').toLowerCase();
+      let ptCable = 'eStraightThrough';
+      if (ct.includes('serial')) ptCable = 'eSerial';
+      else if (ct.includes('cross')) ptCable = 'eCrossOver';
+      else if (ct.includes('fiber')) ptCable = 'eFiber';
+      else if (ct.includes('console')) ptCable = 'eConsole';
+      return `
+      <LINK>
+        <TYPE>eCopper</TYPE>
+        <CABLE>
+          <TYPE>${ptCable}</TYPE>
+          <FROM>${nodeRefMap.get(l.srcNodeId) || esc(l.srcNodeId)}</FROM>
+          <PORT>${esc(l.srcPort)}</PORT>
+          <TO>${nodeRefMap.get(l.dstNodeId) || esc(l.dstNodeId)}</TO>
+          <PORT>${esc(l.dstPort)}</PORT>
+        </CABLE>
+      </LINK>`;
+    }).join('');
+
+    return `<?xml version="1.0" encoding="utf-8"?>
+<PACKETTRACER5>
+  <VERSION>8.2.1.0118</VERSION>
+  <NETWORK>
+    <DEVICES>${devicesXml.join('')}
+    </DEVICES>
+    <LINKS>${linksXml}
+    </LINKS>
+  </NETWORK>
+</PACKETTRACER5>`;
+  }
+
+  static async exportToPKTBlob(engine) {
+    const xmlStr = this.exportToPacketTracerXML(engine);
+    const encoder = new TextEncoder();
+    const xmlBytes = encoder.encode(xmlStr);
+    if (typeof CompressionStream === 'function') {
+      try {
+        const cs = new CompressionStream('deflate');
+        const writer = cs.writable.getWriter();
+        writer.write(xmlBytes);
+        writer.close();
+        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        // Standard PT 4-byte big-endian uncompressed length header + zlib stream
+        const out = new Uint8Array(4 + compressed.length);
+        const dv = new DataView(out.buffer);
+        dv.setUint32(0, xmlBytes.length, false);
+        out.set(compressed, 4);
+        return new Blob([out], { type: 'application/octet-stream' });
+      } catch (e) {
+        console.warn('[ExportPKT] CompressionStream fallback to XML:', e);
+      }
+    }
+    return new Blob([xmlStr], { type: 'application/xml' });
+  }
+
+  static importFromHASPOrJSON(engine, contentStr) {
+    const parsed = JSON.parse(contentStr);
+    if (parsed && parsed.format === 'JASPE_HASP_v1' && parsed.topology) {
+      return this.importFromJSON(engine, JSON.stringify(parsed.topology));
+    }
+    return this.importFromJSON(engine, contentStr);
+  }
+
+  static openSaveExportModal(engine) {
+    document.getElementById('jaspe-save-export-modal')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'jaspe-save-export-modal';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.65);backdrop-filter:blur(4px);z-index:99999999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    const defName = `topologia-jaspe-${new Date().toISOString().slice(0, 10)}`;
+    ov.innerHTML = `
+      <div style="width:min(480px,94vw);background:var(--blender-dark-850,#181d24);border:1px solid var(--blender-border,#334155);border-top:3px solid var(--blender-orange,#ea7600);border-radius:10px;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,0.5);color:var(--text-primary,#f8fafc);font-family:Inter,sans-serif;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div style="font-size:15px;font-weight:700;color:var(--text-primary,#f8fafc)">💾 Guardar / Exportar Simulación</div>
+          <button type="button" id="jse-close" style="background:none;border:none;color:var(--text-secondary,#94a3b8);font-size:18px;cursor:pointer;line-height:1">&times;</button>
+        </div>
+        <div style="margin-bottom:12px">
+          <label style="display:block;font-size:11.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);margin-bottom:5px">Nombre del archivo:</label>
+          <input id="jse-filename" type="text" value="${defName}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#f8fafc);font-size:12.5px;outline:none;">
+        </div>
+        <div style="margin-bottom:14px">
+          <label style="display:block;font-size:11.5px;font-weight:600;color:var(--text-secondary,#cbd5e1);margin-bottom:5px">Formato / Extensión de archivo:</label>
+          <select id="jse-format" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#f8fafc);font-size:12.5px;outline:none;cursor:pointer">
+            <option value="hasp" selected>.HASP — Formato Nativo JASPE PT (Recomendado, 100% completo)</option>
+            <option value="pkt">.PKT — Cisco Packet Tracer (Topología y dispositivos Cisco)</option>
+            <option value="json">.JSON — Topología JSON Estándar</option>
+            <option value="gns3">.GNS3 — Proyecto GNS3 (Topología de Red)</option>
+            <option value="yaml">.YAML — Exportación YAML (Containerlab / EVE-NG)</option>
+            <option value="svg">.SVG — Diagrama Vectorial de Topología</option>
+          </select>
+        </div>
+        <div id="jse-format-hint" style="font-size:11px;color:var(--text-secondary,#94a3b8);background:var(--blender-dark-900,#0f172a);border:1px solid var(--blender-border,#334155);border-radius:6px;padding:8px 10px;margin-bottom:16px;line-height:1.4">
+          Guarda nodos, módulos 3D, cables, VLANs, rutas, configuraciones IOS, canalizaciones y planos en formato nativo <strong>.hasp</strong>.
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" id="jse-cancel" style="padding:8px 14px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer">Cancelar</button>
+          <button type="button" id="jse-save" style="padding:8px 16px;border-radius:6px;border:none;background:var(--blender-orange,#ea7600);color:#ffffff;font-size:12px;font-weight:700;cursor:pointer">Guardar Archivo</button>
+        </div>
+      </div>
+    `;
+    const hints = {
+      hasp: 'Guarda nodos, módulos 3D, cables, VLANs, rutas, configuraciones IOS, canalizaciones y planos en formato nativo <strong>.hasp</strong>.',
+      pkt: 'Exporta la topología con modelos Cisco (2911, 2960-24TT, PC-PT, etc.), interfaces y enlaces en formato <strong>.pkt</strong> (XML comprimido zlib).',
+      json: 'Exporta la topología completa en formato <strong>.json</strong> legible e interoperable.',
+      gns3: 'Exporta un archivo de proyecto <strong>.gns3</strong> con nodos, símbolos y enlaces compatibles con GNS3.',
+      yaml: 'Exporta la topología en formato estructurado <strong>.yaml</strong>.',
+      svg: 'Exporta un diagrama vectorial escalable <strong>.svg</strong>.'
+    };
+    const selFmt = ov.querySelector('#jse-format');
+    const hintBox = ov.querySelector('#jse-format-hint');
+    selFmt?.addEventListener('change', () => {
+      if (hintBox) hintBox.innerHTML = hints[selFmt.value] || '';
+    });
+    const close = () => ov.remove();
+    ov.querySelector('#jse-close')?.addEventListener('click', close);
+    ov.querySelector('#jse-cancel')?.addEventListener('click', close);
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelector('#jse-save')?.addEventListener('click', async () => {
+      const rawName = (ov.querySelector('#jse-filename')?.value || defName).trim().replace(/\.(hasp|pkt|json|gns3|yaml|yml|svg)$/i, '');
+      const fmt = selFmt?.value || 'hasp';
+      const safeName = rawName || defName;
+      if (fmt === 'hasp') {
+        this.downloadFile(`${safeName}.hasp`, this.exportToHASP(engine), 'application/json');
+      } else if (fmt === 'pkt') {
+        const blob = await this.exportToPKTBlob(engine);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.pkt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } else if (fmt === 'json') {
+        this.downloadFile(`${safeName}.json`, this.exportToJSON(engine), 'application/json');
+      } else if (fmt === 'gns3') {
+        this.downloadFile(`${safeName}.gns3`, this.exportToGNS3(engine, safeName), 'application/json');
+      } else if (fmt === 'yaml') {
+        this.downloadFile(`${safeName}.yaml`, this.exportToYAML(engine), 'text/yaml');
+      } else if (fmt === 'svg') {
+        this.downloadFile(`${safeName}.svg`, this.exportToSVG(engine), 'image/svg+xml');
+      }
+      window.app?._showToast?.(`💾 Archivo ${safeName}.${fmt} guardado correctamente.`, 'success');
+      close();
+    });
+    document.body.appendChild(ov);
+    ov.querySelector('#jse-filename')?.focus();
+    ov.querySelector('#jse-filename')?.select();
   }
 
 }
