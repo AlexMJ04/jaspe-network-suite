@@ -61,6 +61,10 @@ class PhysicalViewRenderer {
     return node.layer === 3 || node.layer === 2 || nType.includes('router') || nType.includes('switch') || nType.includes('server') || nType.includes('asa') || nType.includes('firewall');
   }
 
+  showPortPopover(node, ifaceName, x, y) {
+    return this.showPortPatchMenu(node, ifaceName, { clientX: x, clientY: y });
+  }
+
   // =========================================================================
   // INTERACTIVE PORT PATCHING POPOVER
   // =========================================================================
@@ -83,7 +87,7 @@ class PhysicalViewRenderer {
     popover.className = 'rack-port-popover-box';
     popover.style.cssText = `
       position: fixed;
-      z-index: 999999;
+      z-index: 9999999;
       background: #0f172a;
       border: 2px solid #ea7600;
       border-radius: 8px;
@@ -217,10 +221,18 @@ class PhysicalViewRenderer {
       const peer = { ...iface.connectedTo };
       const cableType = link?.cableType || 'straight';
 
+      const targetDev = this.engine.nodes.get(targetDevId);
+      const targetIfc = targetDev?.interfaces?.[targetPortName];
+      const srcIsSerial = (ifaceName.toLowerCase().includes('serial') || iface?.type === 'serial');
+      const dstIsSerial = (targetPortName.toLowerCase().includes('serial') || targetIfc?.type === 'serial');
+      if (srcIsSerial !== dstIsSerial) {
+        window.app?._showToast?.('⚠️ Cable incompatible: no se puede conectar un enlace Ethernet/RJ-45 en un puerto Serial (o viceversa).', 'error');
+        return;
+      }
+
       this.engine.disconnectLink(node.id, ifaceName);
       this.engine.connectPorts(targetDevId, targetPortName, peer.nodeId, peer.portName, cableType);
       window.app?.saveUndoSnapshot?.();
-      const targetDev = this.engine.nodes.get(targetDevId);
       window.app?._showToast(`🔄 Cable parcheado exitosamente a ${targetDev?.name || ''} ${targetPortName}`, 'success');
       popover.remove();
       this.render();
@@ -1224,8 +1236,8 @@ class PhysicalViewRenderer {
       controls.dampingFactor = 0.08;
       controls.enableZoom = true;
       controls.zoomToCursor = true;
-      controls.zoomSpeed = 1.25;
-      controls.minDistance = 0.08;
+      controls.zoomSpeed = 1.2;
+      controls.minDistance = 0.42;
       controls.maxDistance = 2.6;
       controls.maxPolarAngle = Math.PI * 0.48;
       controls.minPolarAngle = Math.PI * 0.12;
@@ -1351,24 +1363,25 @@ class PhysicalViewRenderer {
             if (devScene) {
               const devRoot = new THREE.Group();
               const devClone = devScene.clone(true);
-              const db = new THREE.Box3().setFromObject(devClone);
+              devRoot.add(devClone);
+              devRoot.updateMatrixWorld(true);
+              const rawBounds = new THREE.Box3().setFromObject(devRoot);
+              if (window.Model3DManager?.attachInstalledModulesToModel) {
+                await window.Model3DManager.attachInstalledModulesToModel(devRoot, rawBounds, node);
+              }
+              devRoot.updateMatrixWorld(true);
+              const db = new THREE.Box3().setFromObject(devRoot);
               const ds = db.getSize(new THREE.Vector3());
               const uniformScale = Math.min(
                 exactInnerW / (ds.x || 1),
                 unitH / (ds.y || 1),
                 exactInnerD / (ds.z || 1)
               );
-              devClone.scale.setScalar(uniformScale);
-              devClone.updateMatrixWorld(true);
-              const nb = new THREE.Box3().setFromObject(devClone);
+              devRoot.scale.setScalar(uniformScale);
+              devRoot.updateMatrixWorld(true);
+              const nb = new THREE.Box3().setFromObject(devRoot);
               const nc = nb.getCenter(new THREE.Vector3());
-              devClone.position.sub(nc);
-              devClone.updateMatrixWorld(true);
-              devRoot.add(devClone);
-              const devBounds = new THREE.Box3().setFromObject(devRoot);
-              if (window.Model3DManager?.attachInstalledModulesToModel) {
-                await window.Model3DManager.attachInstalledModulesToModel(devRoot, devBounds, node);
-              }
+              devRoot.position.sub(nc);
               devRoot.traverse(o => { if (o.isMesh) o.userData.node = node; });
               unitGroup.add(devRoot);
             } else {

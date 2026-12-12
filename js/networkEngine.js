@@ -361,7 +361,7 @@ class NetworkEngine {
           sl.push({ slotId: 2, name: 'Slot 2 (EHWIC 2)', module: null, moduleName: null, interfaces: [] });
           sl.push({ slotId: 3, name: 'Slot 3 (EHWIC 3)', module: null, moduleName: null, interfaces: [] });
         } else if (spec.category === 'switches' || (spec.type && spec.type.includes('switch'))) {
-          sl.push({ slotId: 0, name: 'Uplink Bay 1 (SFP 1)', module: 'GLC-LH-SMD', moduleName: 'GLC-LH-SMD (1Gbps SFP Fibra)', interfaces: ['GigabitEthernet0/1'] });
+          sl.push({ slotId: 0, name: 'Uplink Bay 1 (SFP 1)', module: null, moduleName: null, interfaces: [] });
           sl.push({ slotId: 1, name: 'Uplink Bay 2 (SFP 2)', module: null, moduleName: null, interfaces: [] });
         } else if (spec.category === 'hosts' || (spec.type && (spec.type.includes('pc') || spec.type.includes('laptop') || spec.type.includes('server')))) {
           sl.push({ slotId: 0, name: 'NIC Expansion Bay', module: null, moduleName: null, interfaces: [] });

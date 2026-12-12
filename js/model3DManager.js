@@ -54,15 +54,39 @@
     'HWIC-2T.glb',
     'HWIC-4ESW.glb',
     'WIC-1T.glb',
+    'WIC-2T.glb',
+    'HWIC-1T.glb',
+    'HWIC-4T.glb',
+    'HWIC-1FE.glb',
+    'EHWIC-1GE-SFP-CU.glb',
+    'EHWIC-4ESG.glb',
+    'HWIC-D-9ESW.glb',
+    'HWIC-1ADSL.glb',
+    'EHWIC-VA-DSL-A.glb',
+    'EHWIC-4G-LTE.glb',
+    'NM-2FE2W.glb',
+    'NM-1FE-TX.glb',
+    'NIM-2T.glb',
+    'NIM-1GE-CU-SFP.glb',
+    'NIM-ES2-4.glb',
     'GLC-LH-SMD.glb',
     'GLC-SX-MM.glb',
     'GLC-T.glb',
+    'GLC-ZX-SMD.glb',
+    'SFP-10G-SR.glb',
+    'SFP-10G-LR.glb',
     'COVER-PLATE.glb',
     'PT-HOST-NM-1CGE.glb',
     'PT-HOST-NM-1FFE.glb',
     'PT-HOST-NM-1FGE.glb',
     'PT-HOST-NM-1W.glb',
+    'PT-HOST-NM-1AM.glb',
+    'PT-HOST-NM-1CE.glb',
     'PT-LAPTOP-NM-1CGE.glb',
+    'PT-LAPTOP-NM-1FFE.glb',
+    'PT-LAPTOP-NM-1FGE.glb',
+    'PT-LAPTOP-NM-1W.glb',
+    'PT-LAPTOP-NM-1AM.glb',
     'WPC300N.glb',
     'IOT_ACTUATOR.glb',
     'IOT_BATTERY.glb',
@@ -92,16 +116,39 @@
     'HWIC-2T': 'HWIC-2T.glb',
     'HWIC-4ESW': 'HWIC-4ESW.glb',
     'WIC-1T': 'WIC-1T.glb',
-    'WIC-2T': 'HWIC-2T.glb',
+    'WIC-2T': 'WIC-2T.glb',
+    'HWIC-1T': 'HWIC-1T.glb',
+    'HWIC-4T': 'HWIC-4T.glb',
+    'HWIC-1FE': 'HWIC-1FE.glb',
+    'EHWIC-1GE-SFP-CU': 'EHWIC-1GE-SFP-CU.glb',
+    'EHWIC-4ESG': 'EHWIC-4ESG.glb',
+    'HWIC-D-9ESW': 'HWIC-D-9ESW.glb',
+    'HWIC-1ADSL': 'HWIC-1ADSL.glb',
+    'EHWIC-VA-DSL-A': 'EHWIC-VA-DSL-A.glb',
+    'EHWIC-4G-LTE': 'EHWIC-4G-LTE.glb',
+    'NM-2FE2W': 'NM-2FE2W.glb',
+    'NM-1FE-TX': 'NM-1FE-TX.glb',
+    'NIM-2T': 'NIM-2T.glb',
+    'NIM-1GE-CU-SFP': 'NIM-1GE-CU-SFP.glb',
+    'NIM-ES2-4': 'NIM-ES2-4.glb',
     'GLC-LH-SMD': 'GLC-LH-SMD.glb',
     'GLC-SX-MM': 'GLC-SX-MM.glb',
     'GLC-T': 'GLC-T.glb',
+    'GLC-ZX-SMD': 'GLC-ZX-SMD.glb',
+    'SFP-10G-SR': 'SFP-10G-SR.glb',
+    'SFP-10G-LR': 'SFP-10G-LR.glb',
     'COVER-PLATE': 'COVER-PLATE.glb',
     'PT-HOST-NM-1CGE': 'PT-HOST-NM-1CGE.glb',
     'PT-HOST-NM-1FFE': 'PT-HOST-NM-1FFE.glb',
     'PT-HOST-NM-1FGE': 'PT-HOST-NM-1FGE.glb',
     'PT-HOST-NM-1W': 'PT-HOST-NM-1W.glb',
+    'PT-HOST-NM-1AM': 'PT-HOST-NM-1AM.glb',
+    'PT-HOST-NM-1CE': 'PT-HOST-NM-1CE.glb',
     'PT-LAPTOP-NM-1CGE': 'PT-LAPTOP-NM-1CGE.glb',
+    'PT-LAPTOP-NM-1FFE': 'PT-LAPTOP-NM-1FFE.glb',
+    'PT-LAPTOP-NM-1FGE': 'PT-LAPTOP-NM-1FGE.glb',
+    'PT-LAPTOP-NM-1W': 'PT-LAPTOP-NM-1W.glb',
+    'PT-LAPTOP-NM-1AM': 'PT-LAPTOP-NM-1AM.glb',
     'WPC300N': 'WPC300N.glb'
   };
 
@@ -475,10 +522,12 @@
         const ms = mb.getSize(new THREE.Vector3());
 
         if (anchor) {
-          const targetW = Math.max(0.02, anchor.size.x * 0.95);
-          const targetH = Math.max(0.012, anchor.size.y * 0.90);
-          const fitScale = Math.min(targetW / (ms.x || 1), targetH / (ms.y || 1));
-          modClone.scale.setScalar(fitScale);
+          const targetW = Math.max(0.02, anchor.size.x * 0.995);
+          const targetH = Math.max(0.012, anchor.size.y * 0.98);
+          const sx = targetW / (ms.x || 1);
+          const sy = targetH / (ms.y || 1);
+          const sz = Math.min(sx, sy);
+          modClone.scale.set(sx, sy, sz);
           modClone.updateMatrixWorld(true);
           const nb = new THREE.Box3().setFromObject(modClone);
           const nc = nb.getCenter(new THREE.Vector3());
@@ -526,13 +575,13 @@
       const file = this.resolveGlbForNode(node);
       const isRouter = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
       // Routers have their ports/EHWIC bays/power switch on the rear side of the GLB
-      if (faceplateEl._isRearView === undefined) {
-        faceplateEl._isRearView = isRouter;
+      if (!faceplateEl._viewState) {
+        faceplateEl._viewState = { isRearView: isRouter, zoomLevel: 1.0, panX: 0, panY: 0 };
       }
-      let isRearView = Boolean(faceplateEl._isRearView);
-      let zoomLevel = 1.0;
-      let panX = 0;
-      let panY = 0;
+      let isRearView = Boolean(faceplateEl._viewState.isRearView);
+      let zoomLevel = faceplateEl._viewState.zoomLevel || 1.0;
+      let panX = faceplateEl._viewState.panX || 0;
+      let panY = faceplateEl._viewState.panY || 0;
 
       faceplateEl.style.width = '100%';
       faceplateEl.innerHTML = `
@@ -549,7 +598,7 @@
 
           <!-- Top-left Zoom Indicator -->
           <div class="phys3d-zoom-pill" style="position:absolute;top:10px;left:10px;z-index:15;padding:4px 9px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,rgba(15,23,42,0.85));color:var(--text-secondary,#cbd5e1);font-size:10.5px;font-family:monospace;">
-            Zoom: 100%
+            Zoom: ${Math.round(zoomLevel * 100)}%
           </div>
 
           <!-- Hover Raycast Hint -->
@@ -577,8 +626,8 @@
 
         const camera = new THREE.PerspectiveCamera(30, w / h, 0.05, 50);
         const baseZ = 2.35;
-        camera.position.set(0, 0.08, baseZ);
-        camera.lookAt(0, 0, 0);
+        camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
+        camera.lookAt(panX, panY, 0);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setSize(w, h);
@@ -627,15 +676,26 @@
           modelRef = model;
           modelBounds = new THREE.Box3().setFromObject(deviceRoot);
 
+          const powerMeshes = [];
+          const applyPowerSwitchAnim = () => {
+            const isOn = Boolean(node.powerOn) || node.bootState === 'booting';
+            powerMeshes.forEach(pm => {
+              pm.rotation.x = isOn ? -0.32 : 0.32;
+            });
+          };
+
           deviceRoot.traverse(o => {
             if (!o.isMesh) return;
             interactiveObjects.push(o);
             const nm = o.name || '';
+            if (/^Power_Switch$/i.test(nm)) powerMeshes.push(o);
             if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
               const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.022);
               powerBoxes.push(pb);
             }
           });
+          applyPowerSwitchAnim();
+          faceplateEl._applyPowerSwitchAnim = applyPowerSwitchAnim;
 
           await this.attachInstalledModulesToModel(deviceRoot, modelBounds, node, interactiveObjects);
           if (canvasHost.isConnected) {
@@ -735,7 +795,7 @@
         flipBtn?.addEventListener('click', (e) => {
           e.stopPropagation();
           isRearView = !isRearView;
-          faceplateEl._isRearView = isRearView;
+          faceplateEl._viewState.isRearView = isRearView;
           targetRotY = isRearView ? Math.PI : 0;
           if (flipLbl) flipLbl.textContent = isRearView ? 'Ver Parte Frontal' : 'Ver Parte Trasera';
         });
@@ -766,6 +826,8 @@
               const panSpeed = 0.0022 / zoomLevel;
               panX = Math.max(-0.95, Math.min(0.95, panX - dx * panSpeed));
               panY = Math.max(-0.55, Math.min(0.55, panY + dy * panSpeed));
+              faceplateEl._viewState.panX = panX;
+              faceplateEl._viewState.panY = panY;
               camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
               camera.lookAt(panX, panY, 0);
             }
@@ -827,7 +889,7 @@
           }
           if (hitInfo.kind === 'power') {
             app?.toggleNodePower?.(node);
-            setTimeout(() => app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer), 60);
+            faceplateEl._applyPowerSwitchAnim?.();
           } else if (hitInfo.kind === 'installed_module') {
             selectedSlotForKey = hitInfo.slot;
             this._openInstalledModuleMenu(ev.clientX, ev.clientY, node, hitInfo.slot, hitInfo.slotIdx, app, faceplateEl, modulesContainer);
@@ -860,14 +922,14 @@
           }
         });
 
-        // Wheel Zoom-to-cursor (only while mouse is over device viewport)
+        // Wheel Zoom-to-cursor (clamped so it never clips through the device)
         const onWheel = (e) => {
           e.preventDefault();
           const rect = canvasHost.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
           const prevZoom = zoomLevel;
-          zoomLevel = Math.max(0.85, Math.min(3.8, zoomLevel - e.deltaY * 0.0018));
+          zoomLevel = Math.max(0.85, Math.min(2.65, zoomLevel - e.deltaY * 0.0018));
           if (zoomLevel <= 1.02) {
             panX = 0;
             panY = 0;
@@ -876,6 +938,9 @@
             panX = Math.max(-0.95, Math.min(0.95, panX + nx * deltaFactor));
             panY = Math.max(-0.55, Math.min(0.55, panY + ny * deltaFactor));
           }
+          faceplateEl._viewState.zoomLevel = zoomLevel;
+          faceplateEl._viewState.panX = panX;
+          faceplateEl._viewState.panY = panY;
           camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
           camera.lookAt(panX, panY, 0);
           if (zoomPill) zoomPill.textContent = `Zoom: ${Math.round(zoomLevel * 100)}%`;
@@ -983,6 +1048,7 @@
             slot._addedPorts.push(pName);
           }
         });
+        slot.interfaces = slot._addedPorts.slice();
       }
       app?._showToast?.(`🧩 Módulo ${modKey} instalado en ${slot.name} de ${node.name}.`, 'success');
       app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
@@ -1045,10 +1111,10 @@
       pop.style.cssText = `position:fixed;left:${Math.min(window.innerWidth - 260, x)}px;top:${Math.min(window.innerHeight - 230, Math.max(12, y))}px;width:240px;z-index:999999;background:var(--blender-dark-850,#0f172a);border:1px solid var(--blender-orange,#ea7600);border-radius:6px;padding:8px;box-shadow:0 10px 28px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:5px;`;
       pop.innerHTML = `<div style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600)">🧩 ${slot.name}: ${slot.module}</div>`;
 
-      // List ports belonging to this installed module so clicking opens port options directly
+      // List ports belonging ONLY to this installed module (never mix unrelated on-board ports)
       const modPorts = (Array.isArray(slot._addedPorts) && slot._addedPorts.length > 0)
         ? slot._addedPorts
-        : Object.keys(node.interfaces || {}).filter(p => p.includes(`0/${slotIdx}/`));
+        : (Array.isArray(slot.interfaces) ? slot.interfaces : []);
       modPorts.forEach(pName => {
         const ifc = node.interfaces?.[pName];
         if (!ifc) return;
