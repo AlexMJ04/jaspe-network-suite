@@ -1363,8 +1363,14 @@ class PhysicalViewRenderer {
         // Clipping plane at the top of the rack cabinet so UP cables never protrude above the roof
         const rackTopClipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), fitBox.max.y - 0.02);
 
-        // Mount ALL real Blender 3D Device Models + UP Cables in parallel (instant load!)
+        // Mount ALL real Blender 3D Device Models + UP Cables (external) + Inter-Device Cables (internal)
         const unitMeshes = [];
+        const rackNodeIds = new Set(rackAssignments.map(a => a.node.id));
+        const rackPortWorldMap = new Map();
+        const allLinks = Array.isArray(this.engine?.links)
+          ? this.engine.links
+          : Array.from(this.engine?.links?.values?.() || []);
+
         const mountAllRackDevices = async () => {
           await Promise.all(rackAssignments.map(async ({ node, cabIdx: cIdx, slotY, unitH }) => {
             const unitGroup = new THREE.Group();
@@ -1383,31 +1389,65 @@ class PhysicalViewRenderer {
               if (window.Model3DManager?.attachInstalledModulesToModel) {
                 await window.Model3DManager.attachInstalledModulesToModel(devRoot, rawBounds, node);
               }
-              if (window.Model3DManager?.attachConnectedCablesToModel) {
-                const devSizePre = rawBounds.getSize(new THREE.Vector3());
-                const uniformPre = Math.min(
-                  exactInnerW / (devSizePre.x || 1),
-                  unitH / (devSizePre.y || 1),
-                  exactInnerD / (devSizePre.z || 1)
-                );
-                const rackTopLocalY = (usableTopY - slotY) / (uniformPre || 1);
-                await window.Model3DManager.attachConnectedCablesToModel(devRoot, rawBounds, node, this.engine, 'up', null, rackTopLocalY);
-              }
+
+              // IMPORTANT: Measure ONLY the device + installed modules BEFORE adding cables
+              // so tall UP cables never crush uniformScale of lower devices in the rack!
               devRoot.updateMatrixWorld(true);
               const db = new THREE.Box3().setFromObject(devRoot);
               const ds = db.getSize(new THREE.Vector3());
+              const devCenter = db.getCenter(new THREE.Vector3());
               const uniformScale = Math.min(
                 exactInnerW / (ds.x || 1),
                 unitH / (ds.y || 1),
                 exactInnerD / (ds.z || 1)
               );
+
+              // Identify links whose peer is ALSO in the rack (routed directly between rack devices)
+              const skipPortNames = new Set();
+              const outPortPositions = new Map();
+              Object.entries(node.interfaces || {}).forEach(([pName, ifc]) => {
+                if (ifc?.connectedTo?.nodeId && rackNodeIds.has(ifc.connectedTo.nodeId)) {
+                  skipPortNames.add(pName);
+                }
+              });
+
+              if (window.Model3DManager?.attachConnectedCablesToModel) {
+                const targetRoofWorldY = fitBox.max.y - 0.025;
+                const rackTopLocalY = devCenter.y + (targetRoofWorldY - slotY) / (uniformScale || 1);
+                await window.Model3DManager.attachConnectedCablesToModel(
+                  devRoot,
+                  rawBounds,
+                  node,
+                  this.engine,
+                  'up',
+                  null,
+                  rackTopLocalY,
+                  { skipPortNames, outPortPositions, clipPlane: rackTopClipPlane }
+                );
+              }
+
+              // Apply pre-computed device scale & centering (ignoring cable extents)
               devRoot.scale.setScalar(uniformScale);
-              devRoot.updateMatrixWorld(true);
-              const nb = new THREE.Box3().setFromObject(devRoot);
-              const nc = nb.getCenter(new THREE.Vector3());
-              devRoot.position.sub(nc);
+              devRoot.position.set(
+                -devCenter.x * uniformScale,
+                -devCenter.y * uniformScale,
+                -devCenter.z * uniformScale
+              );
               devRoot.traverse(o => { if (o.isMesh) o.userData.node = node; });
               unitGroup.add(devRoot);
+              scene.add(unitGroup);
+              unitGroup.updateMatrixWorld(true);
+
+              // Record exact world coordinates of every port for inter-device rack patch cables
+              outPortPositions.forEach((info, pName) => {
+                const worldPt = devRoot.localToWorld(info.pos.clone());
+                rackPortWorldMap.set(`${node.id}|${pName}`, {
+                  pos: worldPt,
+                  isRear: info.isRear,
+                  isSerial: info.isSerial,
+                  cabIdx: cIdx
+                });
+              });
             } else {
               const fallbackMesh = new THREE.Mesh(
                 new THREE.BoxGeometry(exactInnerW, unitH, exactInnerD),
@@ -1415,11 +1455,82 @@ class PhysicalViewRenderer {
               );
               fallbackMesh.userData.node = node;
               unitGroup.add(fallbackMesh);
+              scene.add(unitGroup);
             }
 
-            scene.add(unitGroup);
             unitMeshes.push(unitGroup);
           }));
+
+          // Draw real 3D patch cables between devices mounted inside the rack (Router<->Router Serial, Router<->Switch, etc.)
+          const drawnLinks = new Set();
+          allLinks.forEach(link => {
+            if (!link || !rackNodeIds.has(link.srcNodeId) || !rackNodeIds.has(link.dstNodeId)) return;
+            const key = [
+              `${link.srcNodeId}|${link.srcPort}`,
+              `${link.dstNodeId}|${link.dstPort}`
+            ].sort().join('<>');
+            if (drawnLinks.has(key)) return;
+            drawnLinks.add(key);
+
+            const endA = rackPortWorldMap.get(`${link.srcNodeId}|${link.srcPort}`);
+            const endB = rackPortWorldMap.get(`${link.dstNodeId}|${link.dstPort}`);
+            if (!endA || !endB) return;
+
+            const ct = String(link.cableType || '').toLowerCase();
+            const isSerial = endA.isSerial || endB.isSerial || ct.includes('serial');
+            let cableColor = 0x2563eb; // Straight UTP blue
+            if (isSerial) cableColor = 0xdc2626;
+            else if (ct.includes('fiber')) cableColor = 0xf59e0b;
+            else if (ct.includes('cross')) cableColor = 0xf97316;
+            else if (ct.includes('console')) cableColor = 0x38bdf8;
+
+            const zOffA = endA.isRear ? -0.055 : 0.055;
+            const zOffB = endB.isRear ? -0.055 : 0.055;
+            const p0 = endA.pos.clone();
+            const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOffA));
+            const pEnd = endB.pos.clone();
+            const pPreEnd = pEnd.clone().add(new THREE.Vector3(0, 0, zOffB));
+
+            const pts = [p0, p1];
+            if (endA.isRear !== endB.isRear) {
+              // Route around the side cable-management channel so front<->rear cables never clip through chassis
+              const cabCenterX = fitCenter.x + endA.cabIdx * cabinetSpacing;
+              const useRightSide = ((p0.x + pEnd.x) * 0.5) >= cabCenterX;
+              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.52) : (-exactInnerW * 0.52));
+              const midY = (p0.y + pEnd.y) * 0.5;
+              pts.push(new THREE.Vector3(channelX, p0.y, p1.z));
+              pts.push(new THREE.Vector3(channelX, midY, fitCenter.z));
+              pts.push(new THREE.Vector3(channelX, pEnd.y, pPreEnd.z));
+            } else {
+              // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth outward arc
+              const midX = (p1.x + pPreEnd.x) * 0.5;
+              const midY = (p1.y + pPreEnd.y) * 0.5;
+              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.032 : Math.max(p1.z, pPreEnd.z) + 0.032);
+              pts.push(new THREE.Vector3(midX, midY, archZ));
+            }
+            pts.push(pPreEnd, pEnd);
+
+            const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+            const radius = isSerial ? 0.0042 : 0.0030;
+            const tubeGeo = new THREE.TubeGeometry(curve, 28, radius, 8, false);
+            const tubeMat = new THREE.MeshStandardMaterial({
+              color: cableColor,
+              roughness: 0.45,
+              metalness: 0.15
+            });
+            const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+            scene.add(tubeMesh);
+
+            // Plug boots at both ends
+            const bootGeo = new THREE.BoxGeometry(isSerial ? 0.015 : 0.010, isSerial ? 0.011 : 0.009, 0.016);
+            const bootMat = new THREE.MeshStandardMaterial({ color: isSerial ? 0x991b1b : 0x1e293b, roughness: 0.5 });
+            const bootA = new THREE.Mesh(bootGeo, bootMat);
+            bootA.position.copy(p0).add(new THREE.Vector3(0, 0, endA.isRear ? -0.007 : 0.007));
+            const bootB = new THREE.Mesh(bootGeo, bootMat);
+            bootB.position.copy(pEnd).add(new THREE.Vector3(0, 0, endB.isRear ? -0.007 : 0.007));
+            scene.add(bootA);
+            scene.add(bootB);
+          });
         };
         mountAllRackDevices();
 

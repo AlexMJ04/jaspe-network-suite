@@ -424,7 +424,7 @@
           renderer.setSize(512, 512);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
-          this._offscreenCam.position.set(1.45, 1.00, 2.55);
+          this._offscreenCam.position.set(1.25, 0.86, 2.22);
           this._offscreenCam.lookAt(0, 0, 0);
           renderer.render(this._offscreenScene, this._offscreenCam);
           const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -523,11 +523,38 @@
       return `CABLE_STRAIGHT_${dir}.glb`;
     }
 
-    async attachConnectedCablesToModel(deviceRoot, modelBounds, node, engine, direction = 'down', interactiveObjects = null, rackTopLocalY = null) {
+    _getSlotPorts(node, slot, slotIdx) {
+      if (!node || !slot) return [];
+      const ifacesObj = node.interfaces || {};
+      let list = [];
+      if (Array.isArray(slot._addedPorts) && slot._addedPorts.length > 0) {
+        list = slot._addedPorts.filter(p => Boolean(ifacesObj[p]));
+      }
+      if (list.length === 0 && Array.isArray(slot.interfaces) && slot.interfaces.length > 0) {
+        list = slot.interfaces.filter(p => Boolean(ifacesObj[p]));
+      }
+      if (list.length === 0 && typeof slotIdx === 'number' && slotIdx >= 0) {
+        const needle = `0/${slotIdx}/`;
+        list = Object.keys(ifacesObj)
+          .filter(p => p.includes(needle))
+          .sort((a, b) => {
+            const na = parseInt(a.split('/').pop(), 10);
+            const nb = parseInt(b.split('/').pop(), 10);
+            return (isNaN(na) ? 0 : na) - (isNaN(nb) ? 0 : nb);
+          });
+      }
+      return list;
+    }
+
+    async attachConnectedCablesToModel(deviceRoot, modelBounds, node, engine, direction = 'down', interactiveObjects = null, rackTopLocalY = null, options = null) {
       const THREE = window.THREE;
       if (!THREE || !deviceRoot || !node) return;
       const ifaces = Object.entries(node.interfaces || {}).filter(([, ifc]) => Boolean(ifc?.connectedTo));
       if (ifaces.length === 0) return;
+
+      const skipPortNames = options?.skipPortNames || null;
+      const outPortPositions = options?.outPortPositions || null;
+      const clipPlane = options?.clipPlane || null;
 
       const isRouter = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
       deviceRoot.updateMatrixWorld(true);
@@ -570,9 +597,6 @@
           (l.srcNodeId === node.id && l.srcPort === pName) ||
           (l.dstNodeId === node.id && l.dstPort === pName)
         );
-        const cableFile = this.resolveGlbForCable(link, ifc, direction);
-        const cableScene = await this.getGlbAsync(cableFile);
-        if (!cableScene) continue;
 
         const lp = pName.toLowerCase();
         let pos = null;
@@ -607,15 +631,24 @@
         } else {
           const slots = Array.isArray(node.slots) ? node.slots : [];
           for (let sIdx = 0; sIdx < slots.length; sIdx++) {
-            const sPorts = (slots[sIdx]?._addedPorts?.length ? slots[sIdx]._addedPorts : slots[sIdx]?.interfaces) || [];
+            const sPorts = this._getSlotPorts(node, slots[sIdx], sIdx);
             const idxInMod = sPorts.indexOf(pName);
             if (idxInMod >= 0 && slotModBoxes.has(sIdx)) {
               const sb = slotModBoxes.get(sIdx);
               const sc = sb.getCenter(new THREE.Vector3());
               const ss = sb.getSize(new THREE.Vector3());
-              const frac = sPorts.length > 1 ? ((idxInMod + 0.5) / sPorts.length) : 0.5;
-              pos = new THREE.Vector3(sb.min.x + frac * ss.x, sc.y, isRouter ? modelBounds.min.z : sc.z);
-              isRear = isRouter ? true : (sc.z < 0);
+              const isRearMod = isRouter ? true : (sc.z < 0);
+              const rawFrac = sPorts.length > 1 ? ((idxInMod + 0.5) / sPorts.length) : 0.5;
+              const marginFrac = sPorts.length === 2 ? 0.14 : (sPorts.length >= 4 ? 0.15 : 0.0);
+              const usableFrac = marginFrac + rawFrac * (1 - 2 * marginFrac);
+              // Rear bays face -Z (viewed rotated 180 deg around Y), so visual left = +X (sb.max.x)
+              const visualFrac = isRearMod ? (1 - usableFrac) : usableFrac;
+              pos = new THREE.Vector3(
+                sb.min.x + visualFrac * ss.x,
+                sc.y,
+                isRearMod ? modelBounds.min.z : modelBounds.max.z
+              );
+              isRear = isRearMod;
               break;
             }
           }
@@ -631,13 +664,29 @@
           }
         }
 
+        if (outPortPositions) {
+          outPortPositions.set(pName, {
+            pos: pos.clone(),
+            isRear,
+            link,
+            isSerial: lp.includes('serial') || ifc?.type === 'serial'
+          });
+        }
+
+        if (skipPortNames && skipPortNames.has(pName)) continue;
+
+        const cableFile = this.resolveGlbForCable(link, ifc, direction);
+        const cableScene = await this.getGlbAsync(cableFile);
+        if (!cableScene) continue;
+
         const cClone = cableScene.clone(true);
         if (isRear) cClone.rotation.y = Math.PI;
         cClone.updateMatrixWorld(true);
 
+        const isSerialCable = lp.includes('serial') || ifc?.type === 'serial';
         const cb = new THREE.Box3().setFromObject(cClone);
         const cs = cb.getSize(new THREE.Vector3());
-        const targetCableW = Math.max(0.008, mSize.x * 0.022);
+        const targetCableW = Math.max(0.008, mSize.x * (isSerialCable ? 0.036 : 0.022));
         const cScale = targetCableW / (Math.max(cs.x, 0.01) || 1);
         cClone.scale.setScalar(cScale);
 
@@ -645,7 +694,7 @@
           cClone.updateMatrixWorld(true);
           const curB = new THREE.Box3().setFromObject(cClone);
           const curH = Math.max(0.02, curB.max.y - curB.min.y);
-          const neededH = Math.max(curH, rackTopLocalY - pos.y);
+          const neededH = Math.max(curH, (rackTopLocalY - pos.y) * 1.04);
           cClone.scale.y *= (neededH / curH);
         }
         cClone.updateMatrixWorld(true);
@@ -653,17 +702,21 @@
         const nb = new THREE.Box3().setFromObject(cClone);
         const nc = nb.getCenter(new THREE.Vector3());
         const plugZ = isRear
-          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * 0.30)
-          : (modelBounds.max.z + (nb.max.z - nb.min.z) * 0.30);
+          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * (isSerialCable ? 0.24 : 0.30))
+          : (modelBounds.max.z + (nb.max.z - nb.min.z) * (isSerialCable ? 0.24 : 0.30));
         const plugY = direction === 'up'
           ? (pos.y + (nb.max.y - nb.min.y) * 0.48)
-          : (pos.y - (nb.max.y - nb.min.y) * 0.48);
+          : (pos.y - (nb.max.y - nb.min.y) * (isSerialCable ? 0.42 : 0.45));
         cClone.position.set(pos.x - nc.x, plugY - nc.y, plugZ - nc.z);
 
         cClone.traverse(o => {
           if (o.isMesh) {
             o.userData.cablePortName = pName;
             o.userData.node = node;
+            if (clipPlane && o.material) {
+              o.material = o.material.clone();
+              o.material.clippingPlanes = [clipPlane];
+            }
             if (interactiveObjects) interactiveObjects.push(o);
           }
         });
@@ -870,29 +923,48 @@
           modelBounds = new THREE.Box3().setFromObject(deviceRoot);
 
           const powerMeshes = [];
+          const powerPivots = [];
           const applyPowerSwitchState = () => {
             const isOn = Boolean(node.powerOn) || node.bootState === 'booting';
+            powerPivots.forEach(pp => {
+              pp.rotation.x = isOn ? -0.45 : 0.45;
+            });
             powerMeshes.forEach(pm => {
-              pm.rotation.x = isOn ? -0.32 : 0.32;
               if (pm.material && pm.material.emissive) {
-                pm.material.emissive.setHex(isOn ? 0x15803d : 0x7f1d1d);
-                pm.material.emissiveIntensity = isOn ? 0.45 : 0.15;
+                pm.material.emissive.setHex(isOn ? 0x16a34a : 0x7f1d1d);
+                pm.material.emissiveIntensity = isOn ? 0.55 : 0.12;
               }
             });
           };
 
+          const rawPowerMeshes = [];
           deviceRoot.traverse(o => {
             if (!o.isMesh) return;
             interactiveObjects.push(o);
             const nm = o.name || '';
             if (/^Power_Switch$/i.test(nm)) {
               if (o.material) o.material = o.material.clone();
-              powerMeshes.push(o);
+              rawPowerMeshes.push(o);
             }
             if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
               const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.022);
               powerBoxes.push(pb);
             }
+          });
+          // Reparent each Power_Switch mesh into a centered local pivot so rocking rotates strictly in place
+          rawPowerMeshes.forEach(o => {
+            if (!o.parent) return;
+            deviceRoot.updateMatrixWorld(true);
+            const worldCenter = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+            const localCenter = o.parent.worldToLocal(worldCenter.clone());
+            const rockerPivot = new THREE.Group();
+            rockerPivot.name = 'Power_Switch_RockerPivot';
+            rockerPivot.position.copy(localCenter);
+            o.parent.add(rockerPivot);
+            rockerPivot.updateMatrixWorld(true);
+            rockerPivot.attach(o);
+            powerPivots.push(rockerPivot);
+            powerMeshes.push(o);
           });
           applyPowerSwitchState();
           faceplateEl._applyPowerSwitchAnim = applyPowerSwitchState;
@@ -926,22 +998,23 @@
           const meshName = obj?.name || '';
           const slots = Array.isArray(node.slots) ? node.slots : [];
 
+          const localHitPt = deviceRoot.worldToLocal(hit.point.clone());
+
           // 0. Connected 3D Cable mesh hit
           if (obj?.userData?.cablePortName) {
-            return { kind: 'cable', portName: obj.userData.cablePortName };
+            return { kind: 'cable', portName: obj.userData.cablePortName, localHitPt };
           }
 
           // 1. Installed expansion module mesh hit (highest priority)
           if (typeof obj?.userData?.installedSlotIndex === 'number') {
             const sIdx = obj.userData.installedSlotIndex;
             const slot = slots[sIdx];
-            if (slot) return { kind: 'installed_module', slot, slotIdx: sIdx };
+            if (slot) return { kind: 'installed_module', slot, slotIdx: sIdx, localHitPt };
           }
 
           // 2. Exact Power Switch mesh OR expanded Power_Switch bounding box hit
-          const localHitPt = deviceRoot.worldToLocal(hit.point.clone());
           if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(meshName) || powerBoxes.some(pb => pb.containsPoint(localHitPt))) {
-            return { kind: 'power' };
+            return { kind: 'power', localHitPt };
           }
 
           // 3. Exact Expansion Bay mesh hit (EHWIC_0..3, SFP_EXP_1..2, PCIe_Cover_0..2)
@@ -952,8 +1025,8 @@
             const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : parseInt(mPcie[1], 10));
             if (slots[sIdx]) {
               return slots[sIdx].module
-                ? { kind: 'installed_module', slot: slots[sIdx], slotIdx: sIdx }
-                : { kind: 'slot', slot: slots[sIdx], slotIdx: sIdx };
+                ? { kind: 'installed_module', slot: slots[sIdx], slotIdx: sIdx, localHitPt }
+                : { kind: 'slot', slot: slots[sIdx], slotIdx: sIdx, localHitPt };
             }
           }
 
@@ -1067,29 +1140,59 @@
             if (canvasHost.isConnected) canvasHost.style.cursor = 'default';
             const dropHit = classifyHit(ev);
             let dstPort = null;
-            if (dropHit?.kind === 'port') {
+            if (dropHit?.kind === 'port' || dropHit?.kind === 'cable') {
               dstPort = dropHit.portName;
             } else if (dropHit?.kind === 'installed_module') {
               const s = dropHit.slot;
-              const sPorts = (s?._addedPorts?.length ? s._addedPorts : s?.interfaces) || [];
+              const sPorts = this._getSlotPorts(node, s, dropHit.slotIdx);
               if (sPorts.length === 1) {
                 dstPort = sPorts[0];
               } else if (sPorts.length > 1) {
-                // Pick free compatible port inside that module (preferring X position)
-                dstPort = sPorts.find(p => p !== srcPort && !node.interfaces?.[p]?.connectedTo) || sPorts[0];
+                // Determine exact port under cursor X inside the module (with rear 180-deg mirroring)
+                const sb = new THREE.Box3();
+                deviceRoot.traverse(o => {
+                  if (o.isMesh && o.userData?.installedSlotIndex === dropHit.slotIdx) {
+                    const mb = new THREE.Box3().setFromObject(o);
+                    const localMin = deviceRoot.worldToLocal(mb.min.clone());
+                    const localMax = deviceRoot.worldToLocal(mb.max.clone());
+                    sb.expandByPoint(localMin);
+                    sb.expandByPoint(localMax);
+                  }
+                });
+                if (!sb.isEmpty() && dropHit.localHitPt) {
+                  const sc = sb.getCenter(new THREE.Vector3());
+                  const ss = sb.getSize(new THREE.Vector3());
+                  const isRouterDev = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
+                  const isRearMod = isRouterDev ? true : (sc.z < 0);
+                  const rawXFrac = Math.max(0, Math.min(1, (dropHit.localHitPt.x - sb.min.x) / (ss.x || 1)));
+                  const visualFrac = isRearMod ? (1 - rawXFrac) : rawXFrac;
+                  const marginFrac = sPorts.length === 2 ? 0.14 : (sPorts.length >= 4 ? 0.15 : 0.0);
+                  const normFrac = Math.max(0, Math.min(0.9999, (visualFrac - marginFrac) / Math.max(0.01, 1 - 2 * marginFrac)));
+                  const pIdx = Math.min(sPorts.length - 1, Math.max(0, Math.floor(normFrac * sPorts.length)));
+                  dstPort = sPorts[pIdx];
+                } else {
+                  dstPort = sPorts.find(p => p !== srcPort && !node.interfaces?.[p]?.connectedTo) || sPorts[0];
+                }
               }
             }
             if (dstPort && dstPort !== srcPort) {
               const srcIfc = node.interfaces?.[srcPort];
               const dstIfc = node.interfaces?.[dstPort];
-              if (!srcIfc?.connectedTo || dstIfc?.connectedTo) {
-                app?._showToast?.(`⚠️ El puerto ${dstPort} ya está ocupado o no disponible.`, 'warning');
-                return;
-              }
+              if (!srcIfc?.connectedTo) return;
               const srcSerial = srcPort.toLowerCase().includes('serial') || srcIfc.type === 'serial';
-              const dstSerial = dstPort.toLowerCase().includes('serial') || dstIfc.type === 'serial';
+              const dstSerial = dstPort.toLowerCase().includes('serial') || dstIfc?.type === 'serial';
+              const srcConsole = srcPort.toLowerCase().includes('console') || srcPort.toLowerCase().includes('aux');
+              const dstConsole = dstPort.toLowerCase().includes('console') || dstPort.toLowerCase().includes('aux');
               if (srcSerial !== dstSerial) {
                 app?._showToast?.('⚠️ Cable incompatible: no puedes conectar un cable RJ-45 en un puerto Serial (o viceversa).', 'error');
+                return;
+              }
+              if (srcConsole !== dstConsole) {
+                app?._showToast?.('⚠️ Cable incompatible: el puerto de Consola/AUX no es compatible con este enlace.', 'error');
+                return;
+              }
+              if (!dstIfc || dstIfc.connectedTo) {
+                app?._showToast?.(`⚠️ El puerto ${dstPort} ya está ocupado o no disponible.`, 'warning');
                 return;
               }
               const peer = { ...srcIfc.connectedTo };
@@ -1416,9 +1519,7 @@
       pop.innerHTML = `<div style="font-size:10.5px;font-weight:700;color:var(--blender-orange,#ea7600)">🧩 ${slot.name}: ${slot.module}</div>`;
 
       // List ports belonging ONLY to this installed module (never mix unrelated on-board ports)
-      const modPorts = (Array.isArray(slot._addedPorts) && slot._addedPorts.length > 0)
-        ? slot._addedPorts
-        : (Array.isArray(slot.interfaces) ? slot.interfaces : []);
+      const modPorts = this._getSlotPorts(node, slot, slotIdx);
       modPorts.forEach(pName => {
         const ifc = node.interfaces?.[pName];
         if (!ifc) return;

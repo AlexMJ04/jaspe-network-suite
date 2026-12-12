@@ -3275,11 +3275,11 @@ class CanvasRenderer {
     ctx.save();
     ctx.beginPath();
     const isTall = (key === 'server_rack' || key === 'cell_tower');
-    const shadowY = isTall ? (cy + 24 * scale) : (cy + 16 * scale);
-    const shadowRx = (isTall ? 28 : 42) * scale;
-    const shadowRy = (isTall ? 10 : 13) * scale;
+    const shadowY = isTall ? (cy + 42 * scale) : (cy + 30 * scale);
+    const shadowRx = (isTall ? 58 : 88) * scale;
+    const shadowRy = (isTall ? 20 : 26) * scale;
     ctx.ellipse(cx, shadowY, shadowRx, shadowRy, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.fill();
     ctx.restore();
 
@@ -3287,11 +3287,11 @@ class CanvasRenderer {
     if (selected) {
       ctx.save();
       ctx.beginPath();
-      ctx.ellipse(cx, shadowY, shadowRx + 8 * scale, shadowRy + 3 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, shadowY, shadowRx + 14 * scale, shadowRy + 6 * scale, 0, 0, Math.PI * 2);
       ctx.strokeStyle = '#ea7600';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 3.2;
       ctx.shadowColor = '#ea7600';
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 14;
       ctx.stroke();
       ctx.restore();
     }
@@ -3310,14 +3310,15 @@ class CanvasRenderer {
       const isPhone = (key === 'ip_phone' || key === 'voip_phone');
       const isIoT = key.startsWith('iot_');
 
-      let targetW = 114 * scale;
-      if (isRack) targetW = 78 * scale;
-      else if (isTower) targetW = 82 * scale;
-      else if (isPhone) targetW = 86 * scale;
-      else if (isIoT) targetW = 90 * scale;
+      // Escala x4 respecto al tamaño anterior para visualización nítida y grande en modo 3D
+      let targetW = 360 * scale;
+      if (isRack) targetW = 250 * scale;
+      else if (isTower) targetW = 260 * scale;
+      else if (isPhone) targetW = 260 * scale;
+      else if (isIoT) targetW = 270 * scale;
 
       const targetH = (img.naturalHeight / img.naturalWidth) * targetW;
-      const drawY = isRack ? (cy - targetH / 2 - 16 * scale) : (isTower ? (cy - targetH / 2 - 18 * scale) : (cy - targetH / 2 - 14 * scale));
+      const drawY = isRack ? (cy - targetH * 0.56) : (isTower ? (cy - targetH * 0.58) : (cy - targetH * 0.54));
 
       // Coordenadas redondeadas para eliminar aliasing y desenfoque por subpíxeles
       ctx.drawImage(img, Math.round(cx - targetW / 2), Math.round(drawY), Math.round(targetW), Math.round(targetH));
@@ -3402,9 +3403,9 @@ class CanvasRenderer {
 
   _drawNode3DBadge(ctx, cx, cy, node, selected) {
     const scale = this.deviceScale || 1.0;
-    const badgeY = cy + Math.round(28 * scale);
-    const badgeW = Math.round(134 * scale);
-    const badgeH = Math.round(22 * scale);
+    const badgeY = cy + Math.round(64 * scale);
+    const badgeW = Math.round(156 * scale);
+    const badgeH = Math.round(26 * scale);
     const bx = cx - badgeW / 2;
     const by = badgeY;
 
