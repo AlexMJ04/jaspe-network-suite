@@ -429,6 +429,11 @@
           renderer.render(this._offscreenScene, this._offscreenCam);
           const dataUrl = renderer.domElement.toDataURL('image/webp', 0.92);
           const img = new Image();
+          img.onload = () => {
+            if (window.app?.canvasRenderer?.renderMode === '3d') {
+              requestAnimationFrame(() => window.app.canvasRenderer.render());
+            }
+          };
           img.src = dataUrl;
           this.isoSnapshotCache.set(filename, img);
         }
@@ -445,9 +450,6 @@
         }
 
         this._offscreenScene.remove(holder);
-        if (window.app?.canvasRenderer?.renderMode === '3d') {
-          window.app.canvasRenderer.render();
-        }
       } catch (e) {
         // Non-fatal
       }
@@ -459,11 +461,20 @@
         return this.isoSnapshotCache.get(file);
       }
       if (this.cache.has(file)) {
-        const prevSkip = this._skipIsoDuringPreload;
-        this._skipIsoDuringPreload = false;
-        this._generateSnapshotsFor(file, this.cache.get(file));
-        this._skipIsoDuringPreload = prevSkip;
-        return this.isoSnapshotCache.get(file) || null;
+        // Schedule offscreen WebGL snapshot asynchronously so we NEVER mutate WebGL/canvas synchronously inside drawNodes3D()
+        if (!this._pendingSnapGen) this._pendingSnapGen = new Set();
+        if (!this._pendingSnapGen.has(file)) {
+          this._pendingSnapGen.add(file);
+          requestAnimationFrame(() => {
+            this._pendingSnapGen.delete(file);
+            if (this.isoSnapshotCache.has(file)) return;
+            const prevSkip = this._skipIsoDuringPreload;
+            this._skipIsoDuringPreload = false;
+            this._generateSnapshotsFor(file, this.cache.get(file));
+            this._skipIsoDuringPreload = prevSkip;
+          });
+        }
+        return null;
       }
       this.getGlbAsync(file).then(sc => {
         if (sc && !this.isoSnapshotCache.has(file)) {
