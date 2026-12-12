@@ -3335,12 +3335,10 @@ class CanvasRenderer {
       ctx.restore();
     }
 
-    // 3. Renderizado de Hardware 3D con modelos Blender GLB precargados (fallback a sprites3D)
+    // 3. Renderizado de Hardware 3D exclusivamente con modelos Blender GLB (nunca mostrar sprites viejos)
     const glbSnap = window.Model3DManager?.getNode3DSnapshot?.(node);
-    const img = (glbSnap && glbSnap.complete && glbSnap.naturalWidth > 0)
-      ? glbSnap
-      : (this.sprites3D ? (this.sprites3D[key] || this.sprites3D['router_default'] || this.sprites3D['switch_default']) : null);
-    if (img && img.complete && img.naturalWidth > 0) {
+    if (glbSnap && glbSnap.complete && glbSnap.naturalWidth > 0) {
+      const img = glbSnap;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
 
@@ -3361,11 +3359,6 @@ class CanvasRenderer {
 
       // Coordenadas redondeadas para eliminar aliasing y desenfoque por subpíxeles
       ctx.drawImage(img, Math.round(cx - targetW / 2), Math.round(drawY), Math.round(targetW), Math.round(targetH));
-    } else {
-      // Fallback procedural solo si el sprite no ha cargado aún
-      ctx.save();
-      this._drawProceduralIsometric3D(ctx, cx, cy, key, node, selected);
-      ctx.restore();
     }
   }
 

@@ -500,14 +500,31 @@
       return null;
     }
 
+    warmSnapshotsForNodes(nodesIterable) {
+      if (!nodesIterable) return;
+      const seen = new Set();
+      for (const n of nodesIterable) {
+        const file = this.resolveGlbForNode(n);
+        if (seen.has(file) || this.isoSnapshotCache.has(file)) continue;
+        seen.add(file);
+        this.getGlbAsync(file).then(sc => {
+          if (sc && !this.isoSnapshotCache.has(file)) {
+            const prevSkip = this._skipIsoDuringPreload;
+            this._skipIsoDuringPreload = false;
+            this._generateSnapshotsFor(file, sc);
+            this._skipIsoDuringPreload = prevSkip;
+          }
+        });
+      }
+    }
+
     preloadAllInBackground() {
       if (this._preloadStarted) return;
       this._preloadStarted = true;
 
       const runQueue = async () => {
-        // Preload core devices & modules gently with idle yields (skip heavy iso snapshot until needed on canvas)
-        const priorityFiles = ALL_GLB_FILES.filter(f => !f.startsWith('CABLE_'));
-        let idx = 0;
+        // 1. Pre-warm Full HD snapshots for the 4 core devices first (instant 3D view with zero flash)
+        const coreFast = ['ROUTER_2911_2901_2811.glb', 'SWITCH_2960_3560_3650_2950.glb', 'PC.glb', 'LAPTOP.glb'];
         const yieldIdle = () => new Promise(r => {
           if (typeof requestIdleCallback === 'function') {
             requestIdleCallback(() => r(), { timeout: 140 });
@@ -515,6 +532,14 @@
             setTimeout(r, 70);
           }
         });
+        for (const cf of coreFast) {
+          this._skipIsoDuringPreload = false;
+          await this.getGlbAsync(cf);
+          await yieldIdle();
+        }
+        // 2. Preload remaining devices & modules gently (skip iso snapshot until needed)
+        const priorityFiles = ALL_GLB_FILES.filter(f => !f.startsWith('CABLE_') && !coreFast.includes(f));
+        let idx = 0;
         while (idx < priorityFiles.length) {
           const file = priorityFiles[idx++];
           this._skipIsoDuringPreload = true;

@@ -108,6 +108,7 @@ class ExportImportManager {
         if (n.cryptoConfig) n.cryptoConfig.transformSets = toMap(n.cryptoConfig.transformSets);
         engine.nodes.set(n.id, n);
       });
+      window.Model3DManager?.warmSnapshotsForNodes?.(engine.nodes.values());
 
       if (data.links && Array.isArray(data.links)) {
         engine.links = data.links;
