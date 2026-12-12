@@ -373,7 +373,7 @@
       const THREE = window.THREE;
       try {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        renderer.setSize(512, 512);
+        renderer.setSize(1024, 1024);
         renderer.setPixelRatio(1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.setClearColor(0x000000, 0);
@@ -419,9 +419,9 @@
         holder.add(clone);
         this._offscreenScene.add(holder);
 
-        // 1. Crisp 512x512 Unclipped Isometric 3D snapshot for Logical Canvas 3D Mode
+        // 1. Crisp 1024x1024 Unclipped Isometric 3D snapshot for Logical Canvas 3D Mode
         if (!this.isoSnapshotCache.has(filename)) {
-          renderer.setSize(512, 512);
+          renderer.setSize(1024, 1024);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
           this._offscreenCam.position.set(1.25, 0.86, 2.22);
@@ -645,7 +645,7 @@
               const visualFrac = isRearMod ? (1 - usableFrac) : usableFrac;
               pos = new THREE.Vector3(
                 sb.min.x + visualFrac * ss.x,
-                sc.y,
+                sc.y - ss.y * 0.08,
                 isRearMod ? modelBounds.min.z : modelBounds.max.z
               );
               isRear = isRearMod;
@@ -673,7 +673,7 @@
           });
         }
 
-        if (skipPortNames && skipPortNames.has(pName)) continue;
+        if (options?.skipGlbCables || (skipPortNames && skipPortNames.has(pName))) continue;
 
         const cableFile = this.resolveGlbForCable(link, ifc, direction);
         const cableScene = await this.getGlbAsync(cableFile);
@@ -701,13 +701,36 @@
 
         const nb = new THREE.Box3().setFromObject(cClone);
         const nc = nb.getCenter(new THREE.Vector3());
+
+        // Measure ONLY the plug connector head (top 18% for 'down', bottom 18% for 'up')
+        // so the connector head aligns dead-center on (pos.x, pos.y) instead of being offset by the dangling wire!
+        const cableH = nb.max.y - nb.min.y;
+        const headBox = new THREE.Box3();
+        const headMinY = direction === 'up' ? nb.min.y : (nb.max.y - cableH * 0.18);
+        const headMaxY = direction === 'up' ? (nb.min.y + cableH * 0.18) : nb.max.y;
+        const vTmp = new THREE.Vector3();
+        cClone.traverse(o => {
+          if (!o.isMesh || !o.geometry) return;
+          const posAttr = o.geometry.attributes?.position;
+          if (!posAttr) return;
+          const step = Math.max(1, Math.floor(posAttr.count / 120));
+          for (let i = 0; i < posAttr.count; i += step) {
+            vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(o.matrixWorld);
+            if (vTmp.y >= headMinY && vTmp.y <= headMaxY) {
+              headBox.expandByPoint(vTmp);
+            }
+          }
+        });
+        const headCenter = headBox.isEmpty() ? nc : headBox.getCenter(new THREE.Vector3());
+
         const plugZ = isRear
-          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * (isSerialCable ? 0.24 : 0.30))
-          : (modelBounds.max.z + (nb.max.z - nb.min.z) * (isSerialCable ? 0.24 : 0.30));
-        const plugY = direction === 'up'
-          ? (pos.y + (nb.max.y - nb.min.y) * 0.48)
-          : (pos.y - (nb.max.y - nb.min.y) * (isSerialCable ? 0.42 : 0.45));
-        cClone.position.set(pos.x - nc.x, plugY - nc.y, plugZ - nc.z);
+          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24))
+          : (modelBounds.max.z + (nb.max.z - nb.min.z) * (isSerialCable ? 0.18 : 0.24));
+        cClone.position.set(
+          pos.x - headCenter.x,
+          pos.y - headCenter.y,
+          plugZ - nc.z
+        );
 
         cClone.traverse(o => {
           if (o.isMesh) {

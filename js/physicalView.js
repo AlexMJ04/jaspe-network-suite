@@ -1422,7 +1422,7 @@ class PhysicalViewRenderer {
                   'up',
                   null,
                   rackTopLocalY,
-                  { skipPortNames, outPortPositions, clipPlane: rackTopClipPlane }
+                  { skipGlbCables: true, outPortPositions, clipPlane: rackTopClipPlane }
                 );
               }
 
@@ -1484,8 +1484,8 @@ class PhysicalViewRenderer {
             else if (ct.includes('cross')) cableColor = 0xf97316;
             else if (ct.includes('console')) cableColor = 0x38bdf8;
 
-            const zOffA = endA.isRear ? -0.055 : 0.055;
-            const zOffB = endB.isRear ? -0.055 : 0.055;
+            const zOffA = endA.isRear ? -0.024 : 0.024;
+            const zOffB = endB.isRear ? -0.024 : 0.024;
             const p0 = endA.pos.clone();
             const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOffA));
             const pEnd = endB.pos.clone();
@@ -1493,25 +1493,25 @@ class PhysicalViewRenderer {
 
             const pts = [p0, p1];
             if (endA.isRear !== endB.isRear) {
-              // Route around the side cable-management channel so front<->rear cables never clip through chassis
+              // Route around the side cable-management channel strictly INSIDE the cabinet rails
               const cabCenterX = fitCenter.x + endA.cabIdx * cabinetSpacing;
               const useRightSide = ((p0.x + pEnd.x) * 0.5) >= cabCenterX;
-              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.52) : (-exactInnerW * 0.52));
+              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.45) : (-exactInnerW * 0.45));
               const midY = (p0.y + pEnd.y) * 0.5;
               pts.push(new THREE.Vector3(channelX, p0.y, p1.z));
               pts.push(new THREE.Vector3(channelX, midY, fitCenter.z));
               pts.push(new THREE.Vector3(channelX, pEnd.y, pPreEnd.z));
             } else {
-              // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth outward arc
+              // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth compact outward arc
               const midX = (p1.x + pPreEnd.x) * 0.5;
               const midY = (p1.y + pPreEnd.y) * 0.5;
-              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.032 : Math.max(p1.z, pPreEnd.z) + 0.032);
+              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.015 : Math.max(p1.z, pPreEnd.z) + 0.015);
               pts.push(new THREE.Vector3(midX, midY, archZ));
             }
             pts.push(pPreEnd, pEnd);
 
             const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
-            const radius = isSerial ? 0.0042 : 0.0030;
+            const radius = isSerial ? 0.0020 : 0.0014;
             const tubeGeo = new THREE.TubeGeometry(curve, 28, radius, 8, false);
             const tubeMat = new THREE.MeshStandardMaterial({
               color: cableColor,
@@ -1521,15 +1521,86 @@ class PhysicalViewRenderer {
             const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
             scene.add(tubeMesh);
 
-            // Plug boots at both ends
-            const bootGeo = new THREE.BoxGeometry(isSerial ? 0.015 : 0.010, isSerial ? 0.011 : 0.009, 0.016);
+            // Compact plug boots at both ends
+            const bootGeo = new THREE.BoxGeometry(isSerial ? 0.0075 : 0.0052, isSerial ? 0.0055 : 0.0046, 0.008);
             const bootMat = new THREE.MeshStandardMaterial({ color: isSerial ? 0x991b1b : 0x1e293b, roughness: 0.5 });
             const bootA = new THREE.Mesh(bootGeo, bootMat);
-            bootA.position.copy(p0).add(new THREE.Vector3(0, 0, endA.isRear ? -0.007 : 0.007));
+            bootA.position.copy(p0).add(new THREE.Vector3(0, 0, endA.isRear ? -0.003 : 0.003));
             const bootB = new THREE.Mesh(bootGeo, bootMat);
-            bootB.position.copy(pEnd).add(new THREE.Vector3(0, 0, endB.isRear ? -0.007 : 0.007));
+            bootB.position.copy(pEnd).add(new THREE.Vector3(0, 0, endB.isRear ? -0.003 : 0.003));
             scene.add(bootA);
             scene.add(bootB);
+          });
+
+          // Route external cables (to PCs/Laptops/outside devices) into a neat cylindrical vertical bundle with zip-ties
+          const externalByCab = new Map();
+          rackAssignments.forEach(({ node, cabIdx: cIdx }) => {
+            Object.entries(node.interfaces || {}).forEach(([pName, ifc]) => {
+              if (!ifc?.connectedTo || rackNodeIds.has(ifc.connectedTo.nodeId)) return;
+              const info = rackPortWorldMap.get(`${node.id}|${pName}`);
+              if (!info) return;
+              if (!externalByCab.has(cIdx)) externalByCab.set(cIdx, []);
+              const link = allLinks.find(l =>
+                (l.srcNodeId === node.id && l.srcPort === pName) ||
+                (l.dstNodeId === node.id && l.dstPort === pName)
+              );
+              externalByCab.get(cIdx).push({ info, link, pName });
+            });
+          });
+
+          const rackRoofY = fitBox.max.y - 0.03;
+          externalByCab.forEach((items, cIdx) => {
+            if (items.length === 0) return;
+            const cabCenterX = fitCenter.x + cIdx * cabinetSpacing;
+            const trunkX = cabCenterX + exactInnerW * 0.43;
+            const trunkZ = fitCenter.z + exactInnerD * 0.14;
+            let minTrunkY = rackRoofY;
+
+            items.forEach((item, idx) => {
+              const { info, link } = item;
+              const ct = String(link?.cableType || '').toLowerCase();
+              let cableColor = 0x10b981; // Green UTP to PCs/hosts
+              if (info.isSerial || ct.includes('serial')) cableColor = 0xdc2626;
+              else if (ct.includes('fiber')) cableColor = 0xf59e0b;
+              else if (ct.includes('cross')) cableColor = 0xf97316;
+              else if (ct.includes('console')) cableColor = 0x38bdf8;
+
+              // Arrange cables tightly in concentric rings inside a cylindrical bundle
+              const angle = idx * 2.39996;
+              const ringR = items.length === 1 ? 0 : Math.min(0.0055, 0.0018 * Math.sqrt(idx + 1));
+              const bx = trunkX + Math.cos(angle) * ringR;
+              const bz = trunkZ + Math.sin(angle) * ringR;
+
+              const p0 = info.pos.clone();
+              const zOff = info.isRear ? -0.022 : 0.022;
+              const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOff));
+              const pJoin = new THREE.Vector3(bx, p0.y + 0.012, bz);
+              const pTop = new THREE.Vector3(bx, rackRoofY, bz);
+              if (pJoin.y < minTrunkY) minTrunkY = pJoin.y;
+
+              const curve = new THREE.CatmullRomCurve3([p0, p1, pJoin, pTop], false, 'catmullrom', 0.25);
+              const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.0013, 6, false);
+              const tubeMat = new THREE.MeshStandardMaterial({ color: cableColor, roughness: 0.45, metalness: 0.15 });
+              scene.add(new THREE.Mesh(tubeGeo, tubeMat));
+
+              // Compact plug boot at the port
+              const bootGeo = new THREE.BoxGeometry(0.005, 0.0045, 0.0075);
+              const bootMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.5 });
+              const boot = new THREE.Mesh(bootGeo, bootMat);
+              boot.position.copy(p0).add(new THREE.Vector3(0, 0, info.isRear ? -0.003 : 0.003));
+              scene.add(boot);
+            });
+
+            // Add black zip-tie bands (precintos) along the cylindrical cable bundle
+            const tieRadius = Math.max(0.0035, Math.min(0.0075, 0.0028 + Math.sqrt(items.length) * 0.0014));
+            const tieGeo = new THREE.TorusGeometry(tieRadius, 0.0012, 8, 20);
+            const tieMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.2 });
+            for (let ty = minTrunkY + 0.04; ty < rackRoofY - 0.03; ty += 0.14) {
+              const tie = new THREE.Mesh(tieGeo, tieMat);
+              tie.rotation.x = Math.PI / 2;
+              tie.position.set(trunkX, ty, trunkZ);
+              scene.add(tie);
+            }
           });
         };
         mountAllRackDevices();

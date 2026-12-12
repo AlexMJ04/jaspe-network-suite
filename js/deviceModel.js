@@ -450,7 +450,7 @@ const DEVICE_TYPES = {
     layer: 3,
     icon: '',
     color: '#3b82f6',
-    defaultPorts: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2', 'Serial0/0/0', 'Serial0/0/1'],
+    defaultPorts: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'GigabitEthernet0/2'],
     description: 'Enrutador ISR Cisco 2911 con 3 interfaces Gigabit y ranuras HWIC Serie.'
   },
   ROUTER_1941: {
@@ -460,7 +460,7 @@ const DEVICE_TYPES = {
     layer: 3,
     icon: '',
     color: '#2563eb',
-    defaultPorts: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Serial0/1/0'],
+    defaultPorts: ['GigabitEthernet0/0', 'GigabitEthernet0/1'],
     description: 'Enrutador compacto de servicios integrados Cisco 1941 para sucursales.'
   },
   ROUTER_4331: {
@@ -480,7 +480,7 @@ const DEVICE_TYPES = {
     layer: 3,
     icon: '',
     color: '#3b82f6',
-    defaultPorts: ['GigabitEthernet0/0/0', 'GigabitEthernet0/0/1', 'Serial0/1/0'],
+    defaultPorts: ['GigabitEthernet0/0/0', 'GigabitEthernet0/0/1'],
     description: 'Enrutador Cisco 4321 de alto rendimiento con cifrado por hardware.'
   },
   ROUTER_2811: {
@@ -490,7 +490,7 @@ const DEVICE_TYPES = {
     layer: 3,
     icon: '',
     color: '#1e40af',
-    defaultPorts: ['FastEthernet0/0', 'FastEthernet0/1', 'Serial0/0/0', 'Serial0/0/1'],
+    defaultPorts: ['FastEthernet0/0', 'FastEthernet0/1'],
     description: 'Enrutador modular tradicional Cisco 2800 con 4 ranuras WIC.'
   },
   ROUTER_819: {
@@ -870,7 +870,7 @@ const DEVICE_TYPES = {
     layer: 3,
     icon: '',
     color: '#3b82f6',
-    defaultPorts: ['GigabitEthernet0/0', 'GigabitEthernet0/1', 'Serial0/0/0', 'Serial0/0/1'],
+    defaultPorts: ['GigabitEthernet0/0', 'GigabitEthernet0/1'],
     description: 'Enrutador de servicios integrados Cisco 2901 con 2 puertos GigabitEthernet y 4 bahías EHWIC.'
   },
   ROUTER_1841: {
@@ -880,7 +880,7 @@ const DEVICE_TYPES = {
     layer: 3,
     icon: '',
     color: '#2563eb',
-    defaultPorts: ['FastEthernet0/0', 'FastEthernet0/1', 'Serial0/0/0', 'Serial0/0/1'],
+    defaultPorts: ['FastEthernet0/0', 'FastEthernet0/1'],
     description: 'Enrutador modular de servicios integrados Cisco 1841 con 2 FastEthernet y 2 ranuras WIC.'
   },
   ROUTER_829: {
