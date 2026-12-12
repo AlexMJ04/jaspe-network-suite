@@ -456,34 +456,38 @@
     }
 
     getNode3DSnapshot(node) {
-      const file = this.resolveGlbForNode(node);
-      if (this.isoSnapshotCache.has(file)) {
-        return this.isoSnapshotCache.get(file);
-      }
-      if (this.cache.has(file)) {
-        // Schedule offscreen WebGL snapshot asynchronously so we NEVER mutate WebGL/canvas synchronously inside drawNodes3D()
-        if (!this._pendingSnapGen) this._pendingSnapGen = new Set();
-        if (!this._pendingSnapGen.has(file)) {
-          this._pendingSnapGen.add(file);
-          requestAnimationFrame(() => {
-            this._pendingSnapGen.delete(file);
-            if (this.isoSnapshotCache.has(file)) return;
+      try {
+        const file = this.resolveGlbForNode(node);
+        if (this.isoSnapshotCache.has(file)) {
+          return this.isoSnapshotCache.get(file);
+        }
+        if (this.glbCache && this.glbCache.has(file)) {
+          // Schedule offscreen WebGL snapshot asynchronously so we NEVER mutate WebGL/canvas synchronously inside drawNodes3D()
+          if (!this._pendingSnapGen) this._pendingSnapGen = new Set();
+          if (!this._pendingSnapGen.has(file)) {
+            this._pendingSnapGen.add(file);
+            requestAnimationFrame(() => {
+              this._pendingSnapGen.delete(file);
+              if (this.isoSnapshotCache.has(file)) return;
+              const prevSkip = this._skipIsoDuringPreload;
+              this._skipIsoDuringPreload = false;
+              this._generateSnapshotsFor(file, this.glbCache.get(file));
+              this._skipIsoDuringPreload = prevSkip;
+            });
+          }
+          return null;
+        }
+        this.getGlbAsync(file).then(sc => {
+          if (sc && !this.isoSnapshotCache.has(file)) {
             const prevSkip = this._skipIsoDuringPreload;
             this._skipIsoDuringPreload = false;
-            this._generateSnapshotsFor(file, this.cache.get(file));
+            this._generateSnapshotsFor(file, sc);
             this._skipIsoDuringPreload = prevSkip;
-          });
-        }
-        return null;
+          }
+        });
+      } catch (e) {
+        console.warn('[Model3DManager] getNode3DSnapshot error:', e);
       }
-      this.getGlbAsync(file).then(sc => {
-        if (sc && !this.isoSnapshotCache.has(file)) {
-          const prevSkip = this._skipIsoDuringPreload;
-          this._skipIsoDuringPreload = false;
-          this._generateSnapshotsFor(file, sc);
-          this._skipIsoDuringPreload = prevSkip;
-        }
-      });
       return null;
     }
 
