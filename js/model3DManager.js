@@ -109,7 +109,30 @@
     'IOT_TRAFFIC_LIGHT.glb',
     'IOT_VALVE.glb',
     'IOT_WIND.glb',
-    'IOT_WINDOW.glb'
+    'IOT_WINDOW.glb',
+    'CABLE_AUTO_DOWN.glb',
+    'CABLE_AUTO_UP.glb',
+    'CABLE_COAXIAL_DOWN.glb',
+    'CABLE_COAXIAL_UP.glb',
+    'CABLE_CONSOLE_DOWN.glb',
+    'CABLE_CONSOLE_UP.glb',
+    'CABLE_CROSSOVER_DOWN.glb',
+    'CABLE_CROSSOVER_UP.glb',
+    'CABLE_FIBER_DOWN.glb',
+    'CABLE_FIBER_UP.glb',
+    'CABLE_IOT_CUSTOM_DOWN.glb',
+    'CABLE_OCTAL_DOWN.glb',
+    'CABLE_OCTAL_UP.glb',
+    'CABLE_PHONE_DOWN.glb',
+    'CABLE_PHONE_UP.glb',
+    'CABLE_SERIAL_DCE_DOWN.glb',
+    'CABLE_SERIAL_DCE_UP.glb',
+    'CABLE_SERIAL_DTE_DOWN.glb',
+    'CABLE_SERIAL_DTE_UP.glb',
+    'CABLE_STRAIGHT_DOWN.glb',
+    'CABLE_STRAIGHT_UP.glb',
+    'CABLE_USB_DOWN.glb',
+    'CABLE_USB_UP.glb'
   ];
 
   const MODULE_GLB_MAP = {
@@ -480,6 +503,167 @@
      * - Dynamic 3D expansion modules mounted into slots + click & drag-and-drop
      * - Interactive ports bar synced to all real node.interfaces
      */
+    resolveGlbForCable(link, iface, direction = 'down') {
+      const dir = direction === 'up' ? 'UP' : 'DOWN';
+      const ct = (link?.cableType || iface?.type || '').toLowerCase();
+      if (ct.includes('fiber') || ct.includes('fibra')) return `CABLE_FIBER_${dir}.glb`;
+      if (ct.includes('console')) return `CABLE_CONSOLE_${dir}.glb`;
+      if (ct.includes('dce') || (ct.includes('serial') && link?.dceNodeId === iface?.nodeId)) return `CABLE_SERIAL_DCE_${dir}.glb`;
+      if (ct.includes('dte') || ct.includes('serial')) return `CABLE_SERIAL_DTE_${dir}.glb`;
+      if (ct.includes('cross')) return `CABLE_CROSSOVER_${dir}.glb`;
+      if (ct.includes('coax')) return `CABLE_COAXIAL_${dir}.glb`;
+      if (ct.includes('phone') || ct.includes('tel')) return `CABLE_PHONE_${dir}.glb`;
+      if (ct.includes('usb')) return `CABLE_USB_${dir}.glb`;
+      if (ct.includes('octal')) return `CABLE_OCTAL_${dir}.glb`;
+      if (ct.includes('iot') && dir === 'DOWN') return 'CABLE_IOT_CUSTOM_DOWN.glb';
+      if (ct.includes('auto')) return `CABLE_AUTO_${dir}.glb`;
+      return `CABLE_STRAIGHT_${dir}.glb`;
+    }
+
+    async attachConnectedCablesToModel(deviceRoot, modelBounds, node, engine, direction = 'down', interactiveObjects = null, clipPlanes = null) {
+      const THREE = window.THREE;
+      if (!THREE || !deviceRoot || !node) return;
+      const ifaces = Object.entries(node.interfaces || {}).filter(([, ifc]) => Boolean(ifc?.connectedTo));
+      if (ifaces.length === 0) return;
+
+      deviceRoot.updateMatrixWorld(true);
+      const portAnchors = new Map();
+      const slotModBoxes = new Map();
+
+      deviceRoot.traverse(o => {
+        if (!o.isMesh) return;
+        const nm = o.name || '';
+        const b = new THREE.Box3().setFromObject(o);
+        const c = b.getCenter(new THREE.Vector3());
+        const s = b.getSize(new THREE.Vector3());
+
+        if (typeof o.userData?.installedSlotIndex === 'number') {
+          const sIdx = o.userData.installedSlotIndex;
+          if (!slotModBoxes.has(sIdx)) slotModBoxes.set(sIdx, b.clone());
+          else slotModBoxes.get(sIdx).union(b);
+        }
+
+        const mGe = nm.match(/^GE0_(\d+)_Back$/i);
+        if (mGe) portAnchors.set(`gigabitethernet0/${mGe[1]}`, { center: c, size: s, isRear: c.z < 0 });
+        const mUp = nm.match(/^Uplink_G0_(\d+)_Back$/i);
+        if (mUp) portAnchors.set(`gigabitethernet0/${mUp[1]}`, { center: c, size: s, isRear: c.z < 0 });
+        if (/^Console_Back$/i.test(nm)) portAnchors.set('console', { center: c, size: s, isRear: c.z < 0 });
+        if (/^AUX_Back$/i.test(nm)) portAnchors.set('aux', { center: c, size: s, isRear: c.z < 0 });
+        if (/^NIC1_Back$/i.test(nm)) portAnchors.set('nic1', { center: c, size: s, isRear: c.z < 0 });
+        if (/^NIC2_Back$/i.test(nm)) portAnchors.set('nic2', { center: c, size: s, isRear: c.z < 0 });
+        if (/^MB_LAN_Housing$/i.test(nm)) portAnchors.set('lan', { center: c, size: s, isRear: c.z < 0 });
+        if (/^WRT_LAN_Back$/i.test(nm)) portAnchors.set('wrt_lan', { center: c, size: s, isRear: c.z < 0 });
+        if (/^WRT_WAN_Back$/i.test(nm)) portAnchors.set('wrt_wan', { center: c, size: s, isRear: c.z < 0 });
+        if (/^PortBank_1_12_Back$/i.test(nm)) portAnchors.set('bank1', { box: b, center: c, size: s, isRear: c.z < 0 });
+        if (/^PortBank_13_24_Back$/i.test(nm)) portAnchors.set('bank2', { box: b, center: c, size: s, isRear: c.z < 0 });
+      });
+
+      const links = Array.isArray(engine?.links) ? engine.links : Array.from(engine?.links?.values?.() || []);
+      const mSize = modelBounds.getSize(new THREE.Vector3());
+
+      for (const [pName, ifc] of ifaces) {
+        const link = links.find(l =>
+          (l.srcNodeId === node.id && l.srcPort === pName) ||
+          (l.dstNodeId === node.id && l.dstPort === pName)
+        );
+        const cableFile = this.resolveGlbForCable(link, ifc, direction);
+        const cableScene = await this.getGlbAsync(cableFile);
+        if (!cableScene) continue;
+
+        const lp = pName.toLowerCase();
+        let pos = null;
+        let isRear = lp.includes('console') || lp.includes('aux') || lp.includes('serial');
+
+        if (portAnchors.has(lp)) {
+          const a = portAnchors.get(lp);
+          pos = a.center.clone();
+          isRear = a.isRear;
+        } else if (lp.includes('console') && portAnchors.has('console')) {
+          const a = portAnchors.get('console');
+          pos = a.center.clone();
+          isRear = a.isRear;
+        } else if (lp.includes('aux') && portAnchors.has('aux')) {
+          const a = portAnchors.get('aux');
+          pos = a.center.clone();
+          isRear = a.isRear;
+        } else if (/^fastethernet0\/(\d+)$/i.test(lp)) {
+          const pNum = parseInt(lp.match(/^fastethernet0\/(\d+)$/i)[1], 10);
+          const bank = pNum <= 12 ? portAnchors.get('bank1') : portAnchors.get('bank2');
+          if (bank?.box) {
+            const idxInBank = (pNum - 1) % 12;
+            const col = Math.floor(idxInBank / 2);
+            const isBottom = (idxInBank % 2) === 1;
+            pos = new THREE.Vector3(
+              bank.box.min.x + ((col + 0.5) / 6) * bank.size.x,
+              bank.box.min.y + (isBottom ? 0.28 : 0.72) * bank.size.y,
+              bank.center.z
+            );
+            isRear = bank.isRear;
+          }
+        } else {
+          const slots = Array.isArray(node.slots) ? node.slots : [];
+          for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+            const sPorts = slots[sIdx]?._addedPorts || slots[sIdx]?.interfaces || [];
+            const idxInMod = sPorts.indexOf(pName);
+            if (idxInMod >= 0 && slotModBoxes.has(sIdx)) {
+              const sb = slotModBoxes.get(sIdx);
+              const sc = sb.getCenter(new THREE.Vector3());
+              const ss = sb.getSize(new THREE.Vector3());
+              const frac = sPorts.length > 1 ? ((idxInMod + 0.5) / sPorts.length) : 0.5;
+              pos = new THREE.Vector3(sb.min.x + frac * ss.x, sc.y, sc.z);
+              isRear = sc.z < 0;
+              break;
+            }
+          }
+        }
+
+        if (!pos) {
+          const fallbackA = portAnchors.get('lan') || portAnchors.get('nic1') || portAnchors.get('wrt_lan');
+          if (fallbackA) {
+            pos = fallbackA.center.clone();
+            isRear = fallbackA.isRear;
+          } else {
+            pos = new THREE.Vector3(0, modelBounds.min.y + mSize.y * 0.4, isRear ? modelBounds.min.z : modelBounds.max.z);
+          }
+        }
+
+        const cClone = cableScene.clone(true);
+        if (isRear) cClone.rotation.y = Math.PI;
+        cClone.updateMatrixWorld(true);
+
+        const cb = new THREE.Box3().setFromObject(cClone);
+        const cs = cb.getSize(new THREE.Vector3());
+        const targetCableW = Math.max(0.018, mSize.x * 0.045);
+        const cScale = targetCableW / (Math.max(cs.x, 0.01) || 1);
+        cClone.scale.setScalar(cScale);
+        cClone.updateMatrixWorld(true);
+
+        const nb = new THREE.Box3().setFromObject(cClone);
+        const nc = nb.getCenter(new THREE.Vector3());
+        const plugZ = isRear
+          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * 0.35)
+          : (modelBounds.max.z + (nb.max.z - nb.min.z) * 0.35);
+        const plugY = direction === 'up'
+          ? (pos.y + (nb.max.y - nb.min.y) * 0.42)
+          : (pos.y - (nb.max.y - nb.min.y) * 0.42);
+        cClone.position.set(pos.x - nc.x, plugY - nc.y, plugZ - nc.z);
+
+        cClone.traverse(o => {
+          if (o.isMesh) {
+            o.userData.cablePortName = pName;
+            o.userData.node = node;
+            if (clipPlanes && o.material) {
+              o.material = o.material.clone();
+              o.material.clippingPlanes = clipPlanes;
+              o.material.clipShadows = true;
+            }
+            if (interactiveObjects) interactiveObjects.push(o);
+          }
+        });
+        deviceRoot.add(cClone);
+      }
+    }
+
     async attachInstalledModulesToModel(deviceRoot, modelBounds, node, interactiveObjects = null) {
       const THREE = window.THREE;
       if (!THREE || !deviceRoot || !node) return;
@@ -679,10 +863,14 @@
           modelBounds = new THREE.Box3().setFromObject(deviceRoot);
 
           const powerMeshes = [];
-          const applyPowerSwitchAnim = () => {
+          const applyPowerSwitchState = () => {
             const isOn = Boolean(node.powerOn) || node.bootState === 'booting';
             powerMeshes.forEach(pm => {
               pm.rotation.x = isOn ? -0.32 : 0.32;
+              if (pm.material && pm.material.emissive) {
+                pm.material.emissive.setHex(isOn ? 0x15803d : 0x7f1d1d);
+                pm.material.emissiveIntensity = isOn ? 0.45 : 0.15;
+              }
             });
           };
 
@@ -690,16 +878,20 @@
             if (!o.isMesh) return;
             interactiveObjects.push(o);
             const nm = o.name || '';
-            if (/^Power_Switch$/i.test(nm)) powerMeshes.push(o);
+            if (/^Power_Switch$/i.test(nm)) {
+              if (o.material) o.material = o.material.clone();
+              powerMeshes.push(o);
+            }
             if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
               const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.022);
               powerBoxes.push(pb);
             }
           });
-          applyPowerSwitchAnim();
-          faceplateEl._applyPowerSwitchAnim = applyPowerSwitchAnim;
+          applyPowerSwitchState();
+          faceplateEl._applyPowerSwitchAnim = applyPowerSwitchState;
 
           await this.attachInstalledModulesToModel(deviceRoot, modelBounds, node, interactiveObjects);
+          await this.attachConnectedCablesToModel(deviceRoot, modelBounds, node, app?.engine, 'down', interactiveObjects);
           if (canvasHost.isConnected) {
             pivot.add(deviceRoot);
           }
@@ -726,6 +918,11 @@
           const obj = hit.object;
           const meshName = obj?.name || '';
           const slots = Array.isArray(node.slots) ? node.slots : [];
+
+          // 0. Connected 3D Cable mesh hit
+          if (obj?.userData?.cablePortName) {
+            return { kind: 'cable', portName: obj.userData.cablePortName };
+          }
 
           // 1. Installed expansion module mesh hit (highest priority)
           if (typeof obj?.userData?.installedSlotIndex === 'number') {
@@ -806,14 +1003,24 @@
           if (flipLbl) flipLbl.textContent = isRearView ? 'Ver Parte Frontal' : 'Ver Parte Trasera';
         });
 
-        // Mouse Pan when zoomed + Direct click interaction on Power / Slots / Ports
+        // Mouse Pan when zoomed + Cable Drag-to-Port + Direct click interaction
         let isPanning = false;
+        let draggingCablePort = null;
         let movedDist = 0;
         let lastMouseX = 0;
         let lastMouseY = 0;
 
         canvasHost.addEventListener('mousedown', (ev) => {
           if (ev.button !== 0) return;
+          const hitInfo = classifyHit(ev);
+          if (hitInfo?.kind === 'cable') {
+            draggingCablePort = hitInfo.portName;
+            movedDist = 0;
+            lastMouseX = ev.clientX;
+            lastMouseY = ev.clientY;
+            canvasHost.style.cursor = 'grabbing';
+            return;
+          }
           isPanning = true;
           movedDist = 0;
           lastMouseX = ev.clientX;
@@ -822,6 +1029,12 @@
         });
 
         const onWinMouseMove = (ev) => {
+          if (draggingCablePort) {
+            movedDist += Math.hypot(ev.clientX - lastMouseX, ev.clientY - lastMouseY);
+            lastMouseX = ev.clientX;
+            lastMouseY = ev.clientY;
+            return;
+          }
           if (isPanning) {
             const dx = ev.clientX - lastMouseX;
             const dy = ev.clientY - lastMouseY;
@@ -840,7 +1053,39 @@
           }
         };
 
-        const onWinMouseUp = () => {
+        const onWinMouseUp = (ev) => {
+          if (draggingCablePort && movedDist > 8) {
+            const srcPort = draggingCablePort;
+            draggingCablePort = null;
+            if (canvasHost.isConnected) canvasHost.style.cursor = 'default';
+            const dropHit = classifyHit(ev);
+            if (dropHit?.kind === 'port' && dropHit.portName !== srcPort) {
+              const dstPort = dropHit.portName;
+              const srcIfc = node.interfaces?.[srcPort];
+              const dstIfc = node.interfaces?.[dstPort];
+              if (!srcIfc?.connectedTo || dstIfc?.connectedTo) {
+                app?._showToast?.(`⚠️ El puerto ${dstPort} ya está ocupado o no disponible.`, 'warning');
+                return;
+              }
+              const srcSerial = srcPort.toLowerCase().includes('serial') || srcIfc.type === 'serial';
+              const dstSerial = dstPort.toLowerCase().includes('serial') || dstIfc.type === 'serial';
+              if (srcSerial !== dstSerial) {
+                app?._showToast?.('⚠️ Cable incompatible: no puedes conectar un cable RJ-45 en un puerto Serial (o viceversa).', 'error');
+                return;
+              }
+              const peer = { ...srcIfc.connectedTo };
+              const links = Array.isArray(app?.engine?.links) ? app.engine.links : Array.from(app?.engine?.links?.values?.() || []);
+              const link = links.find(l => (l.srcNodeId === node.id && l.srcPort === srcPort) || (l.dstNodeId === node.id && l.dstPort === srcPort));
+              app.engine.disconnectLink(node.id, srcPort);
+              app.engine.connectPorts(node.id, dstPort, peer.nodeId, peer.portName, link?.cableType || 'straight');
+              app.saveUndoSnapshot?.();
+              app._showToast?.(`🔄 Cable movido de ${srcPort} a ${dstPort}.`, 'success');
+              app.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
+              app.canvasRenderer?.render?.();
+            }
+            return;
+          }
+          draggingCablePort = null;
           isPanning = false;
           if (canvasHost.isConnected) canvasHost.style.cursor = 'default';
         };
@@ -864,6 +1109,8 @@
             hoverHint.textContent = `🧩 ${hitInfo.slot.name}: ${hitInfo.slot.module} — Clic para puertos, cambiar o eliminar (Supr)`;
           } else if (hitInfo.kind === 'slot') {
             hoverHint.textContent = `🧩 ${hitInfo.slot.name} (Vacía) — Clic o suelta un módulo aquí`;
+          } else if (hitInfo.kind === 'cable') {
+            hoverHint.textContent = `🔌 Cable en ${hitInfo.portName} — Clic para opciones o arrastra a otro puerto`;
           } else if (hitInfo.kind === 'port') {
             const ifc = node.interfaces?.[hitInfo.portName];
             hoverHint.textContent = `🔌 ${hitInfo.portName}${ifc?.connectedTo ? ' (Conectado)' : ' (Libre)'} — Clic para opciones`;
@@ -902,7 +1149,7 @@
           } else if (hitInfo.kind === 'slot') {
             selectedSlotForKey = null;
             this._openSlotModulePicker({ getBoundingClientRect: () => ({ left: ev.clientX, top: ev.clientY }) }, node, hitInfo.slot, app, faceplateEl, modulesContainer);
-          } else if (hitInfo.kind === 'port') {
+          } else if (hitInfo.kind === 'cable' || hitInfo.kind === 'port') {
             selectedSlotForKey = null;
             app?.physicalRenderer?.showPortPopover?.(node, hitInfo.portName, ev.clientX, ev.clientY);
           }
@@ -928,14 +1175,14 @@
           }
         });
 
-        // Wheel Zoom-to-cursor (clamped so it never clips through the device)
+        // Wheel Zoom-to-cursor (strictly clamped at 170% max so it never clips through the device)
         const onWheel = (e) => {
           e.preventDefault();
           const rect = canvasHost.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
           const prevZoom = zoomLevel;
-          zoomLevel = Math.max(0.85, Math.min(5.2, zoomLevel - e.deltaY * 0.0022));
+          zoomLevel = Math.max(0.85, Math.min(1.70, zoomLevel - e.deltaY * 0.0018));
           if (zoomLevel <= 1.02) {
             panX = 0;
             panY = 0;

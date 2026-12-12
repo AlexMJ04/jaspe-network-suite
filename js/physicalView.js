@@ -1226,6 +1226,7 @@ class PhysicalViewRenderer {
 
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       this._rack3dRenderer = renderer;
+      renderer.localClippingEnabled = true;
       renderer.setSize(width, height);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1237,7 +1238,7 @@ class PhysicalViewRenderer {
       controls.enableZoom = true;
       controls.zoomToCursor = true;
       controls.zoomSpeed = 1.25;
-      controls.minDistance = 0.14;
+      controls.minDistance = 0.42;
       controls.maxDistance = 2.6;
       controls.maxPolarAngle = Math.PI * 0.48;
       controls.minPolarAngle = Math.PI * 0.12;
@@ -1349,7 +1350,10 @@ class PhysicalViewRenderer {
         studioBase.position.set(((totalCabs - 1) * cabinetSpacing) / 2, fitBox.min.y - 0.01, fitCenter.z);
         scene.add(studioBase);
 
-        // Mount ALL real Blender 3D Device Models in parallel (instant load!)
+        // Clipping plane at the top of the rack cabinet so UP cables never protrude above the roof
+        const rackTopClipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), fitBox.max.y - 0.02);
+
+        // Mount ALL real Blender 3D Device Models + UP Cables in parallel (instant load!)
         const unitMeshes = [];
         const mountAllRackDevices = async () => {
           await Promise.all(rackAssignments.map(async ({ node, cabIdx: cIdx, slotY, unitH }) => {
@@ -1368,6 +1372,9 @@ class PhysicalViewRenderer {
               const rawBounds = new THREE.Box3().setFromObject(devRoot);
               if (window.Model3DManager?.attachInstalledModulesToModel) {
                 await window.Model3DManager.attachInstalledModulesToModel(devRoot, rawBounds, node);
+              }
+              if (window.Model3DManager?.attachConnectedCablesToModel) {
+                await window.Model3DManager.attachConnectedCablesToModel(devRoot, rawBounds, node, this.engine, 'up', null, [rackTopClipPlane]);
               }
               devRoot.updateMatrixWorld(true);
               const db = new THREE.Box3().setFromObject(devRoot);
