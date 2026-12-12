@@ -177,24 +177,28 @@ class PhysicalViewRenderer {
 
     document.body.appendChild(popover);
 
-    // Populate target ports dropdown
+    // Populate target ports dropdown: ONLY free, compatible ports on THIS SAME DEVICE
     if (isConnected) {
       const select = popover.querySelector('#sel-target-port');
       if (select) {
         select.innerHTML = '';
-        this.engine.nodes.forEach(targetDev => {
-          Object.values(targetDev.interfaces).forEach(targetIface => {
-            if (!targetIface.connectedTo && !(targetDev.id === node.id && targetIface.name === ifaceName)) {
-              const opt = document.createElement('option');
-              opt.value = `${targetDev.id}|${targetIface.name}`;
-              opt.innerText = `${targetDev.name} - ${targetIface.name}`;
-              select.appendChild(opt);
-            }
-          });
+        const srcIsSerial = ifaceName.toLowerCase().includes('serial') || iface?.type === 'serial';
+        const srcIsConsole = ifaceName.toLowerCase().includes('console') || ifaceName.toLowerCase().includes('aux');
+        Object.values(node.interfaces || {}).forEach(targetIface => {
+          if (targetIface.connectedTo || targetIface.name === ifaceName) return;
+          const tName = targetIface.name || '';
+          const dstIsSerial = tName.toLowerCase().includes('serial') || targetIface.type === 'serial';
+          const dstIsConsole = tName.toLowerCase().includes('console') || tName.toLowerCase().includes('aux');
+          if (srcIsSerial !== dstIsSerial) return;
+          if (srcIsConsole !== dstIsConsole) return;
+          const opt = document.createElement('option');
+          opt.value = `${node.id}|${tName}`;
+          opt.innerText = `${tName} (Disponible)`;
+          select.appendChild(opt);
         });
         if (select.children.length === 0) {
           const opt = document.createElement('option');
-          opt.innerText = 'No hay puertos libres en la red';
+          opt.innerText = 'No hay otros puertos compatibles libres';
           select.appendChild(opt);
           const repatchBtn = popover.querySelector('#btn-port-repatch');
           if (repatchBtn) repatchBtn.disabled = true;
@@ -207,10 +211,13 @@ class PhysicalViewRenderer {
 
     popover.querySelector('#btn-port-disconnect')?.addEventListener('click', () => {
       this.engine.disconnectLink(node.id, ifaceName);
+      this.engine.updateLinkStatuses?.();
       window.app?.saveUndoSnapshot?.();
       window.app?._showToast(`✂️ Cable desconectado del puerto ${node.name} ${ifaceName}`, 'warning');
       popover.remove();
       this.render();
+      window.app?.renderHardwareFaceplate?.(node);
+      window.app?.updateDiagnosticsUI?.();
       window.app?.canvasRenderer?.render?.();
     });
 
@@ -232,10 +239,13 @@ class PhysicalViewRenderer {
 
       this.engine.disconnectLink(node.id, ifaceName);
       this.engine.connectPorts(targetDevId, targetPortName, peer.nodeId, peer.portName, cableType);
+      this.engine.updateLinkStatuses?.();
       window.app?.saveUndoSnapshot?.();
-      window.app?._showToast(`🔄 Cable parcheado exitosamente a ${targetDev?.name || ''} ${targetPortName}`, 'success');
+      window.app?._showToast(`🔄 Cable movido exitosamente a ${targetPortName}`, 'success');
       popover.remove();
       this.render();
+      window.app?.renderHardwareFaceplate?.(node);
+      window.app?.updateDiagnosticsUI?.();
       window.app?.canvasRenderer?.render?.();
     });
 
@@ -1238,7 +1248,7 @@ class PhysicalViewRenderer {
       controls.enableZoom = true;
       controls.zoomToCursor = true;
       controls.zoomSpeed = 1.25;
-      controls.minDistance = 0.42;
+      controls.minDistance = 0.18;
       controls.maxDistance = 2.6;
       controls.maxPolarAngle = Math.PI * 0.48;
       controls.minPolarAngle = Math.PI * 0.12;
@@ -1374,7 +1384,14 @@ class PhysicalViewRenderer {
                 await window.Model3DManager.attachInstalledModulesToModel(devRoot, rawBounds, node);
               }
               if (window.Model3DManager?.attachConnectedCablesToModel) {
-                await window.Model3DManager.attachConnectedCablesToModel(devRoot, rawBounds, node, this.engine, 'up', null, [rackTopClipPlane]);
+                const devSizePre = rawBounds.getSize(new THREE.Vector3());
+                const uniformPre = Math.min(
+                  exactInnerW / (devSizePre.x || 1),
+                  unitH / (devSizePre.y || 1),
+                  exactInnerD / (devSizePre.z || 1)
+                );
+                const rackTopLocalY = (usableTopY - slotY) / (uniformPre || 1);
+                await window.Model3DManager.attachConnectedCablesToModel(devRoot, rawBounds, node, this.engine, 'up', null, rackTopLocalY);
               }
               devRoot.updateMatrixWorld(true);
               const db = new THREE.Box3().setFromObject(devRoot);

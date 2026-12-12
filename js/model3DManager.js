@@ -373,7 +373,7 @@
       const THREE = window.THREE;
       try {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        renderer.setSize(1024, 1024);
+        renderer.setSize(512, 512);
         renderer.setPixelRatio(1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.setClearColor(0x000000, 0);
@@ -411,7 +411,7 @@
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.25 / maxDim;
+        const scale = 1.02 / maxDim;
         clone.scale.setScalar(scale);
         clone.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
 
@@ -419,12 +419,12 @@
         holder.add(clone);
         this._offscreenScene.add(holder);
 
-        // 1. High-Res 1024x1024 Isometric 3D snapshot for Logical Canvas 3D Mode
+        // 1. Crisp 512x512 Unclipped Isometric 3D snapshot for Logical Canvas 3D Mode
         if (!this.isoSnapshotCache.has(filename)) {
-          renderer.setSize(1024, 1024);
+          renderer.setSize(512, 512);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
-          this._offscreenCam.position.set(1.25, 0.85, 2.20);
+          this._offscreenCam.position.set(1.45, 1.00, 2.55);
           this._offscreenCam.lookAt(0, 0, 0);
           renderer.render(this._offscreenScene, this._offscreenCam);
           const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -476,12 +476,15 @@
       this._preloadStarted = true;
 
       const runQueue = async () => {
-        const concurrency = 4;
+        // Preload core devices & modules gently without blocking UI thread (cables load on-demand)
+        const priorityFiles = ALL_GLB_FILES.filter(f => !f.startsWith('CABLE_'));
+        const concurrency = 2;
         let idx = 0;
         const worker = async () => {
-          while (idx < ALL_GLB_FILES.length) {
-            const file = ALL_GLB_FILES[idx++];
+          while (idx < priorityFiles.length) {
+            const file = priorityFiles[idx++];
             await this.getGlbAsync(file);
+            await new Promise(r => setTimeout(r, 20));
           }
         };
         await Promise.all(Array.from({ length: concurrency }, worker));
@@ -520,12 +523,13 @@
       return `CABLE_STRAIGHT_${dir}.glb`;
     }
 
-    async attachConnectedCablesToModel(deviceRoot, modelBounds, node, engine, direction = 'down', interactiveObjects = null, clipPlanes = null) {
+    async attachConnectedCablesToModel(deviceRoot, modelBounds, node, engine, direction = 'down', interactiveObjects = null, rackTopLocalY = null) {
       const THREE = window.THREE;
       if (!THREE || !deviceRoot || !node) return;
       const ifaces = Object.entries(node.interfaces || {}).filter(([, ifc]) => Boolean(ifc?.connectedTo));
       if (ifaces.length === 0) return;
 
+      const isRouter = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
       deviceRoot.updateMatrixWorld(true);
       const portAnchors = new Map();
       const slotModBoxes = new Map();
@@ -603,15 +607,15 @@
         } else {
           const slots = Array.isArray(node.slots) ? node.slots : [];
           for (let sIdx = 0; sIdx < slots.length; sIdx++) {
-            const sPorts = slots[sIdx]?._addedPorts || slots[sIdx]?.interfaces || [];
+            const sPorts = (slots[sIdx]?._addedPorts?.length ? slots[sIdx]._addedPorts : slots[sIdx]?.interfaces) || [];
             const idxInMod = sPorts.indexOf(pName);
             if (idxInMod >= 0 && slotModBoxes.has(sIdx)) {
               const sb = slotModBoxes.get(sIdx);
               const sc = sb.getCenter(new THREE.Vector3());
               const ss = sb.getSize(new THREE.Vector3());
               const frac = sPorts.length > 1 ? ((idxInMod + 0.5) / sPorts.length) : 0.5;
-              pos = new THREE.Vector3(sb.min.x + frac * ss.x, sc.y, sc.z);
-              isRear = sc.z < 0;
+              pos = new THREE.Vector3(sb.min.x + frac * ss.x, sc.y, isRouter ? modelBounds.min.z : sc.z);
+              isRear = isRouter ? true : (sc.z < 0);
               break;
             }
           }
@@ -633,30 +637,33 @@
 
         const cb = new THREE.Box3().setFromObject(cClone);
         const cs = cb.getSize(new THREE.Vector3());
-        const targetCableW = Math.max(0.018, mSize.x * 0.045);
+        const targetCableW = Math.max(0.008, mSize.x * 0.022);
         const cScale = targetCableW / (Math.max(cs.x, 0.01) || 1);
         cClone.scale.setScalar(cScale);
+
+        if (direction === 'up' && typeof rackTopLocalY === 'number' && rackTopLocalY > pos.y) {
+          cClone.updateMatrixWorld(true);
+          const curB = new THREE.Box3().setFromObject(cClone);
+          const curH = Math.max(0.02, curB.max.y - curB.min.y);
+          const neededH = Math.max(curH, rackTopLocalY - pos.y);
+          cClone.scale.y *= (neededH / curH);
+        }
         cClone.updateMatrixWorld(true);
 
         const nb = new THREE.Box3().setFromObject(cClone);
         const nc = nb.getCenter(new THREE.Vector3());
         const plugZ = isRear
-          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * 0.35)
-          : (modelBounds.max.z + (nb.max.z - nb.min.z) * 0.35);
+          ? (modelBounds.min.z - (nb.max.z - nb.min.z) * 0.30)
+          : (modelBounds.max.z + (nb.max.z - nb.min.z) * 0.30);
         const plugY = direction === 'up'
-          ? (pos.y + (nb.max.y - nb.min.y) * 0.42)
-          : (pos.y - (nb.max.y - nb.min.y) * 0.42);
+          ? (pos.y + (nb.max.y - nb.min.y) * 0.48)
+          : (pos.y - (nb.max.y - nb.min.y) * 0.48);
         cClone.position.set(pos.x - nc.x, plugY - nc.y, plugZ - nc.z);
 
         cClone.traverse(o => {
           if (o.isMesh) {
             o.userData.cablePortName = pName;
             o.userData.node = node;
-            if (clipPlanes && o.material) {
-              o.material = o.material.clone();
-              o.material.clippingPlanes = clipPlanes;
-              o.material.clipShadows = true;
-            }
             if (interactiveObjects) interactiveObjects.push(o);
           }
         });
@@ -1059,8 +1066,20 @@
             draggingCablePort = null;
             if (canvasHost.isConnected) canvasHost.style.cursor = 'default';
             const dropHit = classifyHit(ev);
-            if (dropHit?.kind === 'port' && dropHit.portName !== srcPort) {
-              const dstPort = dropHit.portName;
+            let dstPort = null;
+            if (dropHit?.kind === 'port') {
+              dstPort = dropHit.portName;
+            } else if (dropHit?.kind === 'installed_module') {
+              const s = dropHit.slot;
+              const sPorts = (s?._addedPorts?.length ? s._addedPorts : s?.interfaces) || [];
+              if (sPorts.length === 1) {
+                dstPort = sPorts[0];
+              } else if (sPorts.length > 1) {
+                // Pick free compatible port inside that module (preferring X position)
+                dstPort = sPorts.find(p => p !== srcPort && !node.interfaces?.[p]?.connectedTo) || sPorts[0];
+              }
+            }
+            if (dstPort && dstPort !== srcPort) {
               const srcIfc = node.interfaces?.[srcPort];
               const dstIfc = node.interfaces?.[dstPort];
               if (!srcIfc?.connectedTo || dstIfc?.connectedTo) {
@@ -1078,10 +1097,13 @@
               const link = links.find(l => (l.srcNodeId === node.id && l.srcPort === srcPort) || (l.dstNodeId === node.id && l.dstPort === srcPort));
               app.engine.disconnectLink(node.id, srcPort);
               app.engine.connectPorts(node.id, dstPort, peer.nodeId, peer.portName, link?.cableType || 'straight');
+              app.engine.updateLinkStatuses?.();
               app.saveUndoSnapshot?.();
               app._showToast?.(`🔄 Cable movido de ${srcPort} a ${dstPort}.`, 'success');
               app.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
+              app.updateDiagnosticsUI?.();
               app.canvasRenderer?.render?.();
+              app.physicalRenderer?.render?.();
             }
             return;
           }
@@ -1354,18 +1376,35 @@
         return;
       }
       const oldMod = slot.module;
-      if (Array.isArray(slot._addedPorts)) {
-        slot._addedPorts.forEach(p => {
-          if (node.interfaces?.[p]?.connectedTo) {
-            app?.engine?.disconnectLink?.(node.id, p);
-          }
-          if (node.interfaces?.[p]) delete node.interfaces[p];
-        });
-        slot._addedPorts = [];
-      }
+      const slotIdx = Math.max(0, (node.slots || []).indexOf(slot));
+      const portsToRemove = new Set([
+        ...(Array.isArray(slot._addedPorts) ? slot._addedPorts : []),
+        ...(Array.isArray(slot.interfaces) ? slot.interfaces : [])
+      ]);
+      // Also match any interface indexed to this slot (e.g., from templates)
+      Object.keys(node.interfaces || {}).forEach(pName => {
+        if (pName.includes(`0/${slotIdx}/`)) portsToRemove.add(pName);
+      });
+
+      portsToRemove.forEach(p => {
+        if (node.interfaces?.[p]?.connectedTo) {
+          app?.engine?.disconnectLink?.(node.id, p);
+        }
+        if (node.interfaces?.[p]) delete node.interfaces[p];
+      });
+      slot._addedPorts = [];
+      slot.interfaces = [];
       slot.module = null;
+      slot.moduleName = null;
+      if (Array.isArray(node.installedModules)) {
+        const idx = node.installedModules.indexOf(oldMod);
+        if (idx >= 0) node.installedModules.splice(idx, 1);
+      }
+      app?.engine?.updateLinkStatuses?.();
       app?._showToast?.(`Módulo ${oldMod} retirado de ${slot.name}.`, 'info');
       app?.renderHardwareFaceplate?.(node, faceplateEl, modulesContainer);
+      app?.updateDiagnosticsUI?.();
+      app?.canvasRenderer?.render?.();
       app?.physicalRenderer?.render?.();
     }
 
