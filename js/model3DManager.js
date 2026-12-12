@@ -929,7 +929,7 @@
           const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
           const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
           const prevZoom = zoomLevel;
-          zoomLevel = Math.max(0.85, Math.min(2.65, zoomLevel - e.deltaY * 0.0018));
+          zoomLevel = Math.max(0.85, Math.min(4.2, zoomLevel - e.deltaY * 0.0020));
           if (zoomLevel <= 1.02) {
             panX = 0;
             panY = 0;

@@ -1236,8 +1236,8 @@ class PhysicalViewRenderer {
       controls.dampingFactor = 0.08;
       controls.enableZoom = true;
       controls.zoomToCursor = true;
-      controls.zoomSpeed = 1.2;
-      controls.minDistance = 0.42;
+      controls.zoomSpeed = 1.25;
+      controls.minDistance = 0.22;
       controls.maxDistance = 2.6;
       controls.maxPolarAngle = Math.PI * 0.48;
       controls.minPolarAngle = Math.PI * 0.12;
