@@ -88,13 +88,13 @@ class PhysicalViewRenderer {
     popover.style.cssText = `
       position: fixed;
       z-index: 9999999;
-      background: #0f172a;
-      border: 2px solid #ea7600;
+      background: var(--blender-dark-850, #0f172a);
+      border: 2px solid var(--blender-orange, #ea7600);
       border-radius: 8px;
       padding: 14px 16px;
-      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.95);
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.45);
       width: 340px;
-      color: #f8fafc;
+      color: var(--text-primary, #f8fafc);
       font-family: sans-serif;
       font-size: 11.5px;
     `;
@@ -108,18 +108,18 @@ class PhysicalViewRenderer {
     popover.style.top = `${posY}px`;
 
     popover.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:8px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--blender-border,#334155);padding-bottom:8px;margin-bottom:10px">
         <div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:18px">🔌</span>
           <div>
-            <strong style="color:#f8fafc;font-size:12px;display:block">${node.name}</strong>
-            <span style="color:#38bdf8;font-size:11px;font-family:monospace">${ifaceName}</span>
+            <strong style="color:var(--text-primary,#f8fafc);font-size:12px;display:block">${node.name}</strong>
+            <span style="color:var(--blender-orange,#38bdf8);font-size:11px;font-family:monospace">${ifaceName}</span>
           </div>
         </div>
-        <button id="btn-close-port-popover" style="background:#1e293b;border:1px solid #475569;color:#94a3b8;border-radius:3px;width:22px;height:22px;cursor:pointer;font-weight:bold;line-height:1">&times;</button>
+        <button id="btn-close-port-popover" style="background:var(--blender-dark-800,#1e293b);border:1px solid var(--blender-border,#475569);color:var(--text-secondary,#94a3b8);border-radius:3px;width:22px;height:22px;cursor:pointer;font-weight:bold;line-height:1">&times;</button>
       </div>
 
-      <div style="background:#090d16;border:1px solid #1e293b;border-radius:6px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px">
+      <div style="background:var(--blender-dark-900,#090d16);border:1px solid var(--blender-border,#1e293b);border-radius:6px;padding:10px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;justify-content:space-between">
           <span style="color:#94a3b8">Estado físico:</span>
           <span style="color:${link?.isFaulted ? '#f59e0b' : (isConnected && node.powerOn ? '#4ade80' : '#ef4444')};font-weight:700">

@@ -104,6 +104,7 @@ class CanvasRenderer {
 
   draw() { }
   render() {
+    this._linkPtsCache = new Map();
     // Animation loop runs continuously; this provides API compatibility
   }
 
@@ -204,6 +205,16 @@ class CanvasRenderer {
 
   // Compute rendered geometry points for links (supports parallel multi-cable fan-out & conduit slots)
   getLinkRenderPoints(link) {
+    if (!link || !this.engine) return [];
+    if (this._linkPtsCache && this._linkPtsCache.has(link.id)) {
+      return this._linkPtsCache.get(link.id);
+    }
+    const pts = this._computeLinkRenderPoints(link);
+    if (this._linkPtsCache) this._linkPtsCache.set(link.id, pts);
+    return pts;
+  }
+
+  _computeLinkRenderPoints(link) {
     if (!link || !this.engine) return [];
     const srcNode = this.engine.nodes.get(link.srcNodeId);
     const dstNode = this.engine.nodes.get(link.dstNodeId);
@@ -3577,7 +3588,7 @@ class CanvasRenderer {
     const { link, node, isSrc, port } = endpoint;
     const pop = document.createElement('div');
     pop.id = 'port-switcher-popover';
-    pop.style.cssText = 'position:fixed; z-index:11000; background:#0f172a; border:1.5px solid #38bdf8; border-radius:8px; padding:12px; box-shadow:0 14px 35px rgba(0,0,0,0.85); font-family:sans-serif; color:#f8fafc; min-width:230px; font-size:11px;';
+    pop.style.cssText = 'position:fixed; z-index:11000; background:var(--blender-dark-850,#0f172a); border:1.5px solid var(--blender-orange,#ea7600); border-radius:8px; padding:12px; box-shadow:0 14px 35px rgba(0,0,0,0.45); font-family:sans-serif; color:var(--text-primary,#f8fafc); min-width:230px; font-size:11px;';
 
     const occupiedPorts = new Set();
     this.engine.links.forEach(l => {
@@ -3593,19 +3604,19 @@ class CanvasRenderer {
       if (isCurrent) {
         portItemsHtml += `<div style="padding:5px 8px;background:rgba(245,158,11,0.15);border:1px solid #f59e0b;border-radius:4px;font-family:monospace;color:#fbbf24;display:flex;align-items:center;justify-content:space-between"><span>● ${pName}</span><span style="font-size:9.5px;font-weight:700">Actual</span></div>`;
       } else if (isOccupied) {
-        portItemsHtml += `<div style="padding:5px 8px;background:#1e293b;border-radius:4px;font-family:monospace;color:#64748b;display:flex;align-items:center;justify-content:space-between"><span>○ ${pName}</span><span style="font-size:9.5px">En uso</span></div>`;
+        portItemsHtml += `<div style="padding:5px 8px;background:var(--blender-dark-800,#1e293b);border-radius:4px;font-family:monospace;color:var(--text-secondary,#64748b);display:flex;align-items:center;justify-content:space-between"><span>○ ${pName}</span><span style="font-size:9.5px">En uso</span></div>`;
       } else {
-        portItemsHtml += `<button class="btn-sw-port" data-port="${pName}" style="padding:6px 8px;background:#1e293b;border:1px solid #334155;border-radius:4px;font-family:monospace;color:#38bdf8;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:background 0.15s"><span>⇄ ${pName}</span><span style="font-size:9.5px;color:#22c55e;font-weight:700">Libre</span></button>`;
+        portItemsHtml += `<button class="btn-sw-port" data-port="${pName}" style="padding:6px 8px;background:var(--blender-dark-800,#1e293b);border:1px solid var(--blender-border,#334155);border-radius:4px;font-family:monospace;color:var(--text-primary,#38bdf8);cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:background 0.15s"><span>⇄ ${pName}</span><span style="font-size:9.5px;color:#16a34a;font-weight:700">Libre</span></button>`;
       }
     });
 
     pop.innerHTML = `
-      <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between">
+      <div style="font-size:12px;font-weight:700;color:var(--blender-orange,#38bdf8);margin-bottom:4px;display:flex;align-items:center;justify-content:space-between">
         <span>Cambiar Puerto de Conexión</span>
-        <button id="btn-close-port-sw" style="background:none;border:none;color:#94a3b8;font-size:14px;cursor:pointer">&times;</button>
+        <button id="btn-close-port-sw" style="background:none;border:none;color:var(--text-secondary,#94a3b8);font-size:14px;cursor:pointer">&times;</button>
       </div>
-      <div style="font-size:10px;color:#94a3b8;margin-bottom:8px">
-        Dispositivo: <strong style="color:#fff">${node.name}</strong> (${node.modelName || node.type})
+      <div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:8px">
+        Dispositivo: <strong style="color:var(--text-primary,#fff)">${node.name}</strong> (${node.modelName || node.type})
       </div>
       <div style="display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;padding-right:2px">
         ${portItemsHtml}

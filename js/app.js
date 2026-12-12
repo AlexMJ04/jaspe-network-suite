@@ -1,5 +1,64 @@
 
 // -----------------------------------------------------------------------------
+// UNIFIED THEME-AWARE CUSTOM MODALS (Replaces native alert/confirm/prompt)
+// -----------------------------------------------------------------------------
+window.jaspeModal = {
+  _open({ title = 'Jaspe Network Suite', message = '', mode = 'alert', defaultValue = '', placeholder = '', confirmText = 'Aceptar', cancelText = 'Cancelar', danger = false }) {
+    return new Promise((resolve) => {
+      document.getElementById('jaspe-unified-modal')?.remove();
+      const ov = document.createElement('div');
+      ov.id = 'jaspe-unified-modal';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.62);backdrop-filter:blur(4px);z-index:99999999;display:flex;align-items:center;justify-content:center;padding:16px;';
+      const accent = danger ? '#ef4444' : 'var(--blender-orange,#ea7600)';
+      const okBg = danger ? '#dc2626' : 'var(--blender-orange,#ea7600)';
+      ov.innerHTML = `
+        <div style="width:min(420px,92vw);background:var(--blender-dark-850,#181d24);border:1px solid var(--blender-border,#334155);border-top:3px solid ${accent};border-radius:8px;padding:18px 20px;box-shadow:0 18px 45px rgba(0,0,0,0.45);color:var(--text-primary,#f8fafc);font-family:Inter,sans-serif;">
+          <div style="font-size:14px;font-weight:700;margin-bottom:8px;color:var(--text-primary,#f8fafc)">${title}</div>
+          <p style="margin:0 0 ${mode === 'prompt' ? '10px' : '16px'} 0;font-size:12.5px;line-height:1.45;color:var(--text-secondary,#cbd5e1)">${message}</p>
+          ${mode === 'prompt' ? `<input id="jum-input" type="text" value="${String(defaultValue).replace(/"/g, '&quot;')}" placeholder="${String(placeholder).replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box;padding:8px 10px;margin-bottom:16px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-900,#0f172a);color:var(--text-primary,#f8fafc);font-size:12.5px;outline:none;">` : ''}
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            ${mode !== 'alert' ? `<button type="button" id="jum-cancel" style="padding:7px 14px;border-radius:5px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer">${cancelText}</button>` : ''}
+            <button type="button" id="jum-ok" style="padding:7px 14px;border-radius:5px;border:none;background:${okBg};color:#ffffff;font-size:12px;font-weight:700;cursor:pointer">${confirmText}</button>
+          </div>
+        </div>
+      `;
+      const cleanup = (val) => {
+        window.removeEventListener('keydown', onKey);
+        ov.remove();
+        resolve(val);
+      };
+      const inputEl = ov.querySelector('#jum-input');
+      const onKey = (e) => {
+        if (e.key === 'Escape') cleanup(mode === 'prompt' ? null : (mode === 'confirm' ? false : undefined));
+        if (e.key === 'Enter') cleanup(mode === 'prompt' ? (inputEl?.value ?? '') : true);
+      };
+      window.addEventListener('keydown', onKey);
+      ov.querySelector('#jum-cancel')?.addEventListener('click', () => cleanup(mode === 'prompt' ? null : false));
+      ov.querySelector('#jum-ok')?.addEventListener('click', () => cleanup(mode === 'prompt' ? (inputEl?.value ?? '') : true));
+      ov.addEventListener('click', (e) => {
+        if (e.target === ov) cleanup(mode === 'prompt' ? null : (mode === 'confirm' ? false : undefined));
+      });
+      document.body.appendChild(ov);
+      if (inputEl) {
+        inputEl.focus();
+        inputEl.select();
+      } else {
+        ov.querySelector('#jum-ok')?.focus();
+      }
+    });
+  },
+  alert(message, title = 'Aviso') {
+    return this._open({ title, message, mode: 'alert', confirmText: 'Entendido' });
+  },
+  confirm(message, title = 'Confirmar acción', danger = false) {
+    return this._open({ title, message, mode: 'confirm', danger });
+  },
+  prompt(message, defaultValue = '', title = 'Ingresar nombre') {
+    return this._open({ title, message, mode: 'prompt', defaultValue });
+  }
+};
+
+// -----------------------------------------------------------------------------
 // INTELLIGENT HARDWARE PROMPT PARSER (Zero Filler Words, Clean Brand + Model)
 // -----------------------------------------------------------------------------
 function cleanDeviceBrandAndModel(rawText, fallbackContext = null) {
@@ -654,7 +713,7 @@ class App {
       if (typeof this._showToast === 'function') {
         this._showToast('Límite de pestañas alcanzado: Tienes demasiadas ventanas minimizadas abiertas. Para continuar, por favor restaura o cierra alguna.', 'warning');
       } else {
-        alert('Límite de pestañas alcanzado: Tienes demasiadas ventanas minimizadas abiertas. Para continuar, por favor restaura o cierra alguna.');
+        window.jaspeModal.alert('Límite de pestañas alcanzado: Tienes demasiadas ventanas minimizadas abiertas. Para continuar, por favor restaura o cierra alguna.', 'Límite de pestañas');
       }
       overlay.classList.remove('hidden');
       overlay.style.display = '';
@@ -4895,11 +4954,11 @@ class App {
 
   initTopMenuBar() {
 
-    document.getElementById('menu-new')?.addEventListener('click', (e) => {
+    document.getElementById('menu-new')?.addEventListener('click', async (e) => {
 
       e?.preventDefault();
 
-      if (confirm('¿Crear nueva topología en blanco?')) {
+      if (await window.jaspeModal.confirm('¿Crear nueva topología en blanco? Se perderán los cambios no guardados.', 'Nueva Topología', true)) {
 
         this.saveUndoSnapshot();
 
@@ -5079,11 +5138,11 @@ class App {
 
 
 
-    document.getElementById('menu-clear')?.addEventListener('click', (e) => {
+    document.getElementById('menu-clear')?.addEventListener('click', async (e) => {
 
       e?.preventDefault();
 
-      if (confirm('¿Limpiar todos los elementos de la escena?')) {
+      if (await window.jaspeModal.confirm('¿Limpiar todos los elementos de la escena?', 'Limpiar Escena', true)) {
 
         this.saveUndoSnapshot();
 
@@ -5537,9 +5596,9 @@ class App {
 
 
 
-    document.getElementById('btn-ws-add')?.addEventListener('click', () => {
+    document.getElementById('btn-ws-add')?.addEventListener('click', async () => {
 
-      const wsName = prompt('Ingrese el nombre para el nuevo espacio de trabajo:', 'Topología de Área Local');
+      const wsName = await window.jaspeModal.prompt('Ingrese el nombre para el nuevo espacio de trabajo:', 'Topología de Área Local', 'Nuevo Espacio de Trabajo');
 
       if (wsName) {
 
@@ -8720,7 +8779,7 @@ class App {
 
             } else {
 
-              alert('Añade un router o switch para acceder a la consola Cisco IOS.');
+              window.jaspeModal.alert('Añade un router o switch para acceder a la consola Cisco IOS.', 'Consola Cisco IOS');
 
             }
 

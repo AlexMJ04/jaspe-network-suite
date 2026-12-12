@@ -424,7 +424,10 @@
     }
 
     async deleteProject(id) {
-      if (!confirm('¿Deseas eliminar este proyecto guardado?')) return;
+      const ok = window.jaspeModal
+        ? await window.jaspeModal.confirm('¿Deseas eliminar este proyecto guardado?', 'Eliminar Proyecto', true)
+        : confirm('¿Deseas eliminar este proyecto guardado?');
+      if (!ok) return;
       const projects = this.getProjects();
       const target = projects.find(p => p.id === id);
       const updated = projects.filter(p => p.id !== id);
@@ -1314,8 +1317,11 @@
 
       const btnSaveCurrent = hubEl.querySelector('#hub-btn-save-current');
       if (btnSaveCurrent) {
-        btnSaveCurrent.onclick = () => {
-          const name = prompt('Nombre para guardar este proyecto en tu Nube:', 'Diseño de Red ' + new Date().toLocaleDateString());
+        btnSaveCurrent.onclick = async () => {
+          const defName = 'Diseño de Red ' + new Date().toLocaleDateString();
+          const name = window.jaspeModal
+            ? await window.jaspeModal.prompt('Nombre para guardar este proyecto en tu Nube:', defName, 'Guardar Proyecto en la Nube')
+            : prompt('Nombre para guardar este proyecto en tu Nube:', defName);
           if (name && name.trim()) this.saveCurrentAsProject(name);
         };
       }

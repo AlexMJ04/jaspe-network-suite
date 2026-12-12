@@ -373,7 +373,7 @@
       const THREE = window.THREE;
       try {
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        renderer.setSize(1024, 1024);
+        renderer.setSize(512, 512);
         renderer.setPixelRatio(1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.setClearColor(0x000000, 0);
@@ -419,15 +419,15 @@
         holder.add(clone);
         this._offscreenScene.add(holder);
 
-        // 1. Crisp 1024x1024 Unclipped Isometric 3D snapshot for Logical Canvas 3D Mode
+        // 1. Crisp 512x512 WebP Isometric 3D snapshot (fast encode, low RAM)
         if (!this.isoSnapshotCache.has(filename)) {
-          renderer.setSize(1024, 1024);
+          renderer.setSize(512, 512);
           this._offscreenCam.aspect = 1;
           this._offscreenCam.updateProjectionMatrix();
           this._offscreenCam.position.set(1.25, 0.86, 2.22);
           this._offscreenCam.lookAt(0, 0, 0);
           renderer.render(this._offscreenScene, this._offscreenCam);
-          const dataUrl = renderer.domElement.toDataURL('image/png');
+          const dataUrl = renderer.domElement.toDataURL('image/webp', 0.92);
           const img = new Image();
           img.src = dataUrl;
           this.isoSnapshotCache.set(filename, img);
@@ -476,18 +476,21 @@
       this._preloadStarted = true;
 
       const runQueue = async () => {
-        // Preload core devices & modules gently without blocking UI thread (cables load on-demand)
+        // Preload core devices & modules gently with idle yields so UI/canvas never freezes
         const priorityFiles = ALL_GLB_FILES.filter(f => !f.startsWith('CABLE_'));
-        const concurrency = 2;
         let idx = 0;
-        const worker = async () => {
-          while (idx < priorityFiles.length) {
-            const file = priorityFiles[idx++];
-            await this.getGlbAsync(file);
-            await new Promise(r => setTimeout(r, 20));
+        const yieldIdle = () => new Promise(r => {
+          if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(() => r(), { timeout: 120 });
+          } else {
+            setTimeout(r, 60);
           }
-        };
-        await Promise.all(Array.from({ length: concurrency }, worker));
+        });
+        while (idx < priorityFiles.length) {
+          const file = priorityFiles[idx++];
+          await this.getGlbAsync(file);
+          await yieldIdle();
+        }
         window.dispatchEvent(new Event('jaspe-3d-models-ready'));
       };
 
