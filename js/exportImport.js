@@ -539,8 +539,8 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     if (t.includes('2911') || m.includes('2911')) return { ptType: 'Router', ptModel: '2911' };
     if (t.includes('1941') || m.includes('1941')) return { ptType: 'Router', ptModel: '1941' };
     if (t.includes('2811') || m.includes('2811')) return { ptType: 'Router', ptModel: '2811' };
-    if (t.includes('4331') || m.includes('4331')) return { ptType: 'Router', ptModel: 'ISR4331' };
-    if (t.includes('4321') || m.includes('4321')) return { ptType: 'Router', ptModel: 'ISR4321' };
+    if (t.includes('4331') || m.includes('4331')) return { ptType: 'Router', ptModel: '4331' };
+    if (t.includes('4321') || m.includes('4321')) return { ptType: 'Router', ptModel: '4321' };
     if (t.includes('2901') || m.includes('2901')) return { ptType: 'Router', ptModel: '2901' };
     if (t.includes('1841') || m.includes('1841')) return { ptType: 'Router', ptModel: '1841' };
     if (t.includes('router') || node.category === 'routers') return { ptType: 'Router', ptModel: '2911' };
@@ -558,104 +558,299 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
 
   static exportToPacketTracerXML(engine) {
     const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const makeUuid = (seed) => {
+      const hex = (n, len) => Math.abs(n).toString(16).padStart(len, '0').slice(-len);
+      return `{${hex(seed * 2654435761, 8)}-${hex(seed * 2246822519, 4)}-4${hex(seed * 3266489917, 3)}-a${hex(seed * 668265263, 3)}-${hex(seed * 374761393, 12)}}`;
+    };
+    const uIntercity = '{7bacd574-16ee-4752-a817-b6bcaa31ccf9}';
+    const uCity = '{9fc2ae2f-c78b-4403-95e0-2460adee32d3}';
+    const uOffice = '{7d70dd48-50c1-434e-a7be-d5e30b969a0c}';
+    const uCloset = '{f0d620da-bde5-4134-a791-7cd0e202cb06}';
+    const uRack = '{252de9de-e2c3-4eb3-9a70-20813bc668a2}';
+    const homeRackPath = `${uIntercity},${uCity},${uOffice},${uCloset}`;
+
     const devicesXml = [];
+    const rackChildrenXml = [];
     const nodeRefMap = new Map();
     let idx = 0;
     engine.nodes.forEach(n => {
-      const refId = `save-ref-id:${100000 + idx++}`;
+      idx++;
+      const refId = `save-ref-id:${1000000000 + idx}`;
+      const devUuid = makeUuid(1000 + idx);
       nodeRefMap.set(n.id, refId);
       const { ptType, ptModel } = this._mapToPacketTracerModel(n);
-      const portsXml = Object.entries(n.interfaces || {}).map(([pName, ifc]) => `
-            <PORT>
-              <TYPE>${esc(ifc.type || (pName.toLowerCase().includes('serial') ? 'eSerial' : 'eCopperFastEthernet'))}</TYPE>
-              <NAME>${esc(pName)}</NAME>
-              <IP>${esc(ifc.ip || '')}</IP>
-              <SUBNET>${esc(ifc.subnet || ifc.mask || '255.255.255.0')}</SUBNET>
-              <MACADDRESS>${esc(ifc.mac || '0000.0000.0001')}</MACADDRESS>
-              <UP_METHOD>1</UP_METHOD>
-            </PORT>`).join('');
-      const slotsXml = (n.slots || []).filter(s => s?.module).map(s => `
-            <MODULE><TYPE>${esc(s.module)}</TYPE><SLOT>${esc(s.slotId ?? 0)}</SLOT></MODULE>`).join('');
+      const isRouter = ptType === 'Router';
+      const isSwitch = ptType === 'Switch';
+
+      const portsXml = Object.entries(n.interfaces || {}).map(([pName, ifc], pIdx) => {
+        const pn = pName.toLowerCase();
+        let ptPortType = 'eCopperFastEthernet';
+        if (pn.includes('gigabit') || pn.startsWith('gi')) ptPortType = 'eCopperGigabitEthernet';
+        else if (pn.includes('serial') || pn.startsWith('se')) ptPortType = 'eSerial';
+        else if (pn.includes('console')) ptPortType = 'eConsole';
+        else if (pn.includes('aux')) ptPortType = 'eAux';
+        const mac = ifc.mac || `0010.11C2.${String(idx * 100 + pIdx).padStart(4, '0')}`;
+        const ipTag = ifc.ip ? `\n         <IP>${esc(ifc.ip)}</IP>\n         <SUBNET>${esc(ifc.subnet || ifc.mask || '255.255.255.0')}</SUBNET>` : '';
+        return `
+        <PORT>
+         <TYPE>${ptPortType}</TYPE>
+         <NAME>${esc(pName)}</NAME>
+         <POWER>true</POWER>
+         <MACADDRESS>${esc(mac)}</MACADDRESS>
+         <BIA>${esc(mac)}</BIA>${ipTag}
+         <UP_METHOD>5</UP_METHOD>
+        </PORT>`;
+      }).join('');
+
+      const expSlotsXml = (n.slots || []).filter(s => s?.module).map(s => `
+      <SLOT>
+       <TYPE>eWicSlot</TYPE>
+       <MODULE>
+        <TYPE>${esc(s.module)}</TYPE>
+        <MODEL>${esc(s.module)}</MODEL>
+       </MODULE>
+      </SLOT>`).join('');
+
+      const cfgLines = [
+        '!',
+        'version 15.1',
+        `hostname ${n.cliState?.hostname || n.name || ptModel}`,
+        '!'
+      ];
+      Object.entries(n.interfaces || {}).forEach(([pName, ifc]) => {
+        if (ifc?.ip) {
+          cfgLines.push(`interface ${pName}`);
+          cfgLines.push(` ip address ${ifc.ip} ${ifc.subnet || ifc.mask || '255.255.255.0'}`);
+          if (ifc.status !== 'DOWN') cfgLines.push(' no shutdown');
+          cfgLines.push('!');
+        }
+      });
+      cfgLines.push('end');
+      const runCfgXml = (isRouter || isSwitch)
+        ? `\n     <RUNNINGCONFIG>${cfgLines.map(l => `\n      <LINE>${esc(l)}</LINE>`).join('')}\n     </RUNNINGCONFIG>\n     <STARTUPCONFIG>${cfgLines.map(l => `\n      <LINE>${esc(l)}</LINE>`).join('')}\n     </STARTUPCONFIG>`
+        : '';
+
+      const customModelAttr = ptModel === '2960-24TT' ? ' customModel="2960 IOS15"' : ' customModel=""';
       devicesXml.push(`
-      <DEVICE>
-        <ENGINE>
-          <VERSION>8.2.1.0118</VERSION>
-          <TYPE model="${esc(ptModel)}">${esc(ptType)}</TYPE>
-          <NAME translate="true">${esc(n.name || ptModel)}</NAME>
-          <SYS_NAME>${esc(n.name || ptModel)}</SYS_NAME>
-          <SAVE_REF_ID>${refId}</SAVE_REF_ID>
-          <POWER>${n.powerOn !== false ? 'true' : 'false'}</POWER>
-          <PORTS>${portsXml}
-          </PORTS>
-          <MODULES>${slotsXml}
-          </MODULES>
-        </ENGINE>
-        <WORKSPACE>
-          <LOGICAL>
-            <X>${Math.round(n.x || 100)}</X>
-            <Y>${Math.round(n.y || 100)}</Y>
-          </LOGICAL>
-        </WORKSPACE>
-      </DEVICE>`);
+   <DEVICE>
+    <ENGINE>
+     <TYPE${customModelAttr} model="${esc(ptModel)}">${esc(ptType)}</TYPE>
+     <NAME translate="true">${esc(n.name || ptModel)}</NAME>
+     <POWER>${n.powerOn !== false ? 'true' : 'false'}</POWER>
+     <DESCRIPTION></DESCRIPTION>
+     <MODULE>
+      <TYPE>eNonRemovableModule</TYPE>
+      <MODEL/>
+      <SLOT>
+       <TYPE>eNonRemovableModule</TYPE>
+       <MODULE>
+        <TYPE>eNonRemovableModule</TYPE>
+        <MODEL/>${portsXml}
+       </MODULE>
+      </SLOT>${expSlotsXml}
+     </MODULE>${runCfgXml}
+     <SAVE_REF_ID>${refId}</SAVE_REF_ID>
+     <SYS_NAME>${esc(n.name || ptModel)}</SYS_NAME>
+    </ENGINE>
+    <WORKSPACE>
+     <LOGICAL>
+      <X>${Math.round(n.x || 100)}</X>
+      <Y>${Math.round(n.y || 100)}</Y>
+      <DEVCLUSTERID>1-1</DEVCLUSTERID>
+      <CUSTOM_IMAGE_LOGICAL></CUSTOM_IMAGE_LOGICAL>
+      <CUSTOM_IMAGE_PHYSICAL></CUSTOM_IMAGE_PHYSICAL>
+     </LOGICAL>
+     <PHYSICAL>${homeRackPath},${uRack},${devUuid}</PHYSICAL>
+    </WORKSPACE>
+   </DEVICE>`);
+
+      rackChildrenXml.push(`
+            <NODE>
+             <X>0</X>
+             <Y>0</Y>
+             <TYPE>6</TYPE>
+             <NAME translate="true">${esc(n.name || ptModel)}</NAME>
+             <SX>1</SX>
+             <SY>1</SY>
+             <W>0</W>
+             <H>0</H>
+             <D>0</D>
+             <PATH isanim="false"></PATH>
+             <UUID_STR>${devUuid}</UUID_STR>
+            </NODE>`);
     });
 
     const linksXml = (engine.links || []).map(l => {
       const ct = String(l.cableType || 'straight').toLowerCase();
+      let linkType = 'eCopper';
       let ptCable = 'eStraightThrough';
-      if (ct.includes('serial')) ptCable = 'eSerial';
+      if (ct.includes('serial')) { linkType = 'eSerial'; ptCable = 'eSerial'; }
       else if (ct.includes('cross')) ptCable = 'eCrossOver';
-      else if (ct.includes('fiber')) ptCable = 'eFiber';
-      else if (ct.includes('console')) ptCable = 'eConsole';
+      else if (ct.includes('fiber')) { linkType = 'eFiber'; ptCable = 'eFiber'; }
+      else if (ct.includes('console')) { linkType = 'eConsole'; ptCable = 'eConsole'; }
       return `
-      <LINK>
-        <TYPE>eCopper</TYPE>
-        <CABLE>
-          <TYPE>${ptCable}</TYPE>
-          <FROM>${nodeRefMap.get(l.srcNodeId) || esc(l.srcNodeId)}</FROM>
-          <PORT>${esc(l.srcPort)}</PORT>
-          <TO>${nodeRefMap.get(l.dstNodeId) || esc(l.dstNodeId)}</TO>
-          <PORT>${esc(l.dstPort)}</PORT>
-        </CABLE>
-      </LINK>`;
+   <LINK>
+    <TYPE>${linkType}</TYPE>
+    <CABLE>
+     <LENGTH>1</LENGTH>
+     <FUNCTIONAL>${l.isFaulted ? 'false' : 'true'}</FUNCTIONAL>
+     <FROM>${nodeRefMap.get(l.srcNodeId) || esc(l.srcNodeId)}</FROM>
+     <PORT>${esc(l.srcPort)}</PORT>
+     <TO>${nodeRefMap.get(l.dstNodeId) || esc(l.dstNodeId)}</TO>
+     <PORT>${esc(l.dstPort)}</PORT>
+     <TYPE>${ptCable}</TYPE>
+    </CABLE>
+   </LINK>`;
     }).join('');
 
     return `<?xml version="1.0" encoding="utf-8"?>
 <PACKETTRACER5>
-  <VERSION>9.0.0.0810</VERSION>
-  <PIXMAPBANK>
-    <IMAGE><IMAGE_PATH></IMAGE_PATH><IMAGE_CONTENT></IMAGE_CONTENT></IMAGE>
-  </PIXMAPBANK>
-  <MOVIEBANK/>
-  <NETWORK>
-    <DEVICES>${devicesXml.join('')}
-    </DEVICES>
-    <LINKS>${linksXml}
-    </LINKS>
-  </NETWORK>
-  <PHYSICALWORKSPACE>
+ <VERSION>9.0.0.0810</VERSION>
+ <PIXMAPBANK/>
+ <MOVIEBANK/>
+ <NETWORK>
+  <DEVICES>${devicesXml.join('')}
+  </DEVICES>
+  <LINKS>${linksXml}
+  </LINKS>
+ </NETWORK>
+ <SCENARIOSET>
+  <SCENARIO>
+   <NAME translate="true">Scenario 0</NAME>
+   <DESCRIPTION translate="true"/>
+  </SCENARIO>
+ </SCENARIOSET>
+ <OPTIONS>
+  <LANGUAGE>default.ptl</LANGUAGE>
+  <ANIMATION>true</ANIMATION>
+  <DISABLE_TEXT_TO_SPEECH>false</DISABLE_TEXT_TO_SPEECH>
+  <LOGICALALIGN>false</LOGICALALIGN>
+  <PHYSICALALIGN>false</PHYSICALALIGN>
+  <SOUND>false</SOUND>
+  <TELEPHONESOUND>true</TELEPHONESOUND>
+  <AUTO_LINK>true</AUTO_LINK>
+  <PORT_LABELS>true</PORT_LABELS>
+  <LINK_LIGHTS>true</LINK_LIGHTS>
+  <DEVICE_LABELS>true</DEVICE_LABELS>
+  <SHOW_DEVICE_MODEL_LABELS>true</SHOW_DEVICE_MODEL_LABELS>
+ </OPTIONS>
+ <PHYSICALWORKSPACE>
+  <HOMERACK>${homeRackPath}</HOMERACK>
+  <NODE>
+   <X>0</X>
+   <Y>0</Y>
+   <TYPE>0</TYPE>
+   <NAME translate="true">Intercity</NAME>
+   <SX>5.8072</SX>
+   <SY>5.8072</SY>
+   <W>20000</W>
+   <H>12415.8</H>
+   <D>30.48</D>
+   <PATH isanim="false">../art/Background/gGeoViewInterCity.png</PATH>
+   <CHILDREN>
     <NODE>
-      <NAME>Intercity</NAME>
-      <TYPE>0</TYPE>
-      <CHILDREN>
+     <X>200</X>
+     <Y>200</Y>
+     <TYPE>1</TYPE>
+     <NAME translate="true">Home City</NAME>
+     <SX>0.58072</SX>
+     <SY>0.58072</SY>
+     <W>2000</W>
+     <H>1238.1</H>
+     <D>30.48</D>
+     <PATH isanim="false">../art/Background/gGeoViewCity.png</PATH>
+     <CHILDREN>
+      <NODE>
+       <X>100</X>
+       <Y>100</Y>
+       <TYPE>2</TYPE>
+       <NAME translate="true">Corporate Office</NAME>
+       <SX>0.0580719</SX>
+       <SY>0.058072</SY>
+       <W>200</W>
+       <H>125.261</H>
+       <D>3.6576</D>
+       <PATH isanim="false">../art/Background/gGeoViewBuilding.png</PATH>
+       <CHILDREN>
         <NODE>
-          <NAME>Home City</NAME>
-          <TYPE>1</TYPE>
-          <CHILDREN>
-            <NODE>
-              <NAME>Corporate Office</NAME>
-              <TYPE>2</TYPE>
-              <CHILDREN>
-                <NODE>
-                  <NAME>Main Wiring Closet</NAME>
-                  <TYPE>3</TYPE>
-                </NODE>
-              </CHILDREN>
-            </NODE>
-          </CHILDREN>
+         <X>861</X>
+         <Y>300</Y>
+         <TYPE>3</TYPE>
+         <NAME translate="true">Main Wiring Closet</NAME>
+         <SX>0.2</SX>
+         <SY>0.2</SY>
+         <W>20</W>
+         <H>20</H>
+         <D>3.6576</D>
+         <PATH isanim="false">../art/Background/grid_100x100.png</PATH>
+         <CHILDREN>
+          <NODE>
+           <X>0</X>
+           <Y>0</Y>
+           <TYPE>4</TYPE>
+           <NAME translate="true">Rack</NAME>
+           <SX>1</SX>
+           <SY>1</SY>
+           <W>0</W>
+           <H>0</H>
+           <D>0</D>
+           <PATH isanim="false">../art/Background/grid_100x100.png</PATH>
+           <CHILDREN>${rackChildrenXml.join('')}
+           </CHILDREN>
+           <UUID_STR>${uRack}</UUID_STR>
+          </NODE>
+         </CHILDREN>
+         <UUID_STR>${uCloset}</UUID_STR>
         </NODE>
-      </CHILDREN>
+       </CHILDREN>
+       <UUID_STR>${uOffice}</UUID_STR>
+      </NODE>
+     </CHILDREN>
+     <UUID_STR>${uCity}</UUID_STR>
     </NODE>
-  </PHYSICALWORKSPACE>
+   </CHILDREN>
+   <UUID_STR>${uIntercity}</UUID_STR>
+  </NODE>
+  <INTERCITY_GRID><X>2000</X><Y>1241</Y><ENABLED>false</ENABLED></INTERCITY_GRID>
+  <CITY_GRID><X>200</X><Y>123</Y><ENABLED>false</ENABLED></CITY_GRID>
+  <BUILDING_GRID><X>20</X><Y>12</Y><ENABLED>false</ENABLED></BUILDING_GRID>
+  <GENERIC_CONTAINER_GRID><X>1</X><Y>1</Y><ENABLED>false</ENABLED></GENERIC_CONTAINER_GRID>
+  <GRID_COLOR>#dcdcdc</GRID_COLOR>
+  <NOTES/>
+ </PHYSICALWORKSPACE>
+ <FILTERS ARP="yes" BGP="yes" CDP="yes" DHCP="yes" DNS="yes" DTP="yes" EIGRP="yes" HTTP="yes" HTTPS="yes" ICMP="yes" OSPF="yes" RIP="yes" SSH="yes" STP="yes" TCP="yes" Telnet="yes" UDP="yes" VTP="yes"/>
+ <CLUSTERS>
+  <ROOTCLUSTER>
+   <NAME translate="true">Root</NAME>
+   <CLUSTERID>1-1</CLUSTERID>
+   <CLUSTER_BG_IMAGE isanim="false"></CLUSTER_BG_IMAGE>
+   <CLUSTER_EMBEDDED_BG_IMAGE></CLUSTER_EMBEDDED_BG_IMAGE>
+   <CLUSTER_ICON_IMAGE isOriginalSize="false"></CLUSTER_ICON_IMAGE>
+   <TILED_BG>false</TILED_BG>
+  </ROOTCLUSTER>
+ </CLUSTERS>
+ <LINES/>
+ <RECTANGLES/>
+ <ELLIPSES/>
+ <POLYGONS/>
+ <USER_PROFILE>
+  <NAME>Guest</NAME>
+  <EMAIL></EMAIL>
+  <ADDITIONAL_INFO></ADDITIONAL_INFO>
+ </USER_PROFILE>
+ <MULTIUSER>
+  <NAME></NAME>
+  <ALLOWREMOTESAVING>true</ALLOWREMOTESAVING>
+  <ALWAYSLISTENATSTARTUP>false</ALWAYSLISTENATSTARTUP>
+  <SHOW_CONNECTED_PORT_NAMES>true</SHOW_CONNECTED_PORT_NAMES>
+  <MU_PEERS/>
+ </MULTIUSER>
+ <GEOVIEW_GRAPHICSITEMS/>
+ <SCRIPT_MODULE_MANAGER><SCRIPT_MODULES/></SCRIPT_MODULE_MANAGER>
+ <CODE_TESTING/>
+ <COMMAND_LOGS/>
+ <CEPS/>
+ <EXT_PORT_MGR/>
 </PACKETTRACER5>`;
   }
 

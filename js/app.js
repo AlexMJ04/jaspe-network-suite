@@ -9292,8 +9292,13 @@ class App {
     if (devWin) {
       const winPowerBtn = devWin.get('btn-hw-power-toggle');
       if (winPowerBtn) devWin.updatePowerButtonState(winPowerBtn);
-      const has3dActive = Boolean(devWin.root?.querySelector('.jaspe-phys3d-host'));
-      if (!isTickOnly && !has3dActive) devWin.renderPhysical();
+      const fpEl = devWin.get('hw-faceplate-graphic');
+      const has3dActive = Boolean(devWin.root?.querySelector('.phys3d-stage, .phys3d-canvas-host, .jaspe-phys3d-host'));
+      if (has3dActive) {
+        fpEl?._applyPowerSwitchAnim?.();
+      } else if (!isTickOnly) {
+        devWin.renderPhysical();
+      }
     }
 
     const hwPower = isSelected ? document.getElementById('btn-hw-power-toggle') : null;

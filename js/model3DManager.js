@@ -929,7 +929,7 @@
       faceplateEl.style.width = '100%';
       faceplateEl.innerHTML = `
         <div class="phys3d-stage" style="position:relative;width:100%;height:340px;border-radius:8px;overflow:hidden;border:1px solid var(--blender-border,#334155);background:radial-gradient(circle at 50% 35%, var(--blender-dark-700,#1e293b) 0%, var(--blender-dark-900,#0b101b) 100%);display:flex;flex-direction:column;">
-          <div class="phys3d-canvas-host" style="flex:1;position:relative;width:100%;height:100%;cursor:default;"></div>
+          <div class="phys3d-canvas-host" style="flex:1;position:relative;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;"></div>
 
           <!-- Flip Front/Rear Button (adapts to Light & Dark themes, matches app SVG palette) -->
           <button type="button" class="phys3d-flip-btn" title="Voltear vista Frontal / Trasera" style="position:absolute;top:10px;right:10px;z-index:15;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:6px;border:1px solid var(--blender-border,#475569);background:var(--blender-dark-800,#1e293b);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,0.25);">
@@ -1035,16 +1035,20 @@
             const isOn = Boolean(node.powerOn) || node.bootState === 'booting';
             // 1. Rocker switches (Routers, Switches, Servers, etc.): smoothly tilt up/down matching I (ON) / O (OFF)
             rockerPivots.forEach(pp => {
-              pp.userData.targetRotX = isOn ? -0.62 : 0.62;
+              const dirSign = pp.userData.isRearSide ? 1 : -1;
+              pp.userData.targetRotX = (isOn ? 0.48 : -0.48) * dirSign;
               if (!pp.userData._initialized) {
                 pp.rotation.x = pp.userData.targetRotX;
                 pp.userData._initialized = true;
               }
             });
             rockerMeshes.forEach(pm => {
-              if (pm.material && pm.material.emissive) {
-                pm.material.emissive.setHex(isOn ? 0xdc2626 : 0x3b0a0a);
-                pm.material.emissiveIntensity = isOn ? 0.65 : 0.10;
+              if (pm.material) {
+                if (pm.material.color) pm.material.color.setHex(isOn ? 0xef4444 : 0x7f1d1d);
+                if (pm.material.emissive) {
+                  pm.material.emissive.setHex(isOn ? 0xdc2626 : 0x2a0606);
+                  pm.material.emissiveIntensity = isOn ? 0.72 : 0.08;
+                }
               }
             });
             // 2. Simple/circular power buttons (PC, Laptop, etc.): Blue when ON, Red when OFF
@@ -1107,6 +1111,7 @@
             const rockerPivot = new THREE.Group();
             rockerPivot.name = 'Power_Switch_RockerPivot';
             rockerPivot.position.copy(localCenter);
+            rockerPivot.userData.isRearSide = (worldCenter.z < 0);
             o.parent.add(rockerPivot);
             rockerPivot.updateMatrixWorld(true);
             rockerPivot.attach(o);
@@ -1239,18 +1244,21 @@
           if (flipLbl) flipLbl.textContent = isRearView ? 'Ver Parte Frontal' : 'Ver Parte Trasera';
         });
 
-        // Mouse Pan when zoomed + Cable Drag-to-Port + Direct click interaction
+        // Mouse/Pointer Pan (works at any zoom on ALL devices) + Cable Drag-to-Port + Direct click interaction
         let isPanning = false;
+        let activePointerId = null;
         let draggingCablePort = null;
         let movedDist = 0;
         let lastMouseX = 0;
         let lastMouseY = 0;
 
-        canvasHost.addEventListener('mousedown', (ev) => {
-          if (ev.button !== 0) return;
+        const onPointerDown = (ev) => {
+          if (ev.button !== 0 && ev.button !== 1) return;
           ev.preventDefault();
           ev.stopPropagation();
-          const hitInfo = classifyHit(ev);
+          activePointerId = ev.pointerId;
+          try { canvasHost.setPointerCapture(ev.pointerId); } catch (_) { }
+          const hitInfo = ev.button === 0 ? classifyHit(ev) : null;
           if (hitInfo?.kind === 'cable') {
             draggingCablePort = hitInfo.portName;
             movedDist = 0;
@@ -1264,9 +1272,9 @@
           lastMouseX = ev.clientX;
           lastMouseY = ev.clientY;
           canvasHost.style.cursor = 'grabbing';
-        });
+        };
 
-        const onWinMouseMove = (ev) => {
+        const onPointerMove = (ev) => {
           if (draggingCablePort) {
             movedDist += Math.hypot(ev.clientX - lastMouseX, ev.clientY - lastMouseY);
             lastMouseX = ev.clientX;
@@ -1279,19 +1287,26 @@
             movedDist += Math.hypot(dx, dy);
             lastMouseX = ev.clientX;
             lastMouseY = ev.clientY;
-            if (zoomLevel >= 0.98) {
-              const panSpeed = 0.0028 / Math.max(0.85, zoomLevel);
-              panX = Math.max(-1.45, Math.min(1.45, panX - dx * panSpeed));
-              panY = Math.max(-0.85, Math.min(0.85, panY + dy * panSpeed));
-              faceplateEl._viewState.panX = panX;
-              faceplateEl._viewState.panY = panY;
-              camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
-              camera.lookAt(panX, panY, 0);
-            }
+            const rect = renderer.domElement.getBoundingClientRect();
+            const camZ = baseZ / Math.max(0.85, zoomLevel);
+            const visH = 2 * camZ * Math.tan((camera.fov * Math.PI) / 360);
+            const visW = visH * (rect.width / Math.max(1, rect.height));
+            const speedX = (visW / Math.max(1, rect.width)) * 1.15;
+            const speedY = (visH / Math.max(1, rect.height)) * 1.15;
+            panX = Math.max(-1.60, Math.min(1.60, panX - dx * speedX));
+            panY = Math.max(-0.95, Math.min(0.95, panY + dy * speedY));
+            faceplateEl._viewState.panX = panX;
+            faceplateEl._viewState.panY = panY;
+            camera.position.set(panX, 0.08 + panY, camZ);
+            camera.lookAt(panX, panY, 0);
           }
         };
 
-        const onWinMouseUp = (ev) => {
+        const onPointerUp = (ev) => {
+          if (activePointerId !== null) {
+            try { canvasHost.releasePointerCapture(activePointerId); } catch (_) { }
+            activePointerId = null;
+          }
           if (draggingCablePort && movedDist > 8) {
             const srcPort = draggingCablePort;
             draggingCablePort = null;
@@ -1383,18 +1398,22 @@
           }
           draggingCablePort = null;
           isPanning = false;
-          if (canvasHost.isConnected) canvasHost.style.cursor = 'default';
+          if (canvasHost.isConnected) canvasHost.style.cursor = 'grab';
         };
 
-        window.addEventListener('mousemove', onWinMouseMove);
-        window.addEventListener('mouseup', onWinMouseUp);
+        canvasHost.addEventListener('pointerdown', onPointerDown);
+        canvasHost.addEventListener('pointermove', onPointerMove);
+        canvasHost.addEventListener('pointerup', onPointerUp);
+        canvasHost.addEventListener('pointercancel', onPointerUp);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
 
         canvasHost.addEventListener('mousemove', (ev) => {
           if (isPanning || !hoverHint) return;
           const hitInfo = classifyHit(ev);
           if (!hitInfo) {
             hoverHint.style.opacity = '0';
-            canvasHost.style.cursor = 'default';
+            canvasHost.style.cursor = 'grab';
             return;
           }
           canvasHost.style.cursor = 'pointer';
@@ -1481,13 +1500,13 @@
           const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
           const prevZoom = zoomLevel;
           zoomLevel = Math.max(0.85, Math.min(1.70, zoomLevel - e.deltaY * 0.0018));
-          if (zoomLevel <= 1.02) {
+          if (zoomLevel <= 0.90) {
             panX = 0;
             panY = 0;
           } else {
             const deltaFactor = (zoomLevel - prevZoom) * 0.32;
-            panX = Math.max(-0.95, Math.min(0.95, panX + nx * deltaFactor));
-            panY = Math.max(-0.55, Math.min(0.55, panY + ny * deltaFactor));
+            panX = Math.max(-1.60, Math.min(1.60, panX + nx * deltaFactor));
+            panY = Math.max(-0.95, Math.min(0.95, panY + ny * deltaFactor));
           }
           faceplateEl._viewState.zoomLevel = zoomLevel;
           faceplateEl._viewState.panX = panX;
@@ -1546,8 +1565,12 @@
         faceplateEl._jaspePhys3dCleanup = () => {
           if (animId) cancelAnimationFrame(animId);
           canvasHost.removeEventListener('wheel', onWheel);
-          window.removeEventListener('mousemove', onWinMouseMove);
-          window.removeEventListener('mouseup', onWinMouseUp);
+          canvasHost.removeEventListener('pointerdown', onPointerDown);
+          canvasHost.removeEventListener('pointermove', onPointerMove);
+          canvasHost.removeEventListener('pointerup', onPointerUp);
+          canvasHost.removeEventListener('pointercancel', onPointerUp);
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
           window.removeEventListener('keydown', onKeyDown);
           resizeObs?.disconnect?.();
           try { renderer?.forceContextLoss?.(); } catch (_) { }
