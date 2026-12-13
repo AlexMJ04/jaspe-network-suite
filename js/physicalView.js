@@ -1478,19 +1478,28 @@ class PhysicalViewRenderer {
             unitMeshes.push(unitGroup);
           }));
 
-          // Helper to mount an authentic Blender GLB plug head (with Cable_Tail hidden) on any rack port!
+          // Shared material cache by color for high FPS in Rack 3D
+          const sharedCableMats = new Map();
+          const getCableMat = (hex) => {
+            if (!sharedCableMats.has(hex)) {
+              sharedCableMats.set(hex, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.15 }));
+            }
+            return sharedCableMats.get(hex);
+          };
+
+          // Helper to mount an authentic Blender GLB plug head scaled 1:1 with Physical 3D proportions!
           const rj45PlugTemplate = window.Model3DManager ? await window.Model3DManager.getGlbAsync('CABLE_STRAIGHT_DOWN.glb') : null;
           const serialPlugTemplate = window.Model3DManager ? await window.Model3DManager.getGlbAsync('CABLE_SERIAL_DTE_DOWN.glb') : null;
           const attachRealRackPlug = (worldPos, isRear, isSerial, tintHex) => {
             const tpl = isSerial ? serialPlugTemplate : rj45PlugTemplate;
             if (!tpl) return;
             const plug = tpl.clone(true);
+            const tintMat = tintHex ? getCableMat(tintHex) : null;
             plug.traverse(o => {
               if (o.isMesh && /Cable_Tail/i.test(o.name || '')) {
                 o.visible = false;
-              } else if (o.isMesh && o.material && tintHex && /BootHood|SnagHood|SR_/i.test(o.name || '')) {
-                o.material = o.material.clone();
-                o.material.color.setHex(tintHex);
+              } else if (o.isMesh && tintMat && /BootHood|SnagHood|SR_/i.test(o.name || '')) {
+                o.material = tintMat;
               }
             });
             if (isRear) plug.rotation.y = Math.PI;
@@ -1501,7 +1510,8 @@ class PhysicalViewRenderer {
             });
             if (pb.isEmpty()) return;
             const ps = pb.getSize(new THREE.Vector3());
-            const targetW = isSerial ? 0.011 : 0.0068;
+            // Exact 1:1 ratio with Physical 3D (relative to device width inside rack)
+            const targetW = exactInnerW * (isSerial ? 0.036 : 0.023);
             const sc = targetW / (Math.max(ps.x, 0.001));
             plug.scale.setScalar(sc);
             plug.updateMatrixWorld(true);
@@ -1515,7 +1525,7 @@ class PhysicalViewRenderer {
             plug.position.set(
               worldPos.x - nc.x,
               worldPos.y - nc.y,
-              worldPos.z + zDir * (ns.z * 0.35) - nc.z
+              worldPos.z + zDir * (ns.z * 0.42) - nc.z
             );
             scene.add(plug);
           };
@@ -1545,7 +1555,7 @@ class PhysicalViewRenderer {
             else if (ct.includes('cross')) cableColor = 0xf97316;
             else if (ct.includes('console')) cableColor = 0x38bdf8;
 
-            const laneZ = 0.026 + (lane % 4) * 0.004;
+            const laneZ = 0.022 + (lane % 4) * 0.003;
             const zOffA = endA.isRear ? -laneZ : laneZ;
             const zOffB = endB.isRear ? -laneZ : laneZ;
             const p0 = endA.pos.clone();
@@ -1555,10 +1565,10 @@ class PhysicalViewRenderer {
 
             const pts = [p0, p1];
             if (endA.isRear !== endB.isRear) {
-              // Route around the side cable-management channel strictly OUTSIDE device chassis edges
+              // Strictly INSIDE the cabinet side walls (<= 0.435 * exactInnerW) so cables never pierce side panels
               const cabCenterX = fitCenter.x + endA.cabIdx * cabinetSpacing;
               const useRightSide = ((p0.x + pEnd.x) * 0.5) >= cabCenterX;
-              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.48 + (lane % 3) * 0.0028) : (-exactInnerW * 0.48 - (lane % 3) * 0.0028));
+              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.43 - (lane % 3) * 0.0022) : (-exactInnerW * 0.43 + (lane % 3) * 0.0022));
               const midY = (p0.y + pEnd.y) * 0.5;
               pts.push(new THREE.Vector3(channelX, p0.y, p1.z));
               pts.push(new THREE.Vector3(channelX, midY, fitCenter.z));
@@ -1567,20 +1577,15 @@ class PhysicalViewRenderer {
               // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth outward arc
               const midX = (p1.x + pPreEnd.x) * 0.5;
               const midY = (p1.y + pPreEnd.y) * 0.5;
-              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.014 : Math.max(p1.z, pPreEnd.z) + 0.014);
+              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.012 : Math.max(p1.z, pPreEnd.z) + 0.012);
               pts.push(new THREE.Vector3(midX, midY, archZ));
             }
             pts.push(pPreEnd, pEnd);
 
             const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
-            const radius = isSerial ? 0.0013 : 0.00095;
-            const tubeGeo = new THREE.TubeGeometry(curve, 30, radius, 8, false);
-            const tubeMat = new THREE.MeshStandardMaterial({
-              color: cableColor,
-              roughness: 0.45,
-              metalness: 0.15
-            });
-            scene.add(new THREE.Mesh(tubeGeo, tubeMat));
+            const radius = isSerial ? 0.0012 : 0.00085;
+            const tubeGeo = new THREE.TubeGeometry(curve, 16, radius, 5, false);
+            scene.add(new THREE.Mesh(tubeGeo, getCableMat(cableColor)));
 
             // Authentic Blender GLB plug heads at both ends
             attachRealRackPlug(p0, endA.isRear, isSerial, cableColor);
@@ -1607,9 +1612,9 @@ class PhysicalViewRenderer {
           externalByCab.forEach((items, cIdx) => {
             if (items.length === 0) return;
             const cabCenterX = fitCenter.x + cIdx * cabinetSpacing;
-            // Place external green bundle on the opposite side (left) or clean outer lane so it never crosses blue inter-device cables
-            const trunkX = cabCenterX - exactInnerW * 0.475;
-            const trunkZ = fitCenter.z + exactInnerD * 0.12;
+            // Place external green bundle strictly inside left internal channel so it never pierces side wall
+            const trunkX = cabCenterX - exactInnerW * 0.43;
+            const trunkZ = fitCenter.z + exactInnerD * 0.10;
             let minTrunkY = rackRoofY;
 
             items.forEach((item, idx) => {
@@ -1623,12 +1628,12 @@ class PhysicalViewRenderer {
 
               // Arrange cables tightly in concentric rings inside a cylindrical bundle
               const angle = idx * 2.39996;
-              const ringR = items.length === 1 ? 0 : Math.min(0.0040, 0.0013 * Math.sqrt(idx + 1));
+              const ringR = items.length === 1 ? 0 : Math.min(0.0036, 0.0012 * Math.sqrt(idx + 1));
               const bx = trunkX + Math.cos(angle) * ringR;
               const bz = trunkZ + Math.sin(angle) * ringR;
 
               const p0 = info.pos.clone();
-              const zOff = info.isRear ? -0.028 : 0.028;
+              const zOff = info.isRear ? -0.024 : 0.024;
               const p1 = p0.clone().add(new THREE.Vector3(0, 0, zOff));
               // Clear the chassis completely horizontally BEFORE turning back into the vertical bundle
               const pClearSide = new THREE.Vector3(bx, p0.y, p1.z);
@@ -1637,9 +1642,8 @@ class PhysicalViewRenderer {
               if (pJoin.y < minTrunkY) minTrunkY = pJoin.y;
 
               const curve = new THREE.CatmullRomCurve3([p0, p1, pClearSide, pJoin, pTop], false, 'catmullrom', 0.15);
-              const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.00095, 6, false);
-              const tubeMat = new THREE.MeshStandardMaterial({ color: cableColor, roughness: 0.45, metalness: 0.15 });
-              scene.add(new THREE.Mesh(tubeGeo, tubeMat));
+              const tubeGeo = new THREE.TubeGeometry(curve, 16, 0.00085, 5, false);
+              scene.add(new THREE.Mesh(tubeGeo, getCableMat(cableColor)));
 
               // Authentic Blender GLB plug head at the port
               attachRealRackPlug(p0, info.isRear, info.isSerial, cableColor);

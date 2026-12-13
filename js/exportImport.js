@@ -106,6 +106,73 @@ class ExportImportManager {
         if (n.dhcpSnooping) n.dhcpSnooping.trustedPorts = toSet(n.dhcpSnooping.trustedPorts);
         if (n.arpInspection) n.arpInspection.vlans = toSet(n.arpInspection.vlans);
         if (n.cryptoConfig) n.cryptoConfig.transformSets = toMap(n.cryptoConfig.transformSets);
+
+        // Reconstruct missing expansion slots & installed modules from existing interfaces
+        // so loaded topologies always show HWIC-2T, HWIC-4ESW, WIC-1T, etc. in Physical & Rack 3D!
+        const tLower = String(n.type || '').toLowerCase();
+        const isRouter = n.category === 'routers' || tLower.includes('router');
+        const isSwitch = n.category === 'switches' || tLower.includes('switch');
+        const isPC = tLower === 'pc' || tLower.includes('desktop');
+        if (!Array.isArray(n.slots) || n.slots.length === 0) {
+          if (isRouter) {
+            n.slots = [
+              { slotId: 0, name: 'Slot 0 (EHWIC 0)', module: null, moduleName: null, interfaces: [] },
+              { slotId: 1, name: 'Slot 1 (EHWIC 1)', module: null, moduleName: null, interfaces: [] },
+              { slotId: 2, name: 'Slot 2 (EHWIC 2)', module: null, moduleName: null, interfaces: [] },
+              { slotId: 3, name: 'Slot 3 (EHWIC 3)', module: null, moduleName: null, interfaces: [] }
+            ];
+          } else if (isSwitch) {
+            n.slots = [
+              { slotId: 0, name: 'Uplink Bay 1 (SFP 1)', module: null, moduleName: null, interfaces: [] },
+              { slotId: 1, name: 'Uplink Bay 2 (SFP 2)', module: null, moduleName: null, interfaces: [] }
+            ];
+          } else if (isPC) {
+            n.slots = [
+              { slotId: 0, name: 'Slot 0 (PCIe 0)', module: null, moduleName: null, interfaces: [] },
+              { slotId: 1, name: 'Slot 1 (PCIe 1)', module: null, moduleName: null, interfaces: [] },
+              { slotId: 2, name: 'Slot 2 (PCIe 2)', module: null, moduleName: null, interfaces: [] }
+            ];
+          }
+        }
+        if (isRouter && Array.isArray(n.slots)) {
+          const ifaceKeys = Object.keys(n.interfaces || {});
+          for (let sIdx = 0; sIdx < n.slots.length; sIdx++) {
+            const slot = n.slots[sIdx];
+            if (!slot) continue;
+            const slotSerials = ifaceKeys.filter(k => new RegExp(`^Serial0\\/${sIdx}\\/\\d+$`, 'i').test(k)).sort();
+            const slotFa = ifaceKeys.filter(k => new RegExp(`^FastEthernet0\\/${sIdx}\\/\\d+$`, 'i').test(k)).sort();
+            const slotGe = ifaceKeys.filter(k => new RegExp(`^GigabitEthernet0\\/${sIdx}\\/\\d+$`, 'i').test(k)).sort();
+            if (!slot.module) {
+              if (slotSerials.length >= 2) {
+                slot.module = 'HWIC-2T';
+                slot.moduleName = 'HWIC-2T (2-Port Serial WAN)';
+                slot.interfaces = slotSerials;
+                slot._addedPorts = slotSerials;
+              } else if (slotSerials.length === 1) {
+                slot.module = 'WIC-1T';
+                slot.moduleName = 'WIC-1T (1-Port Serial WAN)';
+                slot.interfaces = slotSerials;
+                slot._addedPorts = slotSerials;
+              } else if (slotFa.length >= 2) {
+                slot.module = 'HWIC-4ESW';
+                slot.moduleName = 'HWIC-4ESW (4-Port FastEthernet Switch)';
+                slot.interfaces = slotFa;
+                slot._addedPorts = slotFa;
+              } else if (slotGe.length >= 1) {
+                slot.module = 'HWIC-1GE-SFP';
+                slot.moduleName = 'HWIC-1GE-SFP (Gigabit SFP)';
+                slot.interfaces = slotGe;
+                slot._addedPorts = slotGe;
+              }
+            } else if ((!slot._addedPorts || slot._addedPorts.length === 0) && (!slot.interfaces || slot.interfaces.length === 0)) {
+              const matched = [...slotSerials, ...slotFa, ...slotGe];
+              if (matched.length > 0) {
+                slot.interfaces = matched;
+                slot._addedPorts = matched;
+              }
+            }
+          }
+        }
         engine.nodes.set(n.id, n);
       });
       window.Model3DManager?.warmSnapshotsForNodes?.(engine.nodes.values());
@@ -561,6 +628,30 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     <LINKS>${linksXml}
     </LINKS>
   </NETWORK>
+  <PHYSICALWORKSPACE>
+    <NODE>
+      <NAME>Intercity</NAME>
+      <TYPE>0</TYPE>
+      <CHILDREN>
+        <NODE>
+          <NAME>Home City</NAME>
+          <TYPE>1</TYPE>
+          <CHILDREN>
+            <NODE>
+              <NAME>Corporate Office</NAME>
+              <TYPE>2</TYPE>
+              <CHILDREN>
+                <NODE>
+                  <NAME>Main Wiring Closet</NAME>
+                  <TYPE>3</TYPE>
+                </NODE>
+              </CHILDREN>
+            </NODE>
+          </CHILDREN>
+        </NODE>
+      </CHILDREN>
+    </NODE>
+  </PHYSICALWORKSPACE>
 </PACKETTRACER5>`;
   }
 
@@ -575,11 +666,15 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
         writer.write(xmlBytes);
         writer.close();
         const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
-        // Standard PT 4-byte big-endian uncompressed length header + zlib stream
-        const out = new Uint8Array(4 + compressed.length);
-        const dv = new DataView(out.buffer);
+        // Standard PT5 qCompress (4-byte big-endian uncompressed length + zlib stream) + positional XOR obfuscation
+        const qComp = new Uint8Array(4 + compressed.length);
+        const dv = new DataView(qComp.buffer);
         dv.setUint32(0, xmlBytes.length, false);
-        out.set(compressed, 4);
+        qComp.set(compressed, 4);
+        const out = new Uint8Array(qComp.length);
+        for (let i = 0; i < qComp.length; i++) {
+          out[i] = qComp[i] ^ ((qComp.length - i) & 0xff);
+        }
         return new Blob([out], { type: 'application/octet-stream' });
       } catch (e) {
         console.warn('[ExportPKT] CompressionStream fallback to XML:', e);

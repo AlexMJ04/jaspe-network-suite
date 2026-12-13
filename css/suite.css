@@ -2224,3 +2224,71 @@ body.theme-light-mode .cfg-ios-footer span {
   flex-wrap: nowrap !important;
   overflow: hidden;
 }
+
+
+/* ==========================================================================
+   GLOBAL LIGHT-THEME CONTRAST & ACTIVE WIFI RF BUTTON FIXES
+   ========================================================================== */
+/* 1. Active Wi-Fi RF button matches 2D/3D active filled blue */
+#tb-wifi-coverage.active,
+body.theme-light-mode #tb-wifi-coverage.active {
+  background: #2563eb !important;
+  border-color: #1d4ed8 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35), 0 2px 8px rgba(37, 99, 235, 0.35) !important;
+}
+#tb-wifi-coverage.active svg,
+#tb-wifi-coverage.active span {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* 2. 2D Rack Cabinet (.rack-cabinet-frame) & Office Floorplan (.office-floorplan-container) crisp light text on dark chassis */
+body.theme-light-mode .rack-cabinet-frame,
+body.theme-light-mode .rack-cabinet-frame h3,
+body.theme-light-mode .rack-cabinet-frame .rack-cabinet-title,
+body.theme-light-mode .rack-cabinet-frame .rack-cabinet-title *,
+body.theme-light-mode .rack-cabinet-frame .rack-unit-label,
+body.theme-light-mode .rack-cabinet-frame .rack-chassis,
+body.theme-light-mode .rack-cabinet-frame .rack-chassis *,
+body.theme-light-mode .rack-cabinet-frame strong,
+body.theme-light-mode .rack-cabinet-frame span {
+  color: #f8fafc !important;
+}
+
+body.theme-light-mode .office-floorplan-container,
+body.theme-light-mode .office-floorplan-container h3,
+body.theme-light-mode .office-floorplan-container h4,
+body.theme-light-mode .office-floorplan-container strong,
+body.theme-light-mode .office-floorplan-container span,
+body.theme-light-mode .office-floorplan-container button,
+body.theme-light-mode .office-floorplan-container .floorplan-dev-card,
+body.theme-light-mode .office-floorplan-container .floorplan-dev-card * {
+  color: #f8fafc !important;
+}
+
+/* 3. Right Inspector Power ON/OFF high-contrast text in Light Theme */
+body.theme-light-mode #prop-btn-power.active,
+body.theme-light-mode #btn-hw-power-toggle.active {
+  background-color: #bbf7d0 !important;
+  border-color: #15803d !important;
+  color: #052e16 !important;
+  font-weight: 800 !important;
+}
+body.theme-light-mode #prop-btn-power:not(.active),
+body.theme-light-mode #btn-hw-power-toggle:not(.active) {
+  background-color: #fecaca !important;
+  border-color: #b91c1c !important;
+  color: #450a0a !important;
+  font-weight: 800 !important;
+}
+
+/* 4. Diagnostics error counter badge high contrast in Light Theme */
+body.theme-light-mode #error-count-badge,
+#error-count-badge.danger-badge {
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  border: 1px solid #991b1b !important;
+}

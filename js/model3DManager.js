@@ -790,11 +790,11 @@
 
         const faultPullOutZ = (isFaulted && direction === 'down') ? (mSize.z * 0.16) : 0;
         const faultDropY = (isFaulted && direction === 'down') ? (mSize.y * 0.08) : 0;
-        // Anchor Z directly on the actual port Z (pos.z) so recessed PC/Laptop I/O ports never float behind the case
+        // Anchor Z on the actual port Z (pos.z) with aesthetic outward protrusion so plug body & clip remain clearly visible
         const anchorZ = Number.isFinite(pos.z) ? pos.z : (isRear ? modelBounds.min.z : modelBounds.max.z);
         const plugZ = isRear
-          ? (anchorZ - (nb.max.z - nb.min.z) * (isSerialCable ? 0.16 : 0.22) - faultPullOutZ)
-          : (anchorZ + (nb.max.z - nb.min.z) * (isSerialCable ? 0.16 : 0.22) + faultPullOutZ);
+          ? (anchorZ - (nb.max.z - nb.min.z) * (isSerialCable ? 0.36 : 0.42) - faultPullOutZ)
+          : (anchorZ + (nb.max.z - nb.min.z) * (isSerialCable ? 0.36 : 0.42) + faultPullOutZ);
         cClone.position.set(
           pos.x - headCenter.x + (isFaulted ? 0.015 : 0),
           pos.y - headCenter.y - faultDropY,
@@ -1030,16 +1030,21 @@
           const rockerMeshes = [];
           const simpleBtnMeshes = [];
           const slotBoxes = [];
+          faceplateEl._rockerPivots = rockerPivots;
           const applyPowerSwitchState = () => {
             const isOn = Boolean(node.powerOn) || node.bootState === 'booting';
-            // 1. Rocker switches (Routers, Switches, Servers, etc.): tilt up/down matching I (ON) / O (OFF)
+            // 1. Rocker switches (Routers, Switches, Servers, etc.): smoothly tilt up/down matching I (ON) / O (OFF)
             rockerPivots.forEach(pp => {
-              pp.rotation.x = isOn ? -0.45 : 0.45;
+              pp.userData.targetRotX = isOn ? -0.62 : 0.62;
+              if (!pp.userData._initialized) {
+                pp.rotation.x = pp.userData.targetRotX;
+                pp.userData._initialized = true;
+              }
             });
             rockerMeshes.forEach(pm => {
               if (pm.material && pm.material.emissive) {
-                pm.material.emissive.setHex(isOn ? 0x16a34a : 0x7f1d1d);
-                pm.material.emissiveIntensity = isOn ? 0.50 : 0.14;
+                pm.material.emissive.setHex(isOn ? 0xdc2626 : 0x3b0a0a);
+                pm.material.emissiveIntensity = isOn ? 0.65 : 0.10;
               }
             });
             // 2. Simple/circular power buttons (PC, Laptop, etc.): Blue when ON, Red when OFF
@@ -1235,6 +1240,7 @@
 
         canvasHost.addEventListener('mousedown', (ev) => {
           if (ev.button !== 0) return;
+          ev.preventDefault();
           const hitInfo = classifyHit(ev);
           if (hitInfo?.kind === 'cable') {
             draggingCablePort = hitInfo.portName;
@@ -1248,7 +1254,7 @@
           movedDist = 0;
           lastMouseX = ev.clientX;
           lastMouseY = ev.clientY;
-          if (zoomLevel > 1.05) canvasHost.style.cursor = 'grabbing';
+          if (zoomLevel >= 1.0) canvasHost.style.cursor = 'grabbing';
         });
 
         const onWinMouseMove = (ev) => {
@@ -1264,10 +1270,10 @@
             movedDist += Math.hypot(dx, dy);
             lastMouseX = ev.clientX;
             lastMouseY = ev.clientY;
-            if (zoomLevel > 1.02) {
-              const panSpeed = 0.0022 / zoomLevel;
-              panX = Math.max(-0.95, Math.min(0.95, panX - dx * panSpeed));
-              panY = Math.max(-0.55, Math.min(0.55, panY + dy * panSpeed));
+            if (zoomLevel >= 0.98) {
+              const panSpeed = 0.0028 / Math.max(0.85, zoomLevel);
+              panX = Math.max(-1.45, Math.min(1.45, panX - dx * panSpeed));
+              panY = Math.max(-0.85, Math.min(0.85, panY + dy * panSpeed));
               faceplateEl._viewState.panX = panX;
               faceplateEl._viewState.panY = panY;
               camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
@@ -1505,6 +1511,13 @@
           }
           animId = requestAnimationFrame(animate);
           pivot.rotation.y += (targetRotY - pivot.rotation.y) * 0.18;
+          if (Array.isArray(faceplateEl._rockerPivots)) {
+            faceplateEl._rockerPivots.forEach(pp => {
+              if (typeof pp.userData?.targetRotX === 'number') {
+                pp.rotation.x += (pp.userData.targetRotX - pp.rotation.x) * 0.25;
+              }
+            });
+          }
           if (isFlipping) {
             const rotDiff = Math.abs(targetRotY - pivot.rotation.y);
             const pullFactor = Math.min(1, rotDiff / (Math.PI * 0.5));
