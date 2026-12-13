@@ -1164,13 +1164,12 @@
             return { kind: 'power', localHitPt };
           }
 
-          // 3. Exact Expansion Bay mesh hit OR expanded slotBox hit (EHWIC_0..3, SFP_EXP_1..2, PCIe_Cover_0..2)
+          // 3. Exact Expansion Bay mesh hit (EHWIC_0..3, SFP_EXP_1..2, PCIe_Cover_0..2)
           const mEhwic = meshName.match(/^EHWIC_(\d+)/i);
           const mSfp = meshName.match(/^SFP_EXP_(\d+)/i);
           const mPcie = meshName.match(/^PCIe_(?:Cover|Vent)_(\d+)/i);
-          const boxSlotHit = (!mEhwic && !mSfp && !mPcie) ? slotBoxes.find(sb => sb.box.containsPoint(localHitPt)) : null;
-          if (mEhwic || mSfp || mPcie || boxSlotHit) {
-            const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : (mPcie ? parseInt(mPcie[1], 10) : boxSlotHit.sIdx));
+          if (mEhwic || mSfp || mPcie) {
+            const sIdx = mEhwic ? parseInt(mEhwic[1], 10) : (mSfp ? parseInt(mSfp[1], 10) - 1 : parseInt(mPcie[1], 10));
             if (slots[sIdx]) {
               return slots[sIdx].module
                 ? { kind: 'installed_module', slot: slots[sIdx], slotIdx: sIdx, localHitPt }
@@ -1178,7 +1177,7 @@
             }
           }
 
-          // 4. Exact Port mesh hit
+          // 4. Exact Port mesh hit (ALWAYS checked BEFORE expanded slotBoxes so ports next to bays stay 100% clickable!)
           const mGe = meshName.match(/^GE0_(\d+)/i);
           if (mGe) {
             const p = findIface(n => n.includes(`gigabitethernet0/${mGe[1]}`) || n === `gi0/${mGe[1]}`);
@@ -1215,6 +1214,15 @@
             if (ifaceNames[0]) return { kind: 'port', portName: ifaceNames[0] };
           }
 
+          // 5. Fallback expanded expansion-bay hit box (for easy clicking inside empty SFP/EHWIC/PCIe bays)
+          const boxSlotHit = slotBoxes.find(sb => sb.box.containsPoint(localHitPt));
+          if (boxSlotHit && slots[boxSlotHit.sIdx]) {
+            const sIdx = boxSlotHit.sIdx;
+            return slots[sIdx].module
+              ? { kind: 'installed_module', slot: slots[sIdx], slotIdx: sIdx, localHitPt }
+              : { kind: 'slot', slot: slots[sIdx], slotIdx: sIdx, localHitPt };
+          }
+
           return null;
         };
 
@@ -1241,6 +1249,7 @@
         canvasHost.addEventListener('mousedown', (ev) => {
           if (ev.button !== 0) return;
           ev.preventDefault();
+          ev.stopPropagation();
           const hitInfo = classifyHit(ev);
           if (hitInfo?.kind === 'cable') {
             draggingCablePort = hitInfo.portName;
@@ -1254,7 +1263,7 @@
           movedDist = 0;
           lastMouseX = ev.clientX;
           lastMouseY = ev.clientY;
-          if (zoomLevel >= 1.0) canvasHost.style.cursor = 'grabbing';
+          canvasHost.style.cursor = 'grabbing';
         });
 
         const onWinMouseMove = (ev) => {

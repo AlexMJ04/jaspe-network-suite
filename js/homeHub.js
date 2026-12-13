@@ -512,24 +512,30 @@
 
       this.hide();
       if (window.app && window.app.engine && proj.data) {
-        if (typeof ExportImportManager !== 'undefined' && ExportImportManager.importFromJSON) {
-          ExportImportManager.importFromJSON(window.app.engine, proj.data);
-        } else if (window.app.importFromJSON) {
-          window.app.importFromJSON(proj.data);
+        try {
+          const dataStr = typeof proj.data === 'string' ? proj.data : JSON.stringify(proj.data);
+          if (typeof ExportImportManager !== 'undefined' && ExportImportManager.importFromJSON) {
+            ExportImportManager.importFromJSON(window.app.engine, dataStr);
+          } else if (window.app.importFromJSON) {
+            window.app.importFromJSON(dataStr);
+          }
+          window.app.selectedNode = null;
+          window.app.updatePropertiesUI?.(null);
+          window.app.updateOutlinerUI?.();
+          window.app.updateSceneStats?.();
+          window.app.updateDiagnosticsUI?.();
+          if (window.app.canvasRenderer) {
+            setTimeout(() => {
+              window.app.canvasRenderer.resizeCanvas();
+              window.app.canvasRenderer.zoomFit();
+              window.app.canvasRenderer.render();
+            }, 60);
+          }
+          window.app._showToast?.(`Proyecto «${proj.name}» cargado en el lienzo.`, 'success');
+        } catch (err) {
+          console.error('[HomeHub] Error loading project:', err);
+          window.app._showToast?.(`No se pudo cargar «${proj.name}»: ${err.message}`, 'error');
         }
-        window.app.selectedNode = null;
-        window.app.updatePropertiesUI?.(null);
-        window.app.updateOutlinerUI?.();
-        window.app.updateSceneStats?.();
-        window.app.updateDiagnosticsUI?.();
-        if (window.app.canvasRenderer) {
-          setTimeout(() => {
-            window.app.canvasRenderer.resizeCanvas();
-            window.app.canvasRenderer.zoomFit();
-            window.app.canvasRenderer.render();
-          }, 60);
-        }
-        window.app._showToast?.(`Proyecto «${proj.name}» cargado en el lienzo.`, 'success');
       }
     }
 
@@ -1093,6 +1099,11 @@
           <div class="hub-project-meta">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span class="hub-project-name">${this.escapeHtml(p.name)}</span>
+              ${(() => {
+                const extMatch = String(p.fileName || '').match(/(\.[a-z0-9]+)$/i);
+                const extLabel = extMatch ? extMatch[1].toUpperCase() : (isCloud ? '.JPT' : '.JSON');
+                return `<span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(234,118,0,0.16);color:var(--blender-orange,#ea7600);border:1px solid rgba(234,118,0,0.35);font-family:monospace">${extLabel}</span>`;
+              })()}
               <span class="hub-proj-storage-badge" style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;${badgeStyle}">${isCloud ? 'Nube' : 'Local'}</span>
             </div>
             <span class="hub-project-details">${p.nodesCount || 0} dispositivos • ${p.linksCount || 0} cables • Última vez: ${new Date(p.updatedAt).toLocaleString()}</span>

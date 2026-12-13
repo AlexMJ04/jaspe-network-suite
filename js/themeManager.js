@@ -837,6 +837,40 @@
             background: ${spec.borderLight} !important;
           }
 
+          /* High-Contrast Force for Dark Hardware 2D Rack & Office Floorplan in ALL Light Themes */
+          body.theme-light-mode .rack-cabinet-frame,
+          body.theme-light-mode .rack-cabinet-frame h3,
+          body.theme-light-mode .rack-cabinet-frame h4,
+          body.theme-light-mode .rack-cabinet-frame p,
+          body.theme-light-mode .rack-cabinet-frame span,
+          body.theme-light-mode .rack-cabinet-frame strong,
+          body.theme-light-mode .rack-cabinet-frame div:not(.rack-u-badge):not(.rack-power-btn) {
+            color: #f8fafc !important;
+          }
+          body.theme-light-mode .rack-cabinet-frame .rack-badge-specs {
+            color: #fdba74 !important;
+          }
+          body.theme-light-mode .rack-cabinet-frame .rack-u-label {
+            color: #cbd5e1 !important;
+          }
+          body.theme-light-mode .office-floorplan-container,
+          body.theme-light-mode .office-floorplan-container h3,
+          body.theme-light-mode .office-floorplan-container h4,
+          body.theme-light-mode .office-floorplan-container p,
+          body.theme-light-mode .office-floorplan-container span,
+          body.theme-light-mode .office-floorplan-container strong {
+            color: #f8fafc !important;
+          }
+          body.theme-light-mode .office-floorplan-container button {
+            background: #1e293b !important;
+            color: #f8fafc !important;
+            border-color: #475569 !important;
+          }
+          body.theme-light-mode .office-floorplan-container #btn-floor-open-rack {
+            background: #ea7600 !important;
+            color: #ffffff !important;
+          }
+
           /* 1. CAD Zones & Budget BOM (100% Light surface, zero dark strips or boxes) */
           body.theme-light-mode .cad-dialog-box,
           body.theme-light-mode .budget-dialog-box,

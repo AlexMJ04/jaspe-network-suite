@@ -176,9 +176,8 @@
 
     const len = data.length;
     if (len === 0) {
-      for (let i = 0; i < 16; i++) state[i] ^= P[i];
-      state[0] ^= 0x80;
-      tf.encryptBlock(state, 0, state, 0);
+      for (let i = 0; i < 16; i++) block[i] ^= B[i];
+      tf.encryptBlock(block, 0, state, 0);
       return state;
     }
     const fullBlocks = Math.floor((len - 1) / 16);

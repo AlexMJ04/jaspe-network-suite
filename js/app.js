@@ -9964,31 +9964,8 @@ class App {
 
 
     const powerBtn = document.getElementById('prop-btn-power');
-
     if (powerBtn) {
-
-      powerBtn.classList.toggle('active', Boolean(node.powerOn));
-
-      powerBtn.innerText = node.powerOn ? 'ON / ENCENDIDO' : 'OFF / APAGADO';
-
-      if (node.powerOn) {
-
-        powerBtn.style.setProperty('background-color', 'rgba(78, 180, 93, 0.25)', 'important');
-
-        powerBtn.style.setProperty('border-color', 'var(--blender-green)', 'important');
-
-        powerBtn.style.setProperty('color', '#a7f3d0', 'important');
-
-      } else {
-
-        powerBtn.style.setProperty('background-color', 'rgba(211, 60, 60, 0.25)', 'important');
-
-        powerBtn.style.setProperty('border-color', 'var(--blender-red)', 'important');
-
-        powerBtn.style.setProperty('color', '#fca5a5', 'important');
-
-      }
-
+      this._syncPowerUI(node, true);
     }
 
 
