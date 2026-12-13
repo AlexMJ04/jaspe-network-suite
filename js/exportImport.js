@@ -621,7 +621,11 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
 
     return `<?xml version="1.0" encoding="utf-8"?>
 <PACKETTRACER5>
-  <VERSION>8.2.1.0118</VERSION>
+  <VERSION>9.0.0.0810</VERSION>
+  <PIXMAPBANK>
+    <IMAGE><IMAGE_PATH></IMAGE_PATH><IMAGE_CONTENT></IMAGE_CONTENT></IMAGE>
+  </PIXMAPBANK>
+  <MOVIEBANK/>
   <NETWORK>
     <DEVICES>${devicesXml.join('')}
     </DEVICES>
@@ -657,30 +661,179 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
 
   static async exportToPKTBlob(engine) {
     const xmlStr = this.exportToPacketTracerXML(engine);
-    const encoder = new TextEncoder();
-    const xmlBytes = encoder.encode(xmlStr);
-    if (typeof CompressionStream === 'function') {
-      try {
-        const cs = new CompressionStream('deflate');
-        const writer = cs.writable.getWriter();
-        writer.write(xmlBytes);
-        writer.close();
-        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
-        // Standard PT5 qCompress (4-byte big-endian uncompressed length + zlib stream) + positional XOR obfuscation
-        const qComp = new Uint8Array(4 + compressed.length);
-        const dv = new DataView(qComp.buffer);
-        dv.setUint32(0, xmlBytes.length, false);
-        qComp.set(compressed, 4);
-        const out = new Uint8Array(qComp.length);
-        for (let i = 0; i < qComp.length; i++) {
-          out[i] = qComp[i] ^ ((qComp.length - i) & 0xff);
-        }
-        return new Blob([out], { type: 'application/octet-stream' });
-      } catch (e) {
-        console.warn('[ExportPKT] CompressionStream fallback to XML:', e);
-      }
+    if (typeof window !== 'undefined' && window.JaspePktCodec?.encryptXmlToPkt) {
+      const encrypted = await window.JaspePktCodec.encryptXmlToPkt(xmlStr);
+      return new Blob([encrypted], { type: 'application/octet-stream' });
     }
     return new Blob([xmlStr], { type: 'application/xml' });
+  }
+
+  static _mapFromPacketTracerModel(ptType, ptModel) {
+    const m = String(ptModel || '').toLowerCase();
+    const t = String(ptType || '').toLowerCase();
+    if (m.includes('2911')) return 'ROUTER_2911';
+    if (m.includes('1941')) return 'ROUTER_1941';
+    if (m.includes('2811')) return 'ROUTER_2811';
+    if (m.includes('4331')) return 'ROUTER_4331';
+    if (m.includes('4321')) return 'ROUTER_4321';
+    if (m.includes('2901')) return 'ROUTER_2901';
+    if (m.includes('1841')) return 'ROUTER_1841';
+    if (m.includes('3560')) return 'SWITCH_3560';
+    if (m.includes('3650')) return 'SWITCH_3650';
+    if (m.includes('2960')) return 'SWITCH_2960';
+    if (m.includes('laptop')) return 'LAPTOP';
+    if (m.includes('server')) return 'SERVER';
+    if (m.includes('wrt') || t.includes('wireless')) return 'HOME_ROUTER';
+    if (t.includes('accesspoint') || m.includes('accesspoint')) return 'AP';
+    if (t.includes('ipphone') || m.includes('7960')) return 'IP_PHONE';
+    if (t.includes('cloud')) return 'CLOUD';
+    if (t === 'router') return 'ROUTER_2911';
+    if (t === 'switch') return 'SWITCH_2960';
+    return 'PC';
+  }
+
+  static async importFromPKT(engine, arrayBuffer) {
+    const codec = (typeof window !== 'undefined' ? window.JaspePktCodec : null) || (typeof JaspePktCodec !== 'undefined' ? JaspePktCodec : null);
+    if (!codec?.decryptPktToXml) throw new Error('Codec .pkt no disponible');
+    const xmlStr = await codec.decryptPktToXml(new Uint8Array(arrayBuffer));
+    const doc = new DOMParser().parseFromString(xmlStr, 'text/xml');
+    const devEls = Array.from(doc.querySelectorAll('NETWORK > DEVICES > DEVICE'));
+    if (devEls.length === 0) throw new Error('No se encontraron dispositivos válidos dentro del archivo .pkt');
+
+    engine.nodes.clear();
+    engine.links = [];
+    engine.packetQueue = [];
+    engine.packetHistory = [];
+    if (engine.notes) engine.notes = [];
+    if (engine.conduits) engine.conduits.clear();
+
+    const refToNode = new Map();
+    devEls.forEach((devEl, idx) => {
+      const engEl = devEl.querySelector('ENGINE');
+      const typeEl = engEl?.querySelector('TYPE');
+      const ptType = typeEl?.textContent?.trim() || 'Pc';
+      const ptModel = typeEl?.getAttribute('model') || '';
+      const name = engEl?.querySelector('NAME')?.textContent?.trim() || `${ptModel || ptType}_${idx}`;
+      const refId = engEl?.querySelector('SAVE_REF_ID')?.textContent?.trim() || `ref_${idx}`;
+      const powerOn = (engEl?.querySelector('POWER')?.textContent?.trim() || 'true') !== 'false';
+      const x = parseFloat(devEl.querySelector('WORKSPACE > LOGICAL > X')?.textContent || (180 + (idx % 5) * 160));
+      const y = parseFloat(devEl.querySelector('WORKSPACE > LOGICAL > Y')?.textContent || (150 + Math.floor(idx / 5) * 130));
+
+      const typeKey = this._mapFromPacketTracerModel(ptType, ptModel);
+      const node = engine.createNode(typeKey, x, y, name);
+      node.powerOn = powerOn;
+
+      // Sync IPs/masks from XML <PORT> elements if present
+      devEl.querySelectorAll('PORT').forEach(pEl => {
+        const pName = pEl.querySelector('NAME')?.textContent?.trim();
+        const ip = pEl.querySelector('IP')?.textContent?.trim() || '';
+        const subnet = pEl.querySelector('SUBNET')?.textContent?.trim() || '255.255.255.0';
+        if (pName) {
+          if (!node.interfaces[pName]) {
+            const isSer = pName.toLowerCase().includes('serial');
+            node.interfaces[pName] = {
+              name: pName,
+              ip,
+              subnet,
+              mask: subnet,
+              gateway: '',
+              mac: pEl.querySelector('MACADDRESS')?.textContent?.trim() || engine.generateMAC(),
+              status: powerOn ? 'UP' : 'DOWN',
+              type: isSer ? 'serial' : 'copper',
+              connectedTo: null,
+              vlan: 1,
+              mode: 'access'
+            };
+          } else if (ip) {
+            node.interfaces[pName].ip = ip;
+            node.interfaces[pName].subnet = subnet;
+            node.interfaces[pName].mask = subnet;
+          }
+        }
+      });
+
+      // Reconstruct expansion modules if Serial/FastEthernet0/x/y ports exist
+      this.importFromJSON; // keep helper scope
+      refToNode.set(refId, node);
+    });
+
+    // Re-run slot reconstruction on all imported PT devices
+    const snapJson = this.exportToJSON(engine);
+    this.importFromJSON(engine, snapJson);
+    // Remap refToNode after importFromJSON
+    const nodesByName = new Map();
+    engine.nodes.forEach(n => nodesByName.set(n.name, n));
+    refToNode.forEach((n, refId) => {
+      const updated = nodesByName.get(n.name) || engine.nodes.get(n.id);
+      if (updated) refToNode.set(refId, updated);
+    });
+
+    const linkEls = Array.from(doc.querySelectorAll('NETWORK > LINKS > LINK'));
+    linkEls.forEach(lEl => {
+      const cableEl = lEl.querySelector('CABLE');
+      if (!cableEl) return;
+      const fromRef = cableEl.querySelector('FROM')?.textContent?.trim();
+      const toRef = cableEl.querySelector('TO')?.textContent?.trim();
+      const portEls = cableEl.querySelectorAll('PORT');
+      const srcPort = portEls[0]?.textContent?.trim() || '';
+      const dstPort = portEls[1]?.textContent?.trim() || '';
+      const ptCable = (cableEl.querySelector('TYPE')?.textContent?.trim() || '').toLowerCase();
+      let cableType = 'straight';
+      if (ptCable.includes('serial')) cableType = 'serial';
+      else if (ptCable.includes('cross')) cableType = 'crossover';
+      else if (ptCable.includes('fiber')) cableType = 'fiber';
+      else if (ptCable.includes('console')) cableType = 'console';
+
+      const srcNode = refToNode.get(fromRef);
+      const dstNode = refToNode.get(toRef);
+      if (srcNode && dstNode && srcPort && dstPort) {
+        engine.connectPorts(srcNode.id, srcPort, dstNode.id, dstPort, cableType);
+      }
+    });
+
+    engine.updateLinkStatuses?.();
+    window.Model3DManager?.warmSnapshotsForNodes?.(engine.nodes.values());
+    return { success: true, nodesCount: engine.nodes.size, linksCount: engine.links.length };
+  }
+
+  static async importFromAnyFile(engine, file) {
+    if (!file) throw new Error('Archivo inválido');
+    const name = (file.name || '').toLowerCase();
+    if (name.endsWith('.pkt') || name.endsWith('.pka')) {
+      const buf = await file.arrayBuffer();
+      return await this.importFromPKT(engine, buf);
+    }
+    const text = await file.text();
+    if (name.endsWith('.gns3')) {
+      const g = JSON.parse(text);
+      const nodes = (g?.topology?.nodes || []).map((gn, idx) => ({
+        id: gn.node_id || `gns_${idx}`,
+        name: gn.name || `Node_${idx}`,
+        type: gn.properties?.jaspeModel || gn.node_type || 'pc',
+        x: gn.x || (200 + idx * 140),
+        y: gn.y || 200
+      }));
+      engine.nodes.clear();
+      engine.links = [];
+      const idMap = new Map();
+      nodes.forEach(n => {
+        const created = engine.createNode(n.type, n.x, n.y, n.name);
+        idMap.set(n.id, created);
+      });
+      (g?.topology?.links || []).forEach(gl => {
+        const a = gl.nodes?.[0], b = gl.nodes?.[1];
+        const na = idMap.get(a?.node_id), nb = idMap.get(b?.node_id);
+        if (na && nb) {
+          const pa = Object.keys(na.interfaces || {}).find(k => !na.interfaces[k].connectedTo) || a?.label?.text;
+          const pb = Object.keys(nb.interfaces || {}).find(k => !nb.interfaces[k].connectedTo) || b?.label?.text;
+          if (pa && pb) engine.connectPorts(na.id, pa, nb.id, pb, 'straight');
+        }
+      });
+      engine.updateLinkStatuses?.();
+      window.Model3DManager?.warmSnapshotsForNodes?.(engine.nodes.values());
+      return { success: true, nodesCount: engine.nodes.size, linksCount: engine.links.length };
+    }
+    return this.importFromJSON(engine, text);
   }
 
   static importFromJPTOrJSON(engine, contentStr) {

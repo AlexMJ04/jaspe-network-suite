@@ -4995,11 +4995,12 @@ class App {
 
 
     document.getElementById('menu-open')?.addEventListener('click', (e) => {
-
       e?.preventDefault();
-
-      document.getElementById('modal-open-topology')?.classList.remove('hidden');
-
+      if (window.homeHub && typeof window.homeHub.importLocalProject === 'function') {
+        window.homeHub.importLocalProject(true);
+      } else {
+        document.getElementById('modal-open-topology')?.classList.remove('hidden');
+      }
     });
 
 
@@ -9258,60 +9259,45 @@ class App {
     }
 
     // 1. Properties Panel power button — ONLY update if this node is the currently selected node!
+    const isLightTheme = document.body.classList.contains('theme-light-mode');
     const isSelected = Boolean(this.selectedNode && this.selectedNode.id === node.id);
-    const propPower = isSelected ? document.getElementById('prop-btn-power') : null;
-    if (propPower) {
+    const applyBtnPowerTheme = (btn) => {
+      if (!btn) return;
       if (isBooting) {
-        propPower.classList.remove('active');
-        propPower.innerText = `⏳ ${node.bootDots || 'Encendiendo...'}`;
-        propPower.style.setProperty('background-color', 'rgba(234, 179, 8, 0.28)', 'important');
-        propPower.style.setProperty('border-color', '#eab308', 'important');
-        propPower.style.setProperty('color', '#fef08a', 'important');
+        btn.classList.remove('active');
+        btn.innerText = `⏳ ${node.bootDots || 'Encendiendo...'}`;
+        btn.style.setProperty('background-color', isLightTheme ? '#fef08a' : 'rgba(234, 179, 8, 0.28)', 'important');
+        btn.style.setProperty('border-color', '#ca8a04', 'important');
+        btn.style.setProperty('color', isLightTheme ? '#713f12' : '#fef08a', 'important');
       } else {
-        propPower.classList.toggle('active', Boolean(node.powerOn));
-        propPower.innerText = node.powerOn ? '⚡ ON / ENCENDIDO' : '🔌 OFF / APAGADO';
+        btn.classList.toggle('active', Boolean(node.powerOn));
+        btn.innerText = node.powerOn ? '⚡ ON / ENCENDIDO' : '🔌 OFF / APAGADO';
         if (node.powerOn) {
-          propPower.style.setProperty('background-color', 'rgba(78, 180, 93, 0.25)', 'important');
-          propPower.style.setProperty('border-color', 'var(--blender-green)', 'important');
-          propPower.style.setProperty('color', '#a7f3d0', 'important');
+          btn.style.setProperty('background-color', isLightTheme ? '#bbf7d0' : 'rgba(78, 180, 93, 0.25)', 'important');
+          btn.style.setProperty('border-color', isLightTheme ? '#15803d' : 'var(--blender-green)', 'important');
+          btn.style.setProperty('color', isLightTheme ? '#052e16' : '#a7f3d0', 'important');
         } else {
-          propPower.style.setProperty('background-color', 'rgba(211, 60, 60, 0.25)', 'important');
-          propPower.style.setProperty('border-color', 'var(--blender-red)', 'important');
-          propPower.style.setProperty('color', '#fca5a5', 'important');
+          btn.style.setProperty('background-color', isLightTheme ? '#fecaca' : 'rgba(211, 60, 60, 0.25)', 'important');
+          btn.style.setProperty('border-color', isLightTheme ? '#b91c1c' : 'var(--blender-red)', 'important');
+          btn.style.setProperty('color', isLightTheme ? '#450a0a' : '#fca5a5', 'important');
         }
       }
-    }
+    };
 
-    // 2. Hardware Dialog power button (never recreate WebGL 3D scene during boot dot ticks!)
+    const propPower = isSelected ? document.getElementById('prop-btn-power') : null;
+    applyBtnPowerTheme(propPower);
+
+    // 2. Hardware Dialog power button (never recreate WebGL 3D scene during boot dot ticks or when 3D viewport is active!)
     const devWin = this.ciscoDeviceDialogManager?.windows.get(node?.id);
     if (devWin) {
       const winPowerBtn = devWin.get('btn-hw-power-toggle');
       if (winPowerBtn) devWin.updatePowerButtonState(winPowerBtn);
-      if (!isTickOnly) devWin.renderPhysical();
+      const has3dActive = Boolean(devWin.root?.querySelector('.jaspe-phys3d-host'));
+      if (!isTickOnly && !has3dActive) devWin.renderPhysical();
     }
 
     const hwPower = isSelected ? document.getElementById('btn-hw-power-toggle') : null;
-    if (hwPower) {
-      if (isBooting) {
-        hwPower.classList.remove('active');
-        hwPower.innerText = `⏳ ${node.bootDots || 'Encendiendo...'}`;
-        hwPower.style.setProperty('background-color', 'rgba(234, 179, 8, 0.28)', 'important');
-        hwPower.style.setProperty('border-color', '#eab308', 'important');
-        hwPower.style.setProperty('color', '#fef08a', 'important');
-      } else {
-        hwPower.classList.toggle('active', Boolean(node.powerOn));
-        hwPower.innerText = node.powerOn ? '⚡ ON / ENCENDIDO' : '🔌 OFF / APAGADO';
-        if (node.powerOn) {
-          hwPower.style.setProperty('background-color', 'rgba(78, 180, 93, 0.25)', 'important');
-          hwPower.style.setProperty('border-color', 'var(--blender-green)', 'important');
-          hwPower.style.setProperty('color', '#a7f3d0', 'important');
-        } else {
-          hwPower.style.setProperty('background-color', 'rgba(211, 60, 60, 0.25)', 'important');
-          hwPower.style.setProperty('border-color', 'var(--blender-red)', 'important');
-          hwPower.style.setProperty('color', '#fca5a5', 'important');
-        }
-      }
-    }
+    applyBtnPowerTheme(hwPower);
 
   }
 

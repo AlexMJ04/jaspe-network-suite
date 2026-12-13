@@ -256,20 +256,50 @@
       return this.saveCurrentAsProject(name, 'local');
     }
 
-    async importLocalProject() {
+    async importLocalProject(loadImmediately = false) {
       const processFile = async (file, fileHandle = null) => {
         if (!file) return;
-        const text = await file.text();
-        let parsed = null;
-        try { parsed = JSON.parse(text); } catch (e) { }
-        if (!parsed || (!parsed.nodes && !parsed.topology)) {
-          window.app?._showToast?.('El archivo seleccionado no es una topología JSON válida.', 'warning');
-          return;
-        }
-        const cleanName = file.name.replace(/\.json$/i, '') || 'Proyecto Local';
-        const nodesCount = Array.isArray(parsed.nodes) ? parsed.nodes.length : Object.keys(parsed.nodes || {}).length;
-        const linksCount = Array.isArray(parsed.links) ? parsed.links.length : 0;
+        const lower = (file.name || '').toLowerCase();
+        let jsonDataStr = '';
+        let nodesCount = 0;
+        let linksCount = 0;
 
+        if (lower.endsWith('.pkt') || lower.endsWith('.pka') || lower.endsWith('.gns3') || lower.endsWith('.jpt')) {
+          if (typeof ExportImportManager !== 'undefined' && typeof ExportImportManager.importFromAnyFile === 'function' && window.app?.engine) {
+            try {
+              const res = await ExportImportManager.importFromAnyFile(window.app.engine, file);
+              nodesCount = res?.nodesCount || window.app.engine.nodes.size;
+              linksCount = res?.linksCount || window.app.engine.links.length;
+              jsonDataStr = ExportImportManager.exportToJSON(window.app.engine);
+              window.app.canvasRenderer?.render?.();
+              window.app.updateDiagnosticsUI?.();
+              window.app.physicalRenderer?.render?.();
+            } catch (e) {
+              window.app?._showToast?.(`Error al abrir ${file.name}: ${e.message}`, 'error');
+              return;
+            }
+          }
+        } else {
+          const text = await file.text();
+          let parsed = null;
+          try { parsed = JSON.parse(text); } catch (e) { }
+          if (!parsed || (!parsed.nodes && !parsed.topology)) {
+            window.app?._showToast?.('El archivo seleccionado no es una topología válida.', 'warning');
+            return;
+          }
+          jsonDataStr = text;
+          const topo = parsed.topology || parsed;
+          nodesCount = Array.isArray(topo.nodes) ? topo.nodes.length : Object.keys(topo.nodes || {}).length;
+          linksCount = Array.isArray(topo.links) ? topo.links.length : 0;
+          if (loadImmediately && typeof ExportImportManager !== 'undefined' && window.app?.engine) {
+            ExportImportManager.importFromJSON(window.app.engine, text);
+            window.app.canvasRenderer?.render?.();
+            window.app.updateDiagnosticsUI?.();
+            window.app.physicalRenderer?.render?.();
+          }
+        }
+
+        const cleanName = file.name.replace(/\.(jpt|pkt|pka|json|gns3|yaml|yml)$/i, '') || 'Proyecto Local';
         const projects = this.getProjects();
         const newProj = {
           id: 'local-' + Date.now() + '-' + Math.floor(Math.random() * 999),
@@ -279,7 +309,7 @@
           updatedAt: new Date().toISOString(),
           nodesCount,
           linksCount,
-          data: text
+          data: jsonDataStr
         };
         projects.unshift(newProj);
         this.saveProjects(projects);
@@ -287,14 +317,24 @@
         this.activeProjectId = newProj.id;
         this.activeProjectSource = 'local';
         this.render();
-        window.app?._showToast?.(`Proyecto local «${cleanName}» añadido${fileHandle ? ' (sobrescritura directa activa)' : ''}.`, 'success');
+        if (loadImmediately) {
+          this.hide?.();
+          document.getElementById('modal-open-topology')?.classList.add('hidden');
+        }
+        window.app?._showToast?.(`📂 «${file.name}» cargado y guardado en Proyectos Recientes (${nodesCount} equipos).`, 'success');
       };
 
       if (typeof window.showOpenFilePicker === 'function') {
         try {
           const [handle] = await window.showOpenFilePicker({
             multiple: false,
-            types: [{ description: 'Topología Jaspe JSON', accept: { 'application/json': ['.json'] } }]
+            types: [{
+              description: 'Topologías JASPE PT / Cisco Packet Tracer / GNS3 / JSON',
+              accept: {
+                'application/octet-stream': ['.jpt', '.pkt', '.pka', '.gns3'],
+                'application/json': ['.json', '.jpt', '.gns3']
+              }
+            }]
           });
           if (handle) {
             const file = await handle.getFile();
@@ -308,7 +348,7 @@
 
       const inp = document.createElement('input');
       inp.type = 'file';
-      inp.accept = '.json,application/json';
+      inp.accept = '.jpt,.pkt,.pka,.json,.gns3,.yaml,.yml,application/json';
       inp.onchange = async () => {
         if (inp.files && inp.files[0]) await processFile(inp.files[0], null);
       };
