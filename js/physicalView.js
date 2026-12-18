@@ -1563,12 +1563,18 @@ class PhysicalViewRenderer {
             const pEnd = endB.pos.clone();
             const pPreEnd = pEnd.clone().add(new THREE.Vector3(0, 0, zOffB));
 
+            // Side cable-management channel strictly OUTSIDE 19" device chassis (> 0.50 * exactInnerW)
+            // and strictly INSIDE cabinet outer side walls (< 0.46 * fitSize.x)
+            const sideChannelOffset = Math.min(
+              fitSize.x * 0.455,
+              Math.max(exactInnerW * 0.535, (exactInnerW * 0.50 + fitSize.x * 0.46) * 0.5)
+            );
             const pts = [p0, p1];
             if (endA.isRear !== endB.isRear) {
-              // Strictly INSIDE the cabinet side walls (<= 0.435 * exactInnerW) so cables never pierce side panels
               const cabCenterX = fitCenter.x + endA.cabIdx * cabinetSpacing;
               const useRightSide = ((p0.x + pEnd.x) * 0.5) >= cabCenterX;
-              const channelX = cabCenterX + (useRightSide ? (exactInnerW * 0.43 - (lane % 3) * 0.0022) : (-exactInnerW * 0.43 + (lane % 3) * 0.0022));
+              const laneSpread = (lane % 4) * 0.0022;
+              const channelX = cabCenterX + (useRightSide ? (sideChannelOffset - laneSpread) : (-sideChannelOffset + laneSpread));
               const midY = (p0.y + pEnd.y) * 0.5;
               pts.push(new THREE.Vector3(channelX, p0.y, p1.z));
               pts.push(new THREE.Vector3(channelX, midY, fitCenter.z));
@@ -1577,7 +1583,7 @@ class PhysicalViewRenderer {
               // Same side (e.g. Rear<->Rear Serial or Front<->Front Switch): smooth outward arc
               const midX = (p1.x + pPreEnd.x) * 0.5;
               const midY = (p1.y + pPreEnd.y) * 0.5;
-              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.012 : Math.max(p1.z, pPreEnd.z) + 0.012);
+              const archZ = (endA.isRear ? Math.min(p1.z, pPreEnd.z) - 0.015 : Math.max(p1.z, pPreEnd.z) + 0.015);
               pts.push(new THREE.Vector3(midX, midY, archZ));
             }
             pts.push(pPreEnd, pEnd);
@@ -1609,12 +1615,16 @@ class PhysicalViewRenderer {
           });
 
           const rackRoofY = fitBox.max.y - 0.03;
+          const extSideChannelOffset = Math.min(
+            fitSize.x * 0.455,
+            Math.max(exactInnerW * 0.54, (exactInnerW * 0.50 + fitSize.x * 0.46) * 0.5)
+          );
           externalByCab.forEach((items, cIdx) => {
             if (items.length === 0) return;
             const cabCenterX = fitCenter.x + cIdx * cabinetSpacing;
-            // Place external green bundle strictly inside left internal channel so it never pierces side wall
-            const trunkX = cabCenterX - exactInnerW * 0.43;
-            const trunkZ = fitCenter.z + exactInnerD * 0.10;
+            // Place external green bundle in the left vertical cable manager (OUTSIDE 19" devices, INSIDE cabinet wall)
+            const trunkX = cabCenterX - extSideChannelOffset;
+            const trunkZ = fitCenter.z;
             let minTrunkY = rackRoofY;
 
             items.forEach((item, idx) => {

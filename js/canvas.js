@@ -807,15 +807,22 @@ class CanvasRenderer {
         }
       } else {
         const clickedEmi = this.getEmiSourceAtWorld(worldPos.x, worldPos.y);
-        if (clickedEmi && this.canMoveNodes()) {
-          this.isDraggingEmi = true;
-          this.draggedEmi = clickedEmi;
-          this.dragEmiStartX = worldPos.x;
-          this.dragEmiStartY = worldPos.y;
-          this.dragEmiOrigX = clickedEmi.x;
-          this.dragEmiOrigY = clickedEmi.y;
+        if (clickedEmi) {
+          this.selectedEmiId = clickedEmi.id;
+          this.selectedConduitId = null;
+          this.selectedNodes.clear();
+          if (this.canMoveNodes()) {
+            this.isDraggingEmi = true;
+            this.draggedEmi = clickedEmi;
+            this.dragEmiStartX = worldPos.x;
+            this.dragEmiStartY = worldPos.y;
+            this.dragEmiOrigX = clickedEmi.x;
+            this.dragEmiOrigY = clickedEmi.y;
+          }
+          this.render();
           return;
         }
+        this.selectedEmiId = null;
         const clickedConduit = this.getConduitAtWorld(worldPos.x, worldPos.y);
         if (clickedConduit) {
           this.selectedConduitId = clickedConduit.id;
@@ -877,6 +884,15 @@ class CanvasRenderer {
         });
         window.canvasTextAndTables?.applyGroupDrag?.(worldPos.x, worldPos.y);
         this.canvas.style.cursor = 'grabbing';
+        return;
+      }
+
+      // Handle dragging EMI source
+      if (this.isDraggingEmi && this.draggedEmi) {
+        this.draggedEmi.x = Math.round(this.dragEmiOrigX + (worldPos.x - this.dragEmiStartX));
+        this.draggedEmi.y = Math.round(this.dragEmiOrigY + (worldPos.y - this.dragEmiStartY));
+        this.canvas.style.cursor = 'grabbing';
+        this.render();
         return;
       }
 
@@ -1088,6 +1104,14 @@ class CanvasRenderer {
       const isDeleteKey = e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Supr' || e.key === 'Del' || e.code === 'Delete' || e.code === 'Backspace';
       const isEditingRichText = Boolean(window.canvasTextAndTables?.editingTextId || window.canvasTextAndTables?.editingTableId || window.canvasTextAndTables?.selectedId);
       if (isDeleteKey && !this._isInputFocused() && !isEditingRichText) {
+        if (this.selectedEmiId) {
+          e.preventDefault();
+          this.engine.deleteEmiSource(this.selectedEmiId);
+          this.selectedEmiId = null;
+          this.render();
+          window.app?._showToast("🗑 Fuente de Ruido EMI eliminada.", "info");
+          return;
+        }
         if (this.selectedConduitId) {
           e.preventDefault();
           this.engine.deleteConduit(this.selectedConduitId);
@@ -1386,8 +1410,11 @@ class CanvasRenderer {
   getEmiSourceAtWorld(worldX, worldY) {
     if (!this.engine.emiSources) return null;
     for (const emi of this.engine.emiSources.values()) {
+      if (!emi.active) continue;
       const dist = Math.hypot(worldX - emi.x, worldY - emi.y);
-      if (dist <= 30) return emi;
+      if (dist <= 36) return emi;
+      // Also allow clicking the label badge directly beneath the EMI icon
+      if (Math.abs(worldX - emi.x) <= 135 && worldY >= emi.y + 18 && worldY <= emi.y + 44) return emi;
     }
     return null;
   }
@@ -3480,7 +3507,7 @@ class CanvasRenderer {
     } else {
       ctx.fillStyle = '#38bdf8';
       ctx.font = `${Math.max(6.5, Math.round(8 * scale))}px monospace`;
-      const firstIface = Object.values(node.interfaces || {})[0];
+      const firstIface = Object.values(node.interfaces || {}).find(i => i?.ip) || Object.values(node.interfaces || {})[0];
       const ipStr = firstIface?.ip ? firstIface.ip : (node.powerOn ? 'Sin IP' : 'Apagado');
       ctx.fillText(ipStr, dotX + Math.round(7 * scale), by + 14.5 * scale);
     }

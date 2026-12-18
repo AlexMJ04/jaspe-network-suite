@@ -837,6 +837,14 @@
             background: ${spec.borderLight} !important;
           }
 
+          /* High-Contrast Force for Dark Hardware 2D Rack & Office Floorplan in ALL Light Themes */
+          body.theme-light-mode .rack-cabinet-frame,
+          body.theme-light-mode .rack-cabinet-frame h3,
+          body.theme-light-mode .rack-cabinet-frame h4,
+          body.theme-light-mode .rack-cabinet-frame p,
+          body.theme-light-mode .rack-cabinet-frame span,
+          body.theme-light-mode .rack-cabinet-frame strong,
+          body.theme-light-mode .rack-cabinet-frame div:not(.rack-u-badge):not(.rack-power-btn) {
           /* High-Contrast Force for Dark Hardware 2D Rack & Office Floorplan in ALL Light Themes
              ID selector #physical-view guarantees specificity (1,2,2) > both #physical-view h3 (1,0,1)
              and global inline-color remapper (0,9,1). */
@@ -853,13 +861,21 @@
           body.theme-light-mode #physical-view .rack-cabinet-frame div:not(.rack-u-badge):not(.rack-power-btn) {
             color: #f8fafc !important;
           }
+          body.theme-light-mode .rack-cabinet-frame .rack-badge-specs {
           body.theme-light-mode #physical-view .rack-cabinet-frame .rack-badge-specs {
             color: #fdba74 !important;
           }
+          body.theme-light-mode .rack-cabinet-frame .rack-u-label {
           body.theme-light-mode #physical-view .rack-cabinet-frame .rack-u-label,
           body.theme-light-mode #physical-view .rack-cabinet-frame .rack-dev-sub {
             color: #cbd5e1 !important;
           }
+          body.theme-light-mode .office-floorplan-container,
+          body.theme-light-mode .office-floorplan-container h3,
+          body.theme-light-mode .office-floorplan-container h4,
+          body.theme-light-mode .office-floorplan-container p,
+          body.theme-light-mode .office-floorplan-container span,
+          body.theme-light-mode .office-floorplan-container strong {
           body.theme-light-mode #physical-view .rack-cabinet-frame .rack-port-chip {
             color: #e2e8f0 !important;
             border-color: #475569 !important;
@@ -876,11 +892,13 @@
           body.theme-light-mode #physical-view .office-floorplan-container div {
             color: #f8fafc !important;
           }
+          body.theme-light-mode .office-floorplan-container button {
           body.theme-light-mode #physical-view .office-floorplan-container button {
             background: #1e293b !important;
             color: #f8fafc !important;
             border-color: #475569 !important;
           }
+          body.theme-light-mode .office-floorplan-container #btn-floor-open-rack {
           body.theme-light-mode #physical-view .office-floorplan-container #btn-floor-open-rack {
             background: #ea7600 !important;
             color: #ffffff !important;

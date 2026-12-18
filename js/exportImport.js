@@ -541,6 +541,10 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     if (t.includes('2811') || m.includes('2811')) return { ptType: 'Router', ptModel: '2811' };
     if (t.includes('4331') || m.includes('4331')) return { ptType: 'Router', ptModel: '4331' };
     if (t.includes('4321') || m.includes('4321')) return { ptType: 'Router', ptModel: '4321' };
+    if (t.includes('4331') || m.includes('4331')) return { ptType: 'Router', ptModel: '4331' };
+    if (t.includes('4321') || m.includes('4321')) return { ptType: 'Router', ptModel: '4321' };
+    if (t.includes('4331') || m.includes('4331')) return { ptType: 'Router', ptModel: '4331' };
+    if (t.includes('4321') || m.includes('4321')) return { ptType: 'Router', ptModel: '4321' };
     if (t.includes('2901') || m.includes('2901')) return { ptType: 'Router', ptModel: '2901' };
     if (t.includes('1841') || m.includes('1841')) return { ptType: 'Router', ptModel: '1841' };
     if (t.includes('router') || node.category === 'routers') return { ptType: 'Router', ptModel: '2911' };
@@ -579,6 +583,8 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
       const devUuid = makeUuid(1000 + idx);
       nodeRefMap.set(n.id, refId);
       const { ptType, ptModel } = this._mapToPacketTracerModel(n);
+      const slotsXml = (n.slots || []).filter(s => s?.module).map(s => `
+            <MODULE><TYPE>${esc(s.module)}</TYPE><SLOT>${esc(s.slotId ?? 0)}</SLOT></MODULE>`).join('');
       const isRouter = ptType === 'Router';
       const isSwitch = ptType === 'Switch';
 
@@ -632,40 +638,40 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
 
       const customModelAttr = ptModel === '2960-24TT' ? ' customModel="2960 IOS15"' : ' customModel=""';
       devicesXml.push(`
-   <DEVICE>
-    <ENGINE>
-     <TYPE${customModelAttr} model="${esc(ptModel)}">${esc(ptType)}</TYPE>
-     <NAME translate="true">${esc(n.name || ptModel)}</NAME>
-     <POWER>${n.powerOn !== false ? 'true' : 'false'}</POWER>
-     <DESCRIPTION></DESCRIPTION>
-     <MODULE>
-      <TYPE>eNonRemovableModule</TYPE>
-      <MODEL/>
-      <SLOT>
-       <TYPE>eNonRemovableModule</TYPE>
-       <MODULE>
-        <TYPE>eNonRemovableModule</TYPE>
-        <MODEL/>${portsXml}
-       </MODULE>
-      </SLOT>${expSlotsXml}
-     </MODULE>${runCfgXml}
-     <SAVE_REF_ID>${refId}</SAVE_REF_ID>
-     <SYS_NAME>${esc(n.name || ptModel)}</SYS_NAME>
-    </ENGINE>
-    <WORKSPACE>
-     <LOGICAL>
-      <X>${Math.round(n.x || 100)}</X>
-      <Y>${Math.round(n.y || 100)}</Y>
-      <DEVCLUSTERID>1-1</DEVCLUSTERID>
-      <CUSTOM_IMAGE_LOGICAL></CUSTOM_IMAGE_LOGICAL>
-      <CUSTOM_IMAGE_PHYSICAL></CUSTOM_IMAGE_PHYSICAL>
-     </LOGICAL>
-     <PHYSICAL>${homeRackPath},${uRack},${devUuid}</PHYSICAL>
-    </WORKSPACE>
-   </DEVICE>`);
+      <DEVICE>
+        <ENGINE>
+          <TYPE${customModelAttr} model="${esc(ptModel)}">${esc(ptType)}</TYPE>
+          <NAME translate="true">${esc(n.name || ptModel)}</NAME>
+          <POWER>${n.powerOn !== false ? 'true' : 'false'}</POWER>
+          <DESCRIPTION></DESCRIPTION>
+          <MODULE>
+            <TYPE>eNonRemovableModule</TYPE>
+            <MODEL />
+            <SLOT>
+              <TYPE>eNonRemovableModule</TYPE>
+              <MODULE>
+                <TYPE>eNonRemovableModule</TYPE>
+                <MODEL />${portsXml}
+              </MODULE>
+            </SLOT>${expSlotsXml}
+          </MODULE>${runCfgXml}
+          <SAVE_REF_ID>${refId}</SAVE_REF_ID>
+          <SYS_NAME>${esc(n.name || ptModel)}</SYS_NAME>
+        </ENGINE>
+        <WORKSPACE>
+          <LOGICAL>
+            <X>${Math.round(n.x || 100)}</X>
+            <Y>${Math.round(n.y || 100)}</Y>
+            <DEVCLUSTERID>1-1</DEVCLUSTERID>
+            <CUSTOM_IMAGE_LOGICAL></CUSTOM_IMAGE_LOGICAL>
+            <CUSTOM_IMAGE_PHYSICAL></CUSTOM_IMAGE_PHYSICAL>
+          </LOGICAL>
+          <PHYSICAL>${homeRackPath},${uRack},${devUuid}</PHYSICAL>
+        </WORKSPACE>
+      </DEVICE>`);
 
       rackChildrenXml.push(`
-            <NODE>
+        < NODE >
              <X>0</X>
              <Y>0</Y>
              <TYPE>6</TYPE>
@@ -677,15 +683,18 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
              <D>0</D>
              <PATH isanim="false"></PATH>
              <UUID_STR>${devUuid}</UUID_STR>
-            </NODE>`);
+            </NODE > `);
     });
 
     const linksXml = (engine.links || []).map(l => {
       const ct = String(l.cableType || 'straight').toLowerCase();
       let linkType = 'eCopper';
       let ptCable = 'eStraightThrough';
+      if (ct.includes('serial')) ptCable = 'eSerial';
       if (ct.includes('serial')) { linkType = 'eSerial'; ptCable = 'eSerial'; }
       else if (ct.includes('cross')) ptCable = 'eCrossOver';
+      else if (ct.includes('fiber')) ptCable = 'eFiber';
+      else if (ct.includes('console')) ptCable = 'eConsole';
       else if (ct.includes('fiber')) { linkType = 'eFiber'; ptCable = 'eFiber'; }
       else if (ct.includes('console')) { linkType = 'eConsole'; ptCable = 'eConsole'; }
       return `
@@ -705,6 +714,18 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
 
     return `<?xml version="1.0" encoding="utf-8"?>
 <PACKETTRACER5>
+  <VERSION>9.0.0.0810</VERSION>
+  <PIXMAPBANK>
+    <IMAGE><IMAGE_PATH></IMAGE_PATH><IMAGE_CONTENT></IMAGE_CONTENT></IMAGE>
+  </PIXMAPBANK>
+  <MOVIEBANK/>
+  <NETWORK>
+    <DEVICES>${devicesXml.join('')}
+    </DEVICES>
+    <LINKS>${linksXml}
+    </LINKS>
+  </NETWORK>
+  <PHYSICALWORKSPACE>
  <VERSION>9.0.0.0810</VERSION>
  <PIXMAPBANK/>
  <MOVIEBANK/>
@@ -749,6 +770,9 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
    <PATH isanim="false">../art/Background/gGeoViewInterCity.png</PATH>
    <CHILDREN>
     <NODE>
+      <NAME>Intercity</NAME>
+      <TYPE>0</TYPE>
+      <CHILDREN>
      <X>200</X>
      <Y>200</Y>
      <TYPE>1</TYPE>
@@ -773,6 +797,20 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
        <PATH isanim="false">../art/Background/gGeoViewBuilding.png</PATH>
        <CHILDREN>
         <NODE>
+          <NAME>Home City</NAME>
+          <TYPE>1</TYPE>
+          <CHILDREN>
+            <NODE>
+              <NAME>Corporate Office</NAME>
+              <TYPE>2</TYPE>
+              <CHILDREN>
+                <NODE>
+                  <NAME>Main Wiring Closet</NAME>
+                  <TYPE>3</TYPE>
+                </NODE>
+              </CHILDREN>
+            </NODE>
+          </CHILDREN>
          <X>861</X>
          <Y>300</Y>
          <TYPE>3</TYPE>
@@ -802,12 +840,14 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
          </CHILDREN>
          <UUID_STR>${uCloset}</UUID_STR>
         </NODE>
+      </CHILDREN>
        </CHILDREN>
        <UUID_STR>${uOffice}</UUID_STR>
       </NODE>
      </CHILDREN>
      <UUID_STR>${uCity}</UUID_STR>
     </NODE>
+  </PHYSICALWORKSPACE>
    </CHILDREN>
    <UUID_STR>${uIntercity}</UUID_STR>
   </NODE>
@@ -902,6 +942,49 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
     if (engine.notes) engine.notes = [];
     if (engine.conduits) engine.conduits.clear();
 
+    const ciscoMods = (typeof window !== 'undefined' && window.CISCO_MODULES) ? window.CISCO_MODULES : {};
+    const normalizePtModuleKey = (rawModel) => {
+      const m = String(rawModel || '').trim();
+      if (!m) return null;
+      const ml = m.toLowerCase();
+      if (ml.includes('cover') || ml.includes('blank') || ml === 'pt-host-nm-1cfe') return null;
+      if (ciscoMods[m]) return m;
+      const upper = m.toUpperCase();
+      if (ciscoMods[upper]) return upper;
+      if (upper.includes('WIC-2T')) return ciscoMods['WIC-2T'] ? 'WIC-2T' : 'HWIC-2T';
+      if (upper.includes('HWIC-2T')) return 'HWIC-2T';
+      if (upper.includes('WIC-1T')) return 'WIC-1T';
+      if (upper.includes('NM-2FE2W')) return 'NM-2FE2W';
+      if (upper.includes('NM-1FE')) return 'NM-1FE-TX';
+      if (upper.includes('HWIC-4ESW')) return 'HWIC-4ESW';
+      if (upper.includes('NIM-2T')) return 'NIM-2T';
+      return null;
+    };
+
+    const ensureInterface = (node, pName, powerOn) => {
+      if (!pName) return null;
+      if (node.interfaces[pName]) return node.interfaces[pName];
+      const lower = pName.toLowerCase();
+      const isSer = lower.includes('serial');
+      const isWire = lower.includes('wireless') || lower.includes('wlan');
+      const isFiber = lower.includes('fiber') || lower.includes('sfp');
+      node.interfaces[pName] = {
+        name: pName,
+        ip: '',
+        subnet: '255.255.255.0',
+        mask: '255.255.255.0',
+        gateway: '',
+        mac: engine.generateMAC ? engine.generateMAC() : '0000.0000.0001',
+        status: powerOn ? 'UP' : 'DOWN',
+        adminUp: true,
+        type: isSer ? 'serial' : (isWire ? 'wireless' : (isFiber ? 'fiber' : 'copper')),
+        connectedTo: null,
+        vlan: 1,
+        mode: 'access'
+      };
+      return node.interfaces[pName];
+    };
+
     const refToNode = new Map();
     devEls.forEach((devEl, idx) => {
       const engEl = devEl.querySelector('ENGINE');
@@ -918,51 +1001,213 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
       const node = engine.createNode(typeKey, x, y, name);
       node.powerOn = powerOn;
 
-      // Sync IPs/masks from XML <PORT> elements if present
-      devEl.querySelectorAll('PORT').forEach(pEl => {
-        const pName = pEl.querySelector('NAME')?.textContent?.trim();
+      const tLower = String(node.type || '').toLowerCase();
+      const isRouter = node.category === 'routers' || tLower.includes('router');
+      const isSwitch = node.category === 'switches' || tLower.includes('switch');
+      const isHost = node.category === 'hosts' || tLower === 'pc' || tLower === 'laptop' || tLower === 'server';
+
+      // Ensure expansion slots exist on routers/switches/hosts
+      if (!Array.isArray(node.slots) || node.slots.length === 0) {
+        if (isRouter) {
+          node.slots = [
+            { slotId: 0, name: 'Slot 0 (EHWIC 0)', module: null, moduleName: null, interfaces: [] },
+            { slotId: 1, name: 'Slot 1 (EHWIC 1)', module: null, moduleName: null, interfaces: [] },
+            { slotId: 2, name: 'Slot 2 (EHWIC 2)', module: null, moduleName: null, interfaces: [] },
+            { slotId: 3, name: 'Slot 3 (EHWIC 3)', module: null, moduleName: null, interfaces: [] }
+          ];
+        } else if (isSwitch) {
+          node.slots = [
+            { slotId: 0, name: 'Uplink Bay 1 (SFP 1)', module: null, moduleName: null, interfaces: [] },
+            { slotId: 1, name: 'Uplink Bay 2 (SFP 2)', module: null, moduleName: null, interfaces: [] }
+          ];
+        } else if (tLower === 'pc') {
+          node.slots = [
+            { slotId: 0, name: 'Slot 0 (PCIe 0)', module: null, moduleName: null, interfaces: [] },
+            { slotId: 1, name: 'Slot 1 (PCIe 1)', module: null, moduleName: null, interfaces: [] },
+            { slotId: 2, name: 'Slot 2 (PCIe 2)', module: null, moduleName: null, interfaces: [] }
+          ];
+        }
+      }
+
+      // 1. Parse and install expansion modules from XML <MODEL> inside <MODULE>
+      const rawModels = Array.from(engEl?.querySelectorAll('MODULE > MODEL') || [])
+        .map(el => el.textContent?.trim())
+        .filter(Boolean);
+      let nextSlotIdx = 0;
+      for (const rawMod of rawModels) {
+        const modKey = normalizePtModuleKey(rawMod);
+        if (!modKey || !Array.isArray(node.slots)) continue;
+        while (nextSlotIdx < node.slots.length && node.slots[nextSlotIdx]?.module) nextSlotIdx++;
+        if (nextSlotIdx >= node.slots.length) break;
+        const modSpec = ciscoMods[modKey];
+        const addedPorts = [];
+        if (modSpec && Array.isArray(modSpec.ports)) {
+          for (const p of modSpec.ports) {
+            ensureInterface(node, p, powerOn);
+            addedPorts.push(p);
+          }
+        }
+        node.slots[nextSlotIdx].module = modKey;
+        node.slots[nextSlotIdx].moduleName = modSpec?.name || modKey;
+        node.slots[nextSlotIdx].interfaces = addedPorts;
+        node.slots[nextSlotIdx]._addedPorts = addedPorts;
+        nextSlotIdx++;
+      }
+
+      // 2. Parse <RUNNINGCONFIG> for Cisco IOS routers & switches (exact interface names, IPs, masks, shutdown, static routes)
+      const runCfgLines = Array.from(engEl?.querySelectorAll('RUNNINGCONFIG > LINE') || [])
+        .map(el => el.textContent || '');
+      if (runCfgLines.length > 0) {
+        let curIfName = null;
+        let curIfShut = false;
+        const flushIf = () => {
+          if (curIfName && node.interfaces[curIfName]) {
+            node.interfaces[curIfName].adminUp = !curIfShut;
+            node.interfaces[curIfName].status = (!curIfShut && powerOn) ? 'UP' : 'DOWN';
+          }
+        };
+        for (const rawLine of runCfgLines) {
+          const line = rawLine.trim();
+          if (!line || line === '!') {
+            flushIf();
+            curIfName = null;
+            curIfShut = false;
+            continue;
+          }
+          const ifMatch = line.match(/^interface\s+(.+)$/i);
+          if (ifMatch) {
+            flushIf();
+            curIfName = ifMatch[1].trim();
+            curIfShut = false;
+            ensureInterface(node, curIfName, powerOn);
+            continue;
+          }
+          if (curIfName) {
+            const ipMatch = line.match(/^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)/i);
+            if (ipMatch) {
+              const ifc = ensureInterface(node, curIfName, powerOn);
+              ifc.ip = ipMatch[1];
+              ifc.subnet = ipMatch[2];
+              ifc.mask = ipMatch[2];
+              continue;
+            }
+            const descMatch = line.match(/^description\s+(.+)$/i);
+            if (descMatch) {
+              const ifc = ensureInterface(node, curIfName, powerOn);
+              ifc.description = descMatch[1].trim();
+              continue;
+            }
+            if (/^shutdown$/i.test(line)) {
+              curIfShut = true;
+              continue;
+            }
+            if (/^no\s+shutdown$/i.test(line)) {
+              curIfShut = false;
+              continue;
+            }
+            const clkMatch = line.match(/^clock\s+rate\s+(\d+)/i);
+            if (clkMatch) {
+              const ifc = ensureInterface(node, curIfName, powerOn);
+              ifc.clockRate = parseInt(clkMatch[1], 10);
+              continue;
+            }
+            const swModeMatch = line.match(/^switchport\s+mode\s+(access|trunk)/i);
+            if (swModeMatch) {
+              const ifc = ensureInterface(node, curIfName, powerOn);
+              ifc.mode = swModeMatch[1].toLowerCase();
+              continue;
+            }
+            const swVlanMatch = line.match(/^switchport\s+access\s+vlan\s+(\d+)/i);
+            if (swVlanMatch) {
+              const ifc = ensureInterface(node, curIfName, powerOn);
+              ifc.vlan = parseInt(swVlanMatch[1], 10);
+              continue;
+            }
+          } else {
+            const routeMatch = line.match(/^ip\s+route\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)\s+(\S+)/i);
+            if (routeMatch) {
+              if (!Array.isArray(node.staticRoutes)) node.staticRoutes = [];
+              node.staticRoutes.push({
+                dest: routeMatch[1],
+                mask: routeMatch[2],
+                nextHop: routeMatch[3]
+              });
+            }
+          }
+        }
+        flushIf();
+      }
+
+      // 3. Parse <PORT> elements (critical for Hosts/PCs where <NAME> is omitted in real PT .pkt XML!)
+      const engineGateway = engEl?.querySelector('GATEWAY')?.textContent?.trim() || '';
+      const engineDns = engEl?.querySelector('DNS')?.textContent?.trim() || '';
+      if (engineGateway && engineGateway !== '0.0.0.0') node.gateway = engineGateway;
+      if (engineDns && engineDns !== '0.0.0.0') node.dns = engineDns;
+
+      const portEls = Array.from(devEl.querySelectorAll('PORT'));
+      portEls.forEach(pEl => {
+        const xmlPortName = pEl.querySelector('NAME')?.textContent?.trim() || '';
+        const xmlPortType = (pEl.querySelector('TYPE')?.textContent?.trim() || '').toLowerCase();
         const ip = pEl.querySelector('IP')?.textContent?.trim() || '';
         const subnet = pEl.querySelector('SUBNET')?.textContent?.trim() || '255.255.255.0';
-        if (pName) {
-          if (!node.interfaces[pName]) {
-            const isSer = pName.toLowerCase().includes('serial');
-            node.interfaces[pName] = {
-              name: pName,
-              ip,
-              subnet,
-              mask: subnet,
-              gateway: '',
-              mac: pEl.querySelector('MACADDRESS')?.textContent?.trim() || engine.generateMAC(),
-              status: powerOn ? 'UP' : 'DOWN',
-              type: isSer ? 'serial' : 'copper',
-              connectedTo: null,
-              vlan: 1,
-              mode: 'access'
-            };
-          } else if (ip) {
-            node.interfaces[pName].ip = ip;
-            node.interfaces[pName].subnet = subnet;
-            node.interfaces[pName].mask = subnet;
+        const gw = pEl.querySelector('PORT_GATEWAY')?.textContent?.trim() || engineGateway || '';
+        const dns = pEl.querySelector('PORT_DNS')?.textContent?.trim() || engineDns || '';
+        const mac = pEl.querySelector('MACADDRESS')?.textContent?.trim() || '';
+        const dhcp = pEl.querySelector('PORT_DHCP_ENABLE')?.textContent?.trim() === 'true';
+
+        if (!xmlPortName && xmlPortType.includes('bluetooth') && !ip) return;
+
+        let targetPortName = xmlPortName;
+        if (!targetPortName && isHost) {
+          if (xmlPortType.includes('wireless')) {
+            targetPortName = Object.keys(node.interfaces).find(k => k.toLowerCase().includes('wireless')) || 'Wireless0';
+          } else if (xmlPortType.includes('copper') || xmlPortType.includes('ethernet') || ip) {
+            targetPortName = Object.keys(node.interfaces).find(k => k.toLowerCase().includes('ethernet')) || 'FastEthernet0';
           }
+        }
+        if (!targetPortName) return;
+
+        const ifc = ensureInterface(node, targetPortName, powerOn);
+        if (mac) ifc.mac = mac;
+        if (ip && ip !== '0.0.0.0') {
+          ifc.ip = ip;
+          ifc.subnet = subnet;
+          ifc.mask = subnet;
+        }
+        if (gw && gw !== '0.0.0.0') {
+          ifc.gateway = gw;
+          if (isHost) node.gateway = gw;
+        }
+        if (dns && dns !== '0.0.0.0') {
+          ifc.dns = dns;
+          if (isHost) node.dns = dns;
+        }
+        if (dhcp) {
+          ifc.dhcp = true;
+          if (isHost) node.dhcpEnabled = true;
         }
       });
 
-      // Reconstruct expansion modules if Serial/FastEthernet0/x/y ports exist
-      this.importFromJSON; // keep helper scope
+      // Fallback: if router has Serial/FastEthernet1/x interfaces not yet in slots, reconstruct slot
+      if (isRouter && Array.isArray(node.slots)) {
+        const ifaceKeys = Object.keys(node.interfaces || {});
+        const hasSerialMod = node.slots.some(s => s?.module && /WIC|HWIC-2T|NIM-2T/i.test(s.module));
+        const serialPorts = ifaceKeys.filter(k => /^Serial/i.test(k));
+        if (serialPorts.length > 0 && !hasSerialMod) {
+          const emptySlot = node.slots.find(s => s && !s.module);
+          if (emptySlot) {
+            emptySlot.module = serialPorts.length >= 2 ? 'WIC-2T' : 'WIC-1T';
+            emptySlot.moduleName = ciscoMods[emptySlot.module]?.name || emptySlot.module;
+            emptySlot.interfaces = serialPorts;
+            emptySlot._addedPorts = serialPorts;
+          }
+        }
+      }
+
       refToNode.set(refId, node);
     });
 
-    // Re-run slot reconstruction on all imported PT devices
-    const snapJson = this.exportToJSON(engine);
-    this.importFromJSON(engine, snapJson);
-    // Remap refToNode after importFromJSON
-    const nodesByName = new Map();
-    engine.nodes.forEach(n => nodesByName.set(n.name, n));
-    refToNode.forEach((n, refId) => {
-      const updated = nodesByName.get(n.name) || engine.nodes.get(n.id);
-      if (updated) refToNode.set(refId, updated);
-    });
-
+    // 4. Parse and connect all <LINK> elements
     const linkEls = Array.from(doc.querySelectorAll('NETWORK > LINKS > LINK'));
     linkEls.forEach(lEl => {
       const cableEl = lEl.querySelector('CABLE');
@@ -972,16 +1217,30 @@ ${servicesStr ? '! [Active Services]\n' + servicesStr + '!\n' : ''}! End of stat
       const portEls = cableEl.querySelectorAll('PORT');
       const srcPort = portEls[0]?.textContent?.trim() || '';
       const dstPort = portEls[1]?.textContent?.trim() || '';
+
+      // Detect cable type from BOTH <LINK><TYPE> (e.g. eSerial) and <CABLE><TYPE> (e.g. eStraightThrough)
+      const directLinkType = Array.from(lEl.children).find(c => c.tagName === 'TYPE')?.textContent?.trim().toLowerCase() || '';
       const ptCable = (cableEl.querySelector('TYPE')?.textContent?.trim() || '').toLowerCase();
+      const combinedCable = `${directLinkType} ${ptCable} ${srcPort.toLowerCase()} ${dstPort.toLowerCase()}`;
       let cableType = 'straight';
-      if (ptCable.includes('serial')) cableType = 'serial';
-      else if (ptCable.includes('cross')) cableType = 'crossover';
-      else if (ptCable.includes('fiber')) cableType = 'fiber';
-      else if (ptCable.includes('console')) cableType = 'console';
+      if (combinedCable.includes('serial')) cableType = 'serial';
+      else if (combinedCable.includes('cross')) cableType = 'crossover';
+      else if (combinedCable.includes('fiber')) cableType = 'fiber';
+      else if (combinedCable.includes('console') || combinedCable.includes('rollover')) cableType = 'console';
+      else if (combinedCable.includes('wireless')) cableType = 'wireless';
 
       const srcNode = refToNode.get(fromRef);
       const dstNode = refToNode.get(toRef);
       if (srcNode && dstNode && srcPort && dstPort) {
+        ensureInterface(srcNode, srcPort, srcNode.powerOn !== false);
+        ensureInterface(dstNode, dstPort, dstNode.powerOn !== false);
+        const dceDev = cableEl.querySelector('DCEDEV')?.textContent?.trim();
+        const dcePort = cableEl.querySelector('DCEPORT')?.textContent?.trim();
+        if (dceDev === fromRef && dcePort === srcPort && srcNode.interfaces[srcPort]) {
+          srcNode.interfaces[srcPort].isDCE = true;
+        } else if (dceDev === toRef && dcePort === dstPort && dstNode.interfaces[dstPort]) {
+          dstNode.interfaces[dstPort].isDCE = true;
+        }
         engine.connectPorts(srcNode.id, srcPort, dstNode.id, dstPort, cableType);
       }
     });

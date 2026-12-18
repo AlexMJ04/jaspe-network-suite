@@ -250,7 +250,12 @@
       const m = (node.modelName || node.modelId || '').toLowerCase();
       const n = (node.name || '').toLowerCase();
       const cat = (node.category || '').toLowerCase();
-      const all = `${t} ${m} ${n}`;
+      const all = `${t} ${m}`;
+
+      // Exact host/end-device types must never be overridden by user hostnames (e.g. "PC-Academica1" containing "emi")
+      if (t === 'pc' || t === 'desktop') return 'PC.glb';
+      if (t === 'laptop') return 'LAPTOP.glb';
+      if (t === 'server') return 'SERVER_WEB_DHCP_PT_MERAKI.glb';
 
       // IoT devices
       if (t.includes('iot_door') || n.includes('puerta')) return 'IOT_DOOR.glb';
@@ -659,7 +664,7 @@
 
         const lp = pName.toLowerCase();
         let pos = null;
-        let isRear = lp.includes('console') || lp.includes('aux') || lp.includes('serial');
+        let isRear = isRouter || lp.includes('console') || lp.includes('aux') || lp.includes('serial');
 
         if (portAnchors.has(lp)) {
           const a = portAnchors.get(lp);
@@ -675,17 +680,24 @@
           isRear = a.isRear;
         } else if (/^fastethernet0\/(\d+)$/i.test(lp)) {
           const pNum = parseInt(lp.match(/^fastethernet0\/(\d+)$/i)[1], 10);
-          const bank = pNum <= 12 ? portAnchors.get('bank1') : portAnchors.get('bank2');
-          if (bank?.box) {
-            const idxInBank = (pNum - 1) % 12;
-            const col = Math.floor(idxInBank / 2);
-            const isBottom = (idxInBank % 2) === 1;
-            pos = new THREE.Vector3(
-              bank.box.min.x + ((col + 0.5) / 6) * bank.size.x,
-              bank.box.min.y + (isBottom ? 0.28 : 0.72) * bank.size.y,
-              bank.center.z
-            );
-            isRear = bank.isRear;
+          // On Cisco 2811/1841 routers (whose GLB rear ports are GE0_0, GE0_1), map FastEthernet0/N -> gigabitethernet0/N
+          const routerAnchor = isRouter ? portAnchors.get(`gigabitethernet0/${pNum}`) : null;
+          if (routerAnchor) {
+            pos = routerAnchor.center.clone();
+            isRear = routerAnchor.isRear;
+          } else {
+            const bank = pNum <= 12 ? portAnchors.get('bank1') : portAnchors.get('bank2');
+            if (bank?.box) {
+              const idxInBank = (pNum - 1) % 12;
+              const col = Math.floor(idxInBank / 2);
+              const isBottom = (idxInBank % 2) === 1;
+              pos = new THREE.Vector3(
+                bank.box.min.x + ((col + 0.5) / 6) * bank.size.x,
+                bank.box.min.y + (isBottom ? 0.28 : 0.72) * bank.size.y,
+                bank.center.z
+              );
+              isRear = bank.isRear;
+            }
           }
         } else {
           const slots = Array.isArray(node.slots) ? node.slots : [];
@@ -826,9 +838,17 @@
       const isRouter = (node.category === 'routers') || ((node.type || '').toLowerCase().includes('router'));
       deviceRoot.updateMatrixWorld(true);
       const slotAnchors = new Map();
+      const pcieVentsBySlot = new Map();
       deviceRoot.traverse(o => {
         if (!o.isMesh) return;
         const nm = o.name || '';
+        const mVent = nm.match(/^PCIe_Vent_(\d+)_/i);
+        if (mVent) {
+          const vIdx = parseInt(mVent[1], 10);
+          if (!pcieVentsBySlot.has(vIdx)) pcieVentsBySlot.set(vIdx, []);
+          pcieVentsBySlot.get(vIdx).push(o);
+          return;
+        }
         let sIdx = -1;
         const mEhwic = nm.match(/^EHWIC_(\d+)_Back$/i);
         const mSfp = nm.match(/^SFP_EXP_(\d+)_Back$/i);
@@ -841,7 +861,8 @@
           slotAnchors.set(sIdx, {
             center: b.getCenter(new THREE.Vector3()),
             size: b.getSize(new THREE.Vector3()),
-            coverMesh: mPcie ? o : null
+            coverMesh: mPcie ? o : null,
+            isPcie: Boolean(mPcie)
           });
         }
       });
@@ -856,12 +877,23 @@
         const modClone = modScene.clone(true);
         const anchor = slotAnchors.get(sIdx);
         if (anchor?.coverMesh) anchor.coverMesh.visible = false;
+        if (anchor?.isPcie && pcieVentsBySlot.has(sIdx)) {
+          pcieVentsBySlot.get(sIdx).forEach(v => { v.visible = false; });
+        }
         const isRearBay = anchor ? (anchor.center.z < 0) : isRouter;
         if (isRearBay) modClone.rotation.y = Math.PI;
         modClone.updateMatrixWorld(true);
 
-        const mb = new THREE.Box3().setFromObject(modClone);
-        const ms = mb.getSize(new THREE.Vector3());
+        let mb = new THREE.Box3().setFromObject(modClone);
+        let ms = mb.getSize(new THREE.Vector3());
+
+        // Auto-rotate vertical PCIe bracket GLBs (e.g. PT-HOST-NM-1CGE) by 90 deg when mounting into horizontal PC PCIe bays
+        if (anchor && anchor.size.x > anchor.size.y * 1.5 && ms.y > ms.x * 1.5) {
+          modClone.rotation.z = Math.PI / 2;
+          modClone.updateMatrixWorld(true);
+          mb = new THREE.Box3().setFromObject(modClone);
+          ms = mb.getSize(new THREE.Vector3());
+        }
 
         if (anchor) {
           const targetW = Math.max(0.02, anchor.size.x * 0.995);
@@ -873,10 +905,10 @@
           modClone.updateMatrixWorld(true);
           const nb = new THREE.Box3().setFromObject(modClone);
           const nc = nb.getCenter(new THREE.Vector3());
-          // Use anchor.center.z so recessed bays (like PC PCIe covers) fit flush inside the actual slot!
+          // Align faceplate flush with the bay exterior (slightly protruding rather than buried inside the chassis)
           const faceZ = isRearBay
-            ? (anchor.center.z + (nb.max.z - nb.min.z) * 0.25)
-            : (anchor.center.z - (nb.max.z - nb.min.z) * 0.25);
+            ? (anchor.center.z - (nb.max.z - nb.min.z) * 0.12)
+            : (anchor.center.z + (nb.max.z - nb.min.z) * 0.12);
           modClone.position.set(
             anchor.center.x - nc.x,
             anchor.center.y - nc.y,
@@ -1063,15 +1095,21 @@
             });
           };
 
-          const rawRockerMeshes = [];
+          const rawRockerNodes = [];
+          const seenRockerSet = new Set();
           deviceRoot.traverse(o => {
-            if (!o.isMesh) return;
             const nm = o.name || '';
-            // On PC: hide the rear PSU switch completely; only front Power_Ring is active!
-            if (isPC && /^(Power_Switch|Power_Switch\.001|Power_Switch_Bezel)$/i.test(nm)) {
+            // On PC: hide ALL rear PSU switch meshes/groups (including GLTFLoader-sanitized Power_Switch001)
+            if (isPC && /^Power_Switch/i.test(nm)) {
               o.visible = false;
               return;
             }
+            // Capture multi-primitive Power_Switch Group as a single rocker unit (Routers/Switches)
+            if (!isSimpleBtnDev && /^Power_Switch$/i.test(nm) && !seenRockerSet.has(o)) {
+              seenRockerSet.add(o);
+              rawRockerNodes.push(o);
+            }
+            if (!o.isMesh) return;
             interactiveObjects.push(o);
 
             if (isSimpleBtnDev) {
@@ -1082,9 +1120,20 @@
                 powerBoxes.push(pb);
               }
             } else {
-              if (/^Power_Switch$/i.test(nm)) {
-                if (o.material) o.material = o.material.clone();
-                rawRockerMeshes.push(o);
+              if (/^Power_Switch(_\d+)?$/i.test(nm)) {
+                if (o.material) {
+                  o.material = o.material.clone();
+                  // Only tint the red rocker body mesh (avoid tinting white I/O symbol markings)
+                  const c = o.material.color;
+                  if (!c || (c.r > c.g * 1.3 && c.r > c.b * 1.3)) {
+                    rockerMeshes.push(o);
+                  }
+                }
+                // Fallback if Power_Switch was a standalone mesh whose parent wasn't named Power_Switch
+                if (!seenRockerSet.has(o) && !seenRockerSet.has(o.parent)) {
+                  seenRockerSet.add(o);
+                  rawRockerNodes.push(o);
+                }
               }
               if (/^(Power_Switch|Power_Switch_Bezel|Power_Ring)/i.test(nm)) {
                 const pb = new THREE.Box3().setFromObject(o).expandByScalar(0.024);
@@ -1102,8 +1151,8 @@
               slotBoxes.push({ sIdx, box: sb });
             }
           });
-          // Reparent each rocker Power_Switch mesh into a centered local pivot so rocking rotates strictly in place
-          rawRockerMeshes.forEach(o => {
+          // Reparent each rocker Power_Switch node (Group or Mesh) into a centered local pivot so rocking rotates strictly in place
+          rawRockerNodes.forEach(o => {
             if (!o.parent) return;
             deviceRoot.updateMatrixWorld(true);
             const worldCenter = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
@@ -1116,7 +1165,6 @@
             rockerPivot.updateMatrixWorld(true);
             rockerPivot.attach(o);
             rockerPivots.push(rockerPivot);
-            rockerMeshes.push(o);
           });
           applyPowerSwitchState();
           faceplateEl._applyPowerSwitchAnim = applyPowerSwitchState;
@@ -1253,11 +1301,10 @@
         let lastMouseY = 0;
 
         const onPointerDown = (ev) => {
-          if (ev.button !== 0 && ev.button !== 1) return;
+          if (ev.button !== 0 && ev.button !== 1 && ev.button !== 2) return;
           ev.preventDefault();
           ev.stopPropagation();
           activePointerId = ev.pointerId;
-          try { canvasHost.setPointerCapture(ev.pointerId); } catch (_) { }
           const hitInfo = ev.button === 0 ? classifyHit(ev) : null;
           if (hitInfo?.kind === 'cable') {
             draggingCablePort = hitInfo.portName;
@@ -1284,6 +1331,7 @@
           if (isPanning) {
             const dx = ev.clientX - lastMouseX;
             const dy = ev.clientY - lastMouseY;
+            if (dx === 0 && dy === 0) return;
             movedDist += Math.hypot(dx, dy);
             lastMouseX = ev.clientX;
             lastMouseY = ev.clientY;
@@ -1291,10 +1339,10 @@
             const camZ = baseZ / Math.max(0.85, zoomLevel);
             const visH = 2 * camZ * Math.tan((camera.fov * Math.PI) / 360);
             const visW = visH * (rect.width / Math.max(1, rect.height));
-            const speedX = (visW / Math.max(1, rect.width)) * 1.15;
-            const speedY = (visH / Math.max(1, rect.height)) * 1.15;
-            panX = Math.max(-1.60, Math.min(1.60, panX - dx * speedX));
-            panY = Math.max(-0.95, Math.min(0.95, panY + dy * speedY));
+            const speedX = (visW / Math.max(1, rect.width)) * 1.2;
+            const speedY = (visH / Math.max(1, rect.height)) * 1.2;
+            panX = Math.max(-2.20, Math.min(2.20, panX - dx * speedX));
+            panY = Math.max(-1.40, Math.min(1.40, panY + dy * speedY));
             faceplateEl._viewState.panX = panX;
             faceplateEl._viewState.panY = panY;
             camera.position.set(panX, 0.08 + panY, camZ);
@@ -1401,12 +1449,14 @@
           if (canvasHost.isConnected) canvasHost.style.cursor = 'grab';
         };
 
+        const onDragStart = (ev) => ev.preventDefault();
+        const onContextMenu = (ev) => { if (movedDist > 4) ev.preventDefault(); };
         canvasHost.addEventListener('pointerdown', onPointerDown);
-        canvasHost.addEventListener('pointermove', onPointerMove);
-        canvasHost.addEventListener('pointerup', onPointerUp);
-        canvasHost.addEventListener('pointercancel', onPointerUp);
+        canvasHost.addEventListener('dragstart', onDragStart);
+        canvasHost.addEventListener('contextmenu', onContextMenu);
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
 
         canvasHost.addEventListener('mousemove', (ev) => {
           if (isPanning || !hoverHint) return;
@@ -1557,6 +1607,9 @@
               camera.position.set(panX, 0.08 + panY, baseZ / zoomLevel);
               camera.lookAt(panX, panY, 0);
             }
+          } else {
+            camera.position.set(panX, 0.08 + panY, baseZ / Math.max(0.85, zoomLevel));
+            camera.lookAt(panX, panY, 0);
           }
           renderer.render(scene, camera);
         };
@@ -1566,11 +1619,11 @@
           if (animId) cancelAnimationFrame(animId);
           canvasHost.removeEventListener('wheel', onWheel);
           canvasHost.removeEventListener('pointerdown', onPointerDown);
-          canvasHost.removeEventListener('pointermove', onPointerMove);
-          canvasHost.removeEventListener('pointerup', onPointerUp);
-          canvasHost.removeEventListener('pointercancel', onPointerUp);
+          canvasHost.removeEventListener('dragstart', onDragStart);
+          canvasHost.removeEventListener('contextmenu', onContextMenu);
           window.removeEventListener('pointermove', onPointerMove);
           window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerUp);
           window.removeEventListener('keydown', onKeyDown);
           resizeObs?.disconnect?.();
           try { renderer?.forceContextLoss?.(); } catch (_) { }

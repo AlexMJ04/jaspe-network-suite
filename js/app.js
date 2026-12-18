@@ -9293,7 +9293,7 @@ class App {
       const winPowerBtn = devWin.get('btn-hw-power-toggle');
       if (winPowerBtn) devWin.updatePowerButtonState(winPowerBtn);
       const fpEl = devWin.get('hw-faceplate-graphic');
-      const has3dActive = Boolean(devWin.root?.querySelector('.phys3d-stage, .phys3d-canvas-host, .jaspe-phys3d-host'));
+      const has3dActive = Boolean(devWin.root?.querySelector('.phys3d-stage, .phys3d-canvas-host'));
       if (has3dActive) {
         fpEl?._applyPowerSwitchAnim?.();
       } else if (!isTickOnly) {

@@ -463,7 +463,12 @@ class CiscoDeviceWindowInstance {
         }
         this.app.toggleNodePower?.(this.node);
         this.updatePowerButtonState(powerBtn);
-        this.renderPhysical();
+        const fp = this.get('hw-faceplate-graphic');
+        if (fp?.querySelector('.phys3d-stage, .phys3d-canvas-host')) {
+          fp._applyPowerSwitchAnim?.();
+        } else {
+          this.renderPhysical();
+        }
       });
     }
     this.renderPhysical();
